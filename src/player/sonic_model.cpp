@@ -22,7 +22,7 @@ void initialize_prefix(State &state, character_pack::ObjectState &objects, Objec
     state.model_sibling = objects.object(root).sibling;
     calls.initialize_collision();
     // CCL_Init's return is ignored. Its failed allocation must still fault here.
-    calls.store_collision_height();
+    calls.store_collision_extent();
     player.mode = 1;
     player.idle_timer = 0;
 }

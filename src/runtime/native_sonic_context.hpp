@@ -62,6 +62,9 @@ struct Context {
     // shared Ninja matrix stack for the active weld's transforms.
     model_matrices::State *model_matrices = nullptr;
     NinjaMatrixPrimitives *matrix_primitives = nullptr;
+    // NOTSA: PConvertVector_P2G through the display's recovered coordinate
+    // owner. Consumers that own a full Motion may leave this unset.
+    std::function<bool(const PlayerOrientation &, NinjaVector &)> convert_to_global{};
     regular_textures::CharacterCatalog character_textures{nullptr, nullptr, 0};
     regular_textures::State *texture_state = nullptr;
     regular_textures::Services *texture_services = nullptr;

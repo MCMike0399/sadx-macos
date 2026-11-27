@@ -32,7 +32,9 @@ struct Calls {
     virtual ~Calls() = default;
     virtual void join_vertices() = 0;
     virtual void initialize_collision() = 0;
-    virtual void store_collision_height() = 0;
+    // The source stores playerwk+0x10c (parameters.rad) into the first
+    // collision record's extent word.
+    virtual void store_collision_extent() = 0;
 };
 // NOTSA: inline SonicTheHedgehog model initialization prefix, ending before
 // LoadCharTextures. This is not a source function entry or a complete actor update.

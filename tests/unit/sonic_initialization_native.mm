@@ -253,6 +253,10 @@ struct SonicCallbackProbe {
                 context.act = &session.act_;
                 context.scene = &session.character_scene_;
                 context.alternate_model = &session.soft_reset_.metal_sonic;
+                context.convert_to_global = [&display](const PlayerOrientation &orientation,
+                                                       NinjaVector &vector) {
+                    return display.convert_player_to_global(orientation, vector);
+                };
                 context.parameters = &session.players_.gamma_assets->parameters;
                 context.events = &session.bootstrap_.event_work;
                 context.auxiliary = TitleScene::initialize_player_auxiliary;
@@ -289,7 +293,8 @@ struct SonicCallbackProbe {
         }
         assert(boundary == (scenario == 4 || scenario == 6
                                    ? "sonic_join_vertices_model_matrices"
-                                   : "sonic_common_remaining_tail"));
+                                   : scenario == 1 ? "sonic_metal_loop_tail"
+                                                   : "sonic_display"));
         auto physics = captured_physics ? captured_physics : player->physics;
         assert(player && player->stage == player_initialization::Stage::Complete);
         assert(task->primary_work == primary && task->motion_work == motion);

@@ -55,9 +55,9 @@ struct SonicCallbackProbe {
         catch (const sonic::Unavailable &error) { boundary = error.what(); }
         std::cerr << "scenario " << scenario << " boundary " << boundary << "\n";
         assert(boundary == (scenario == 2 ? "sonic_model_graph" :
-                            scenario == 0 ? "sonic_common_remaining_tail" :
+                            scenario == 0 ? "sonic_display" :
                             scenario == 1 ? "sonic_motion_phase_27_failure_10:" :
-                                            "sonic_common_remaining_tail"));
+                                            "sonic_display"));
         assert(display.arithmetic().control_word() == control);
         const auto player = session.players_.registry.players[0];
         assert(player && player->stage == player_initialization::Stage::Complete);
@@ -83,7 +83,7 @@ struct SonicCallbackProbe {
             assert(player->physics->animation_tail.join_table == &model->state().joins);
             assert(model->state().joins.rows[11].destination_object == &objects.object(model->attach()));
             const auto collision = collision_component::component(*arena, primary);
-            assert(collision && collision->info[0].a == player->parameters.height);
+            assert(collision && collision->info[0].a == player->parameters.rad);
             assert(player_initialization::bind_primary_view(task).mode == 1);
             assert(sonic::native_fields::player(*player->physics).join_mode == 1);
         } else {
@@ -102,7 +102,7 @@ struct SonicCallbackProbe {
             }
             const auto collision = collision_component::component(*arena, primary);
             assert(collision && collision->info_count == 2 && collision->info.size() == 2);
-            assert(collision->info[0].a == player->parameters.height);
+            assert(collision->info[0].a == player->parameters.rad);
             assert(collision->info[1].a == model->collision()[1].a);
             assert(player_initialization::bind_primary_view(task).mode == 1);
         }

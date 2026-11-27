@@ -193,6 +193,9 @@ void TitleScene::exec_selection_sonic(TaskScheduler &scheduler, const TaskHandle
     sonic::bind_editor_state(context,
         {scene.session_.editor_status_, scene.session_.mission_editor_status_});
     context.alternate_model = &scene.session_.soft_reset_.metal_sonic;
+    context.convert_to_global = [&scene](const PlayerOrientation &orientation, NinjaVector &vector) {
+        return scene.display_.convert_player_to_global(orientation, vector);
+    };
     context.events = &scene.session_.bootstrap_.event_work;
     context.auxiliary = initialize_player_auxiliary;
     // The imported parameter table contains all player rows.

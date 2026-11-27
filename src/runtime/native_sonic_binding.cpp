@@ -572,12 +572,14 @@ struct Binding {
                                                   binding.orientation().flags, model.collision(), 2, 0,
                                                   binding.fp());
         }
-        void store_collision_height() override {
+        void store_collision_extent() override {
             const auto collision =
                 collision_component::component(binding.arena(), binding.primary_allocation);
             if (!collision || collision->info.empty())
                 missing("sonic_model_collision_info");
-            collision->info[0].a = player.record->parameters.height;
+            // playerwk+0x10c is parameters.rad: the 132-byte parameter block
+            // starts at playerwk+0x9c (weight at +0x114 minus its offset 0x78).
+            collision->info[0].a = player.record->parameters.rad;
         }
     };
     struct ResourceCalls final : sonic_model::InitializationCalls {
@@ -729,8 +731,19 @@ struct Binding {
         sonic_model::initialize_resources(model.state(), resources);
         CommonCalls common(*this, p, view.join_mode);
         sonic_model::update_common_model_links(model.objects(), common);
-        // The remaining tail begins with another live Metal sound branch.
-        missing("sonic_common_remaining_tail");
+        // Source order after the shared model links: the Metal-only loop latch
+        // precedes the collision center and the display call. The latch writes
+        // two playerwk words and a shared sound latch that have no native owner,
+        // so Metal stops explicitly instead of skipping the branch.
+        if (context.alternate_model && *context.alternate_model)
+            missing("sonic_metal_loop_tail");
+        // FUN_004915f0: the collision center is recovered and runs before display.
+        (void)detail::update_collision_center(*this);
+        // SonicDisplay is the next owner call and is still a stub; it reports
+        // its own boundary. The held-task, shadow, collision-list and underwater
+        // steps that follow it are not reached until it is recovered.
+        sonic_model::display(scheduler(), object);
+        missing("sonic_display_unreachable");
     }
     void character_id(std::uint8_t value) { task().character_id = value; }
     void initialize(Site) {
@@ -801,6 +814,11 @@ struct Binding {
         coordinate_result(coordinates().world_to_player(orientation(), vector, fp()), site);
     }
     void task_to_world(NinjaVector &vector, Site site) {
+        if (context.convert_to_global) {
+            if (!context.convert_to_global(orientation(), vector))
+                missing("sonic_coordinate_transform");
+            return;
+        }
         coordinate_result(coordinates().task_to_world(&orientation(), vector, fp()), site);
     }
     NormalAngles floor_angles(const NinjaVector &normal, Site site) {

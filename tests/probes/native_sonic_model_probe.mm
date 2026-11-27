@@ -28,19 +28,20 @@ struct Calls final : sonic_model::Calls {
     std::uint16_t &status;
     const std::vector<collision_component::Info> &source;
     fidelity::Context &fp;
-    float height;
+    float extent;
     Calls(TaskWorkArena &arena, const TaskHandle &task, std::uint16_t &status,
-          const std::vector<collision_component::Info> &source, fidelity::Context &fp, float height)
-        : arena(arena), task(task), status(status), source(source), fp(fp), height(height) {}
+          const std::vector<collision_component::Info> &source, fidelity::Context &fp,
+          float extent)
+        : arena(arena), task(task), status(status), source(source), fp(fp), extent(extent) {}
     void join_vertices() override { throw Stop{1}; }
     void initialize_collision() override {
         (void)collision_component::initialize(arena, task, status, source, 2, 0, fp);
     }
-    void store_collision_height() override {
+    void store_collision_extent() override {
         const auto work = collision_component::component(arena, task->primary_work);
         if (!work)
             throw Stop{3};
-        work->info.at(0).a = height;
+        work->info.at(0).a = extent;
     }
 };
 } // namespace
