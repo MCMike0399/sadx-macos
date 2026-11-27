@@ -185,7 +185,7 @@ def main():
     word = ctypes.c_uint32
     function.argtypes = [ctypes.c_char_p, ctypes.POINTER(word), ctypes.POINTER(word), ctypes.c_size_t]
     rng = random.Random(0x534f4e + args.holdout)
-    attach, root, other = [row['object'] for row in meta['objects']]
+    attach, root, other = [row['object'] for row in meta['objects'][:3]]
     cases = []
     for alternate in (0, 1, 2, 128, 255):
         for sibling in (0, attach, root, other):
