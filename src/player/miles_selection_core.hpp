@@ -11,6 +11,13 @@ namespace sadx::miles_selection {
 struct Context;
 using Player = player_initialization::PlayerHandle;
 using Primary = player_initialization::PrimaryView;
+enum class Axis { X, Y, Z };
+
+// NOTSA: MilesDisplay's fade pair shares the playerwk free-work slots with
+// AmyDisplay. The producer of the pair is the display itself.
+struct ExtraView {
+    float &display_target, &display_current;
+};
 
 struct State {
     // GLOBAL: SONIC 0x3c49c58 MILES_OBJECTS_31_Sibling size=4
@@ -31,6 +38,9 @@ Player player_for_motion(Context &, const TaskWorkHandle &);
 TaskWorkHandle player_allocation(Context &, const Player &);
 std::uint16_t &requested_animation(Context &, const Player &);
 std::uint16_t &current_animation(Context &, const Player &);
+// NOTSA: the source playerwk animation mode and current frame.
+std::uint16_t animation_mode(Context &, const Player &);
+float animation_frame(Context &, const Player &);
 std::uint16_t &equipment(Context &, const Player &);
 std::uint16_t &idle_timer(Context &, const Player &);
 bool has_held_task(Context &, const Player &);
@@ -40,6 +50,8 @@ float &collision_first_extent(Context &, const TaskWorkHandle &);
 std::int32_t floor_angle(Context &, const TaskWorkHandle &, unsigned axis);
 float vertical_speed(Context &, const TaskWorkHandle &);
 float player_radius(Context &, const Player &);
+// NOTSA: the display body center uses the player height parameter.
+float player_height(Context &, const Player &);
 TaskCallback display_callback(Context &);
 TaskCallback destructor_callback(Context &);
 fidelity::ExactFloat exact(Context &, float);
@@ -85,6 +97,43 @@ void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &);
 bool check_view(Context &, Primary, float radius);
 // NOTSA: marks an unrecovered source mode body; must fail loudly.
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t mode);
+
+// NOTSA: per-consumption renderer bindings for MilesDisplay. They borrow the
+// existing Display, imported texture catalog and scene owners.
+void select_palette(Context &, std::int32_t);
+void select_body_textures(Context &);
+void save_control(Context &);
+void set_control(Context &, std::uint32_t);
+void restore_control(Context &);
+void set_white_material(Context &);
+void restore_material(Context &);
+void push_current_frame(Context &);
+void push_unit_frame(Context &);
+void pop_frame(Context &);
+void rotate(Context &, Axis, std::uint16_t);
+NinjaVector calculate_vector(Context &, const NinjaVector &);
+void translate(Context &, const NinjaVector &);
+void scale(Context &, const NinjaVector &);
+void store_collision_center(Context &, const TaskWorkHandle &, const NinjaVector &);
+// NOTSA: the source display timer and free-work reset gates.
+std::uint16_t task_timer_flags(Context &);
+void reset_display_scale(Context &, const Player &);
+bool display_tail_skipped(Context &);
+void finish_display(Context &, const Player &);
+[[noreturn]] void missing_display_shadow(Context &);
+bool has_event_action(Context &, const TaskWorkHandle &);
+// NOTSA: MilesDisplay's event and generated-action branches still fail at
+// their source seams; the table action below is the recovered submit.
+[[noreturn]] void draw_event_model(Context &);
+[[noreturn]] void draw_generated_action(Context &, const Player &, float frame);
+void draw_action(Context &, const Player &, std::uint16_t animation, float frame);
+// NOTSA: the submitted table action is followed by the source tails/fade tail.
+// MILES_OBJECTS rows 14/15 and the fade owner are not imported yet.
+[[noreturn]] void missing_display_tails(Context &);
+[[noreturn]] void missing_display_tail(Context &);
+// NOTSA: the timer-driven animation override body is not on the preview path.
+[[noreturn]] void missing_display_timer_animation(Context &, Primary);
+bool paused(Context &);
 
 // The reached entry prefix, mode zero, mode one and common tail are recovered
 // in the core; these callees stay named seams until their bodies land.
@@ -146,8 +195,8 @@ void update_collision_range(Context &, Primary);
 void set_collision_range(Context &, const TaskWorkHandle &, const Player &);
 // STUB: SONIC 0x4345d0 SetDefaultNormalCameraMode
 void set_default_normal_camera_mode(std::int32_t mode, std::int32_t adjust);
-// STUB: SONIC 0x460c40 MilesDisplay animated submit after the view check
-[[noreturn]] void missing_display_submit(Context &);
+// FUNCTION: SONIC 0x460c40 MilesDisplay
+void display(Context &, const TaskHandle &);
 // STUB: SONIC 0x45bea0 MilesDestruct
 void destroy(Context &, const TaskHandle &);
 // NOTSA: child tasks Miles creates in mode 0 keep their source callbacks as

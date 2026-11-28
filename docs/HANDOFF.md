@@ -1425,3 +1425,11 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: provenance, readability, layers, constexpr tables and profile patches are 0.
 * Limits: the edit-mode static draw and DrawEventModel branches are named seams. No Big oracle exists; the unit is the evidence. The CharacterSelect frame is not presented because Sonic stops first.
 * Next: recover SonicDisplay, then the Big stand checkers and the land walk.
+### 2026-11-27 — Miles display submit recovered (no gate)
+
+* Outcome: the private-asset CharacterSelect frontier still exits 1 at frame 1332 on the title hash c7d02f64, stop sonic_display, semantic state passed. Miles is not reached until Sonic passes. The real Miles scheduled callback now reaches its display submit in the native-miles-assets unit: 34 draws and 3519 vertices before the named tails seam.
+* Changed: MilesDisplay 0x460c40 runs the view check, palette 2, status gates, imported MILES texture list, body placement and collision center, then submits the imported Stand table action through ds_ActionClipNoScale. The TitleScene display callback now invokes it instead of throwing native_miles_display.
+* Names: SADXFunctionsNew.h declares MilesDisplay at 0x460C40; the classic header calls the same entry Tails_Display. The Ghidra body stops at 0x460cc0 because the 0x403070 texture wrapper tail-jumps, so the middle came from a retained capstone stream.
+* Verified: make -j10 build/sadx-native exits 0. native-miles-assets, view-check, character-shadow, player-underwater and native-gamma-display pass. Provenance, readability, layers and profile patches exit 0.
+* Limits: no oracle covers MilesDisplay; the retained disassembly and evidence note are the record. Event models, generated actions, the timer override, MILES_OBJECTS rows 14/15 and the 0x45d9d0 fade tail stay named seams.
+* Next: the tails/fade tail with rows 14/15, then the Miles auxiliary callbacks in stop order.

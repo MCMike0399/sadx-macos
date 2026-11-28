@@ -1,5 +1,9 @@
-// Existing imported Miles contract plus its scheduled exec stop. No actor pose is supplied.
+// Imported Miles contract plus its real scheduled display invocation. No actor pose is supplied.
+#include "apps/native_gamma_actor_assets.hpp"
+#include "apps/native_lighting_assets.hpp"
 #include "apps/native_miles_actor_assets.hpp"
+#include "apps/native_regular_texture_assets.hpp"
+#include "game/game_mode.hpp"
 #include "runtime/native_display.hpp"
 #include "runtime/native_session.hpp"
 #include "runtime/native_title_scene.hpp"
@@ -26,16 +30,29 @@ struct MilesCallbackProbe {
         const auto task = scene.create_task(7, 1, TitleScene::exec_selection_miles);
         player_initialization::establish_zeroed_primary(scheduler, task);
         player_initialization::establish_zeroed_motion(scheduler, task);
-        bool stopped = false;
+        // The source selection preview schedules Miles as player slot 1.
+        player_initialization::bind_primary_view(task).player_index = 1;
+        std::string boundary;
         try {
             task->exec(scheduler, task);
         } catch (const flow::UnrecoveredGameFlowCall &error) {
-            stopped = std::string(error.what()) == "native_miles_parameters";
-            if (!stopped)
-                throw std::runtime_error(std::string("Miles exec stopped at: ") + error.what());
+            boundary = error.what();
         }
-        if (!stopped)
-            throw std::runtime_error("Miles exec does not reach its named parameter seam");
+        if (boundary.empty())
+            throw std::runtime_error("Miles exec completed without the expected tail seam");
+        if (boundary != "native_miles_display_tails" && boundary != "native_miles_display_tail")
+            throw std::runtime_error("Miles exec stopped at: " + boundary);
+        std::size_t draws = 0, vertices = 0;
+        for (const auto &command : scene.display_.output().frame().commands) {
+            if (const auto *draw = std::get_if<graphics::Draw>(&command)) {
+                ++draws;
+                vertices += draw->vertices.size();
+            }
+        }
+        if (draws == 0)
+            throw std::runtime_error("Miles display submit queued no draw");
+        std::cout << "Miles display submit: " << draws << " draws, " << vertices
+                  << " vertices, tail seam " << boundary << '\n';
     }
 };
 } // namespace sadx::native
@@ -105,12 +122,15 @@ int main(int argc, char **argv) {
                                     1, [](std::uint32_t) {});
             audio::AudioConfiguration configuration{false, false, 0, 0, 0};
             session.attach_cleanup(display, configuration);
+            session.load_player_assets(native::app::load_gamma_actor_assets(directory, pack));
+            session.attach_lighting(native::app::load_lighting_assets(directory));
+            session.attach_regular_textures(native::app::load_regular_texture_assets(directory));
             session.load_miles_assets(native::app::load_miles_actor_assets(directory, pack));
             const native::TitleAssets titles{};
             native::TitleScene scene(session, display, titles);
             native::MilesCallbackProbe::run(session, scene);
             std::cout << "Miles assets: 114 declarations, 136 recipes, 30 weld rows; "
-                         "exec stops at native_miles_parameters\n";
+                         "display submit reached\n";
             return 0;
         } catch (const std::exception &error) {
             std::cerr << "native Miles assets: " << error.what() << '\n';

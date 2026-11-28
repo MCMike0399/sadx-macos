@@ -28,6 +28,18 @@ constexpr std::uint16_t kSlideAnimation = 0x17;
 constexpr std::int32_t kCharacterSelectGameMode = 12;
 constexpr float kViewRadius = 10.0f;
 constexpr float kSlideContactDepth = 0.77f;
+// MilesDisplay's palette, body and tail literals.
+constexpr std::int32_t kDisplayPalette = 2;
+constexpr std::uint16_t kDisplayHidden = 0x200;
+constexpr std::uint32_t kEnableConstantMaterial = 16;
+constexpr std::uint16_t kScaleAnimation = 14;
+constexpr std::uint16_t kScaleStatus = 3;
+constexpr std::int32_t kScaleRotation = 0x2000;
+constexpr float kModelCenterHeight = 0.5f;
+constexpr float kScaleX = 0.7f, kScaleY = 1.1f, kScaleZ = 0.8f;
+constexpr std::uint32_t kHalfTurn = 0x8000;
+constexpr std::uint16_t kTimerAnimationGate = 0x100;
+constexpr std::uint16_t kTailTimerFlag = 0x0400;
 enum class Mode : std::uint8_t { // MD_MILES, SADXEnumsNew.h names
     Initialize = 0,  // MD_MILES_INIT
     Stand = 1,       // MD_MILES_STND
@@ -187,13 +199,39 @@ Player initialize(Context &context, const TaskHandle &object, Primary task,
     return player;
 }
 
-// NOTSA: named display step of the common tail. The view check gates the
-// whole draw; the animated submit lands with it.
-void display(Context &context, const TaskHandle &object) {
-    auto task = primary(context, object->primary_work);
-    if (!check_view(context, task, kViewRadius))
-        return;
-    missing_display_submit(context);
+// NOTSA: the source guards each full angle word before narrowing the store.
+void rotate_task(Context &context, Primary task, Axis axis) {
+    const auto value = task.rotation.at(static_cast<unsigned>(axis));
+    if (value != 0)
+        rotate(context, axis, static_cast<std::uint16_t>(value));
+}
+
+// NOTSA: the body's unit-frame carry places the player center at half height,
+// stores the collision center, then restores the body frame.
+void place_body(Context &context, Primary task, const TaskWorkHandle &primary_work,
+                const Player &player) {
+    push_unit_frame(context);
+    const auto center =
+        (exact(context, player_height(context, player)) * kModelCenterHeight).rounded();
+    const NinjaVector local{0, center, 0};
+    rotate_task(context, task, Axis::Z);
+    rotate_task(context, task, Axis::X);
+    const auto yaw = 0U - static_cast<std::uint32_t>(task.rotation[1]);
+    if (yaw != 0)
+        rotate(context, Axis::Y, static_cast<std::uint16_t>(yaw));
+    auto offset = calculate_vector(context, local);
+    pop_frame(context);
+    offset.x = (exact(context, offset.x) + task.position.x).rounded();
+    offset.y = (exact(context, offset.y) + task.position.y).rounded();
+    offset.z = (exact(context, offset.z) + task.position.z).rounded();
+    translate(context, offset);
+    store_collision_center(context, primary_work, offset);
+    rotate_task(context, task, Axis::Z);
+    rotate_task(context, task, Axis::X);
+    const auto facing =
+        static_cast<std::uint32_t>(kHalfTurn) - static_cast<std::uint32_t>(task.rotation[1]);
+    if (facing != 0)
+        rotate(context, Axis::Y, static_cast<std::uint16_t>(facing));
 }
 
 // NOTSA: named common tail step; runs after every mode in source order.
@@ -215,6 +253,52 @@ void common_tail(Context &context, const TaskHandle &object, Primary task,
     underwater(context, task, motion, player);
 }
 } // namespace
+
+void display(Context &context, const TaskHandle &object) {
+    const auto motion = object->motion_work;
+    auto player = player_for_motion(context, motion);
+    const auto primary_work = object->primary_work;
+    auto task = primary(context, primary_work);
+    if (!check_view(context, task, kViewRadius))
+        return;
+    select_palette(context, kDisplayPalette);
+    if ((task_timer_flags(context) & kTailTimerFlag) != 0)
+        reset_display_scale(context, player);
+    const auto animation = animation_mode(context, player) == 2
+                               ? current_animation(context, player)
+                               : requested_animation(context, player);
+    if ((task.status & kDisplayHidden) != 0) {
+        finish_display(context, player);
+        return;
+    }
+    select_body_textures(context);
+    save_control(context);
+    set_control(context, kEnableConstantMaterial);
+    set_white_material(context);
+    push_current_frame(context);
+    place_body(context, task, primary_work, player);
+    // The first animation-14 block applies this body transform before the
+    // event/generated/table branch; the preview's Stand request never takes it.
+    if (animation == kScaleAnimation && (task.status & kScaleStatus) != 0) {
+        translate(context, {0.0f, -1.0f, 0.0f});
+        rotate(context, Axis::Z, kScaleRotation);
+        scale(context, {kScaleX, kScaleY, kScaleZ});
+    }
+    if (has_event_action(context, primary_work)) {
+        draw_event_model(context);
+    } else if (animation_mode(context, player) == 2) {
+        draw_generated_action(context, player, animation_frame(context, player));
+    } else {
+        if ((task.status & kTimerAnimationGate) != 0)
+            missing_display_timer_animation(context, task);
+        draw_action(context, player, animation, animation_frame(context, player));
+    }
+    // The source tails interpolation (MILES_OBJECTS rows 14/15) and the
+    // following fade tail are not imported or recovered yet.
+    if (!display_tail_skipped(context))
+        missing_display_tails(context);
+    missing_display_tail(context);
+}
 
 // The reached prefix of Tails_Act1: the Chao branch, the damage gate and
 // MD_MILES_STND's transition chain. The chain's first nonzero result stops the

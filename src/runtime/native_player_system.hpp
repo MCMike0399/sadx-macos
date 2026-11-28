@@ -102,6 +102,9 @@ struct PlayerSystem {
         // playerwk free+0x00 and free+0x0c tail anchor points.
         NinjaVector tail_a{};
         NinjaVector tail_b{};
+        // MilesDisplay's fade pair at playerwk free+0x18/+0x1c, the same
+        // free-work slots AmyDisplay consumes.
+        float display_target = 0, display_current = 0;
     };
     std::deque<MilesExtraWork> miles_work;
     std::unique_ptr<KnucklesActorAssets> knuckles_assets;
@@ -252,6 +255,8 @@ struct Context {
     std::function<std::uint32_t(std::uint8_t)> held_buttons = {};
     std::function<std::uint32_t()> attack_buttons = {};
     std::function<std::uint32_t()> grab_buttons = {};
+    // NOTSA: borrowed palette operation uses the Session lighting/time owners.
+    std::function<void(std::int32_t)> display_palette = {};
     // Borrowed source InstanceMatrices for CalcMMMatrix output and GetMMMatrix reads.
     model_matrices::State *model_matrices = nullptr;
 };

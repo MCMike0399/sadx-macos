@@ -1,7 +1,11 @@
+#include "engine/animated_model.hpp"
 #include "engine/collision_component.hpp"
+#include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
+#include "player/animation/animation_native_access.hpp"
 #include "player/character_shadow.hpp"
+#include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "runtime/native_player_system.hpp"
 #include "runtime/native_sonic_fields.hpp"
@@ -13,6 +17,31 @@
 #include <stdexcept>
 
 namespace sadx::miles_selection {
+// NOTSA: one display invocation borrows the captured renderer owners. The
+// render-snapshot and animation state remain the Display's existing owners.
+struct DisplayContext {
+    Context &owner;
+    explicit DisplayContext(Context &owner) : owner(owner) {}
+    render_snapshot::View render_state() {
+        auto &display = owner.rendering;
+        return {display.render_snapshot_, display.control_3d_, display.constant_attribute_mask_,
+                display.constant_attributes_};
+    }
+    auto &matrices() { return *owner.rendering.coordinates_; }
+    auto &arithmetic() { return owner.rendering.arithmetic_; }
+    void material() {
+        auto &display = owner.rendering;
+        render_snapshot::set_material(display.render_snapshot_, {1, 1, 1, 1}, display.queue_state_,
+                                      display.queue_services(), display.arithmetic_);
+    }
+    object_draw::State draw_state() {
+        auto &display = owner.rendering;
+        return {display.fog_.special_flags,    display.fog_.active,
+                display.queued_depth_,         display.frame_mode_.pending_logic_ticks,
+                display.simple_model_enabled_, display.queue_state_.values.lighting_palette};
+    }
+    auto &animation_state() { return owner.rendering.animated_state_; }
+};
 namespace {
 [[noreturn]] void missing(const char *boundary) { throw flow::UnrecoveredGameFlowCall(boundary); }
 TaskWorkArena &arena(Context &context) {
@@ -73,6 +102,8 @@ constexpr float kShadowGroundLift = 0.3f;
 constexpr float kShadowVerticalSquash = 0.8f;
 constexpr std::uint8_t kLateShadowFlags = 6;
 constexpr float kShadowSortBias = -27952.0f;
+// MilesDisplay task timer byte gate at taskwk+0xf, bit 2.
+constexpr std::uint16_t kTailTimerFlag = 0x0400;
 // STUB: SONIC 0x45e470 MilesChildTaskA
 void unrecovered_child_a(TaskScheduler &, const TaskHandle &) { missing("native_miles_child_a"); }
 // STUB: SONIC 0x45b840 Tails_Jiggle_Main
@@ -118,6 +149,19 @@ std::uint16_t &requested_animation(Context &, const Player &player) {
 std::uint16_t &current_animation(Context &, const Player &player) {
     return player_initialization::bind_initialized_player(player).current_animation;
 }
+std::uint16_t animation_mode(Context &, const Player &player) {
+    const auto &value = physics(player).animation_mode;
+    if (!value)
+        missing("native_miles_display_animation_mode");
+    return static_cast<std::uint16_t>(*value);
+}
+float animation_frame(Context &context, const Player &player) {
+    animation::View view{physics(player), player_allocation(context, player)};
+    auto fields = animation::detail::NativeAccess{}.state(view);
+    if (!fields.frame)
+        missing("native_miles_display_animation_frame");
+    return *fields.frame;
+}
 std::uint16_t &equipment(Context &, const Player &player) {
     auto &value = physics(player).equipment;
     if (!value)
@@ -161,6 +205,11 @@ float player_radius(Context &, const Player &player) {
     if (!player)
         missing("native_miles_player_parameters");
     return player->parameters.rad;
+}
+float player_height(Context &, const Player &player) {
+    if (!player)
+        missing("native_miles_display_player_height");
+    return player->parameters.height;
 }
 TaskCallback display_callback(Context &context) {
     if (!context.display)
@@ -595,8 +644,12 @@ native::PlayerSystem::MilesExtraWork &miles_extra(Context &context, const Player
     for (auto &work : context.players.miles_work)
         if (work.allocation == player->allocation)
             return work;
-    context.players.miles_work.push_back({player->allocation, {}, {}});
+    context.players.miles_work.push_back({player->allocation, {}, {}, 0, 0});
     return context.players.miles_work.back();
+}
+ExtraView extra(Context &context, const Player &player) {
+    auto &work = miles_extra(context, player);
+    return {work.display_target, work.display_current};
 }
 void update_collision_range(Context &context, Primary view) {
     // Miles collision shape: every record enables, the first damage byte is
@@ -670,7 +723,212 @@ bool check_view(Context &context, Primary view, float radius) {
     return view_check::check_view(view.position, radius, display.view_check_state(), services,
                                   display.arithmetic());
 }
-[[noreturn]] void missing_display_submit(Context &) { missing("native_miles_display_submit"); }
+void select_palette(Context &context, std::int32_t value) {
+    if (!context.display_palette)
+        missing("native_miles_display_palette_binding");
+    context.display_palette(value);
+}
+void select_body_textures(Context &context) {
+    constexpr unsigned kMiles = 2;
+    const auto &catalog = context.character_textures;
+    if (!catalog.tables || catalog.count <= kMiles)
+        missing("native_miles_display_texture_catalog");
+    const auto &table = catalog.tables[kMiles];
+    if (!table.entries || table.count == 0 || !table.entries[0].textures ||
+        !table.entries[0].archive || *table.entries[0].archive != "MILES")
+        missing("native_miles_display_miles_texture_list");
+    context.rendering.output().select_texture_list(*table.entries[0].textures);
+}
+void save_control(Context &context) {
+    render_snapshot::save_control(DisplayContext{context}.render_state());
+}
+void set_control(Context &context, std::uint32_t value) {
+    render_snapshot::set_control(DisplayContext{context}.render_state(), value);
+}
+void restore_control(Context &context) {
+    render_snapshot::load_control(DisplayContext{context}.render_state());
+}
+void set_white_material(Context &context) { DisplayContext{context}.material(); }
+void restore_material(Context &context) { context.rendering.reset_material(); }
+void push_current_frame(Context &context) {
+    if (!DisplayContext{context}.matrices().push_current_frame())
+        missing("native_miles_display_matrix_capacity");
+}
+void push_unit_frame(Context &context) {
+    if (!DisplayContext{context}.matrices().push_unit_frame())
+        missing("native_miles_display_unit_matrix_capacity");
+}
+void pop_frame(Context &context) { DisplayContext{context}.matrices().end_frame(); }
+void rotate(Context &context, Axis axis, std::uint16_t angle) {
+    DisplayContext display{context};
+    auto &matrix = display.matrices().current_matrix();
+    switch (axis) {
+    case Axis::X:
+        display.matrices().rotate_x(matrix, angle, display.arithmetic());
+        break;
+    case Axis::Y:
+        display.matrices().rotate_y(matrix, angle, display.arithmetic());
+        break;
+    case Axis::Z:
+        display.matrices().rotate_z(matrix, angle, display.arithmetic());
+        break;
+    }
+}
+NinjaVector calculate_vector(Context &context, const NinjaVector &input) {
+    DisplayContext display{context};
+    NinjaVector result{};
+    if (!display.matrices().calculate_vector(display.matrices().current_matrix(), input, result,
+                                             display.arithmetic()))
+        missing("native_miles_display_vector_transform");
+    return result;
+}
+void translate(Context &context, const NinjaVector &value) {
+    DisplayContext display{context};
+    display.matrices().translate_matrix(display.matrices().current_matrix(), value,
+                                        display.arithmetic());
+}
+void scale(Context &context, const NinjaVector &value) {
+    DisplayContext display{context};
+    display.matrices().scale_matrix(display.matrices().current_matrix(), value.x, value.y, value.z,
+                                    display.arithmetic());
+}
+void store_collision_center(Context &context, const TaskWorkHandle &primary_work,
+                            const NinjaVector &value) {
+    auto work = collision(context, primary_work);
+    if (work->info.empty())
+        missing("native_miles_display_collision_record");
+    work->info[0].center = value;
+}
+std::uint16_t task_timer_flags(Context &context) {
+    try {
+        return player_initialization::bind_task_timer_high(context.task);
+    } catch (const player_initialization::Error &) {
+        missing("native_miles_display_task_timer");
+    }
+}
+void reset_display_scale(Context &context, const Player &player) {
+    auto fields = extra(context, player);
+    fields.display_target = 1.0f;
+    fields.display_current = 0.0f;
+}
+bool display_tail_skipped(Context &context) {
+    std::uint8_t counter = 0;
+    if (!arena(context).read(context.task->primary_work, 8, &counter, sizeof(counter)))
+        missing("native_miles_display_task_counter");
+    return counter != 0 && (task_timer_flags(context) & kTailTimerFlag) == 0;
+}
+void finish_display(Context &context, const Player &) {
+    select_palette(context, 0);
+    if (paused(context))
+        missing_display_shadow(context);
+}
+[[noreturn]] void missing_display_shadow(Context &) { missing("native_miles_display_shadow"); }
+bool has_event_action(Context &context, const TaskWorkHandle &primary_work) {
+    return event_actions::action_head(arena(context), primary_work) != nullptr;
+}
+[[noreturn]] void draw_event_model(Context &) { missing("native_miles_display_event_model"); }
+[[noreturn]] void draw_generated_action(Context &, const Player &, float) {
+    missing("native_miles_display_generated_action");
+}
+namespace {
+// NOTSA: imported-action adapter for the animated model owner. MilesDisplay's
+// generated branch keeps its own seam above.
+class MilesMotionView final : public animated_model::Motion {
+  public:
+    MilesMotionView(const animation::Motion &motion, const animation::Resources &resources)
+        : motion_(&motion), resources_(&resources) {}
+    std::uint32_t frame_count() override { return motion_->frame_count; }
+    std::uint16_t type() override { return motion_->type; }
+    std::uint16_t interpolation() override { return motion_->input_function; }
+    bool has_keys(unsigned node, unsigned channel) override {
+        return nodes().at(node).keys.at(channel).id.has_value();
+    }
+    std::uint32_t key_count(unsigned node, unsigned channel) override {
+        return nodes().at(node).counts.at(channel);
+    }
+    std::uint32_t key_word(unsigned node, unsigned channel, unsigned key, unsigned word) override {
+        std::uint32_t result;
+        const auto offset = std::size_t(key) * 16 + word * 4;
+        const auto identity = nodes().at(node).keys.at(channel).id;
+        if (!identity)
+            missing("native_miles_display_motion_keys");
+        const auto &keys = resources_->key_arrays.at(*identity);
+        if (!keys.bytes || offset + 4 > keys.byte_extent ||
+            keys.offset + offset + 4 > keys.bytes->size())
+            missing("native_miles_display_motion_key_extent");
+        std::memcpy(&result, keys.bytes->data() + keys.offset + offset, 4);
+        return result;
+    }
+
+  private:
+    const animation::Motion *motion_;
+    const animation::Resources *resources_;
+    const std::vector<animation::Node> &nodes() {
+        if (!motion_->data.id)
+            missing("native_miles_display_motion_data");
+        return resources_->node_arrays.at(*motion_->data.id);
+    }
+};
+void submit(Context &context, character_pack::ResourceId root, animated_model::Motion *motion,
+            float frame) {
+    if (!context.model_environment)
+        missing("native_miles_display_model_environment");
+    object_draw::Context draw{context.rendering, *context.model_environment};
+    animated_model::action_clip_no_scale(root, motion, frame, draw.animated(),
+                                         DisplayContext{context}.draw_state(), draw);
+}
+} // namespace
+void draw_action(Context &context, const Player &player, std::uint16_t animation, float frame) {
+    animation::View view{physics(player), player_allocation(context, player)};
+    const animation::Table *content;
+    try {
+        content = &animation::detail::NativeAccess{}.table(view, animation::Phase::None);
+    } catch (const animation::Stop &) {
+        missing("native_miles_display_animation_table");
+    }
+    const auto record = content->records.find(animation);
+    if (record == content->records.end())
+        missing("native_miles_display_animation_record");
+    const auto &resource = record->second.action;
+    if (!animated_model::drawing_enabled(DisplayContext{context}.draw_state()))
+        return;
+    if (resource.status == animation::ResourceStatus::Unavailable) {
+        const auto boundary = "native_miles_display_action_" + resource.unavailable_reason;
+        throw flow::UnrecoveredGameFlowCall(boundary.c_str());
+    }
+    if (resource.status == animation::ResourceStatus::KnownNull) {
+        submit(context, 0, nullptr, frame);
+        return;
+    }
+    if (!context.players.miles_motion_assets)
+        missing("native_miles_display_animation_runtime");
+    const auto &resources = context.players.miles_motion_assets->resources();
+    const auto action = resources.actions.find(resource.identity);
+    if (action == resources.actions.end())
+        missing("native_miles_display_animation_action");
+    const auto &entry = action->second;
+    if (!entry.object.id || !entry.motion.id) {
+        submit(context,
+               entry.object.id ? static_cast<character_pack::ResourceId>(*entry.object.id) : 0,
+               nullptr, frame);
+        return;
+    }
+    const auto motion = resources.motions.find(*entry.motion.id);
+    if (motion == resources.motions.end())
+        missing("native_miles_display_animation_motion");
+    MilesMotionView view_motion(motion->second, resources);
+    submit(context, static_cast<character_pack::ResourceId>(*entry.object.id), &view_motion,
+           frame);
+}
+[[noreturn]] void missing_display_tails(Context &) { missing("native_miles_display_tails"); }
+[[noreturn]] void missing_display_tail(Context &) { missing("native_miles_display_tail"); }
+[[noreturn]] void missing_display_timer_animation(Context &, Primary) {
+    missing("native_miles_display_timer_animation");
+}
+bool paused(Context &context) {
+    const auto mode = game_mode(context);
+    return mode == 16 || mode == 25;
+}
 void destroy(Context &, const TaskHandle &) { missing("native_miles_destruct"); }
 void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
     missing("native_miles_get_rotation");

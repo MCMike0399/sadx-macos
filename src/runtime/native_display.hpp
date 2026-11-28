@@ -35,6 +35,7 @@ namespace sadx::gamma_display { struct Context; }
 namespace sadx::amy_selection { struct DisplayContext; }
 namespace sadx::sonic { struct DisplayContext; }
 namespace sadx::big_selection { struct DisplayContext; }
+namespace sadx::miles_selection { struct DisplayContext; }
 
 namespace sadx::native {
 // NOTSA: native presentation owners initialized by the recovered camera/device operations.
@@ -152,6 +153,7 @@ class Display {
     friend struct amy_selection::DisplayContext;
     friend struct sonic::DisplayContext;
     friend struct big_selection::DisplayContext;
+    friend struct miles_selection::DisplayContext;
     friend struct polybuff::Context;
     friend struct basic_model::Context;
     friend struct material_correction::Context;

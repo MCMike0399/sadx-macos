@@ -289,6 +289,9 @@ void TitleScene::exec_selection_miles(TaskScheduler &scheduler, const TaskHandle
     context.held_buttons = scene.input_.pad_held;
     context.attack_buttons = scene.input_.action_mask;
     context.grab_buttons = scene.input_.grab_mask;
+    context.display_palette = [&scene](std::int32_t value) {
+        PreviewServices(scene).select_palette(value);
+    };
     if (scene.session_.lighting_ && scene.session_.character_pack_) {
         const ModelDrawEnvironment environment{*scene.session_.character_pack_,
             scene.session_.character_scene_, scene.session_.bootstrap_.material_callback,
@@ -299,8 +302,34 @@ void TitleScene::exec_selection_miles(TaskScheduler &scheduler, const TaskHandle
     }
     miles_selection::run(context, task);
 }
-void TitleScene::display_selection_miles(TaskScheduler &, const TaskHandle &) {
-    throw flow::UnrecoveredGameFlowCall("native_miles_display");
+// NOTSA: native boundary for MilesDisplay; the caller owns the source invocation.
+void TitleScene::display_selection_miles(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto &scene = callback_scene(scheduler, display_selection_miles);
+    CharacterTextureViews texture_views(scene.session_.character_resources_.assets(),
+                                        scene.session_.character_resources_.lists());
+    auto texture_services = scene.session_.regular_texture_services();
+    miles_selection::Context context{scene.session_.players_, scheduler,
+        scene.session_.bootstrap_, scene.display_, task,
+        scene.session_.stage_, scene.session_.act_,
+        display_selection_miles, destroy_selection_miles, initialize_player_auxiliary,
+        texture_views.catalog(scene.session_.character_resources_.loaded()),
+        scene.session_.regular_resources_.state(), &texture_services,
+        scene.session_.character_scene_};
+    context.model_matrices = &scene.session_.model_matrices_;
+    context.collision_entries = &scene.session_.collision_entries_;
+    context.held_buttons = scene.input_.pad_held;
+    context.attack_buttons = scene.input_.action_mask;
+    context.grab_buttons = scene.input_.grab_mask;
+    context.display_palette = [&scene](std::int32_t value) {
+        PreviewServices(scene).select_palette(value);
+    };
+    if (!scene.session_.lighting_ || !scene.session_.character_pack_)
+        throw flow::UnrecoveredGameFlowCall("native_stage_lighting_tables");
+    const ModelDrawEnvironment environment{*scene.session_.character_pack_,
+        scene.session_.character_scene_, scene.session_.bootstrap_.material_callback,
+        *scene.session_.lighting_};
+    context.model_environment = &environment;
+    miles_selection::display(context, task);
 }
 void TitleScene::destroy_selection_miles(TaskScheduler &, const TaskHandle &) {
     throw flow::UnrecoveredGameFlowCall("native_miles_destruct");
