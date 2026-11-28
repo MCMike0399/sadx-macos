@@ -185,10 +185,14 @@ void TitleScene::exec_selection_camera(TaskScheduler &scheduler, const TaskHandl
 // No actor update or render result is fabricated while its implementation is missing.
 void TitleScene::exec_selection_sonic(TaskScheduler &scheduler, const TaskHandle &task) {
     auto &scene = callback_scene(scheduler, exec_selection_sonic);
+    scene.register_callback(display_selection_sonic);
     scene.register_callback(initialize_player_auxiliary);
     sonic::Context context{scene.session_.players_, scheduler, task, scene.display_.arithmetic()};
     context.model_matrices = &scene.session_.model_matrices_;
     context.matrix_primitives = &scene.display_.matrix_primitives();
+    context.rendering = &scene.display_;
+    context.game_mode = &scene.session_.bootstrap_.game_mode;
+    context.display = display_selection_sonic;
     context.stage = &scene.session_.stage_;
     sonic::bind_editor_state(context,
         {scene.session_.editor_status_, scene.session_.mission_editor_status_});
@@ -220,7 +224,50 @@ void TitleScene::exec_selection_sonic(TaskScheduler &scheduler, const TaskHandle
     animation::Runtime animation{scheduler.work_arena().get(), assets->resources(),
                                  &scene.session_.character_scene_.objects};
     context.animation = &animation;
+    if (scene.session_.lighting_ && scene.session_.character_pack_) {
+        const ModelDrawEnvironment environment{*scene.session_.character_pack_,
+            scene.session_.character_scene_, scene.session_.bootstrap_.material_callback,
+            *scene.session_.lighting_};
+        context.model_environment = &environment;
+        context.display_palette = [&scene](std::int32_t value) {
+            PreviewServices(scene).select_palette(value);
+        };
+        sonic::run(context);
+        return;
+    }
     sonic::run(context);
+}
+// NOTSA: native boundary for SonicDisplay; the caller owns the source invocation.
+void TitleScene::display_selection_sonic(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto &scene = callback_scene(scheduler, display_selection_sonic);
+    sonic::Context context{scene.session_.players_, scheduler, task, scene.display_.arithmetic()};
+    context.model_matrices = &scene.session_.model_matrices_;
+    context.matrix_primitives = &scene.display_.matrix_primitives();
+    context.rendering = &scene.display_;
+    context.game_mode = &scene.session_.bootstrap_.game_mode;
+    context.display = display_selection_sonic;
+    const auto &assets = scene.session_.players_.sonic_animation_assets;
+    if (!assets)
+        throw flow::UnrecoveredGameFlowCall("native_sonic_display_assets");
+    auto *model = assets->model();
+    context.model = model;
+    context.scene = &scene.session_.character_scene_;
+    CharacterTextureViews texture_views(scene.session_.character_resources_.assets(),
+                                        scene.session_.character_resources_.lists());
+    auto texture_services = scene.session_.regular_texture_services();
+    context.character_textures = texture_views.catalog(scene.session_.character_resources_.loaded());
+    context.texture_state = scene.session_.regular_resources_.state();
+    context.texture_services = &texture_services;
+    if (!scene.session_.lighting_ || !scene.session_.character_pack_)
+        throw flow::UnrecoveredGameFlowCall("native_stage_lighting_tables");
+    const ModelDrawEnvironment environment{*scene.session_.character_pack_,
+        scene.session_.character_scene_, scene.session_.bootstrap_.material_callback,
+        *scene.session_.lighting_};
+    context.model_environment = &environment;
+    context.display_palette = [&scene](std::int32_t value) {
+        PreviewServices(scene).select_palette(value);
+    };
+    sonic::display(context, task);
 }
 void TitleScene::exec_selection_miles(TaskScheduler &scheduler, const TaskHandle &task) {
     auto &scene = callback_scene(scheduler, exec_selection_miles);

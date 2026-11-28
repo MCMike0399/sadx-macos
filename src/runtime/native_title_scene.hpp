@@ -104,6 +104,7 @@ class TitleScene final : private title_menu::Calls,
     static void delete_preview(TaskScheduler &, const TaskHandle &);
     static void exec_selection_camera(TaskScheduler &, const TaskHandle &);
     static void exec_selection_sonic(TaskScheduler &, const TaskHandle &);
+    static void display_selection_sonic(TaskScheduler &, const TaskHandle &);
     static void exec_selection_miles(TaskScheduler &, const TaskHandle &);
     static void display_selection_miles(TaskScheduler &, const TaskHandle &);
     static void destroy_selection_miles(TaskScheduler &, const TaskHandle &);

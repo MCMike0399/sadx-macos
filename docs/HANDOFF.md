@@ -1406,3 +1406,13 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Outcome: the frontier still exits 1 at frame 1332 on the title hash. Every actor finishes frame one; Sonic now stops on the next tick at sonic_join_vertices_CalcMMMatrix. No CharacterSelect frame is presented.
 * Changed: the Sonic importer declarations now include common-tail object slots 3, 14, 15, 19, 20, 58, 60, 62 and 63 after the initial action, preserving the exact Sonic prefix bytes and Stand identity. The Sonic binding resolves declared slots and keeps undeclared ones explicit.
 * Verified: the canonical and private packs regenerate with the original prefix digest, the app builds, and the frontier stop moved with semantic state still passing.
+
+### 2026-11-27 — SonicDisplay recovered (J, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier still exits 1 at frame 1332 on title hash c7d02f64 with semantic state passing, but the stop moved from sonic_display to sonic_character_shadow. No CharacterSelect frame is presented.
+* Changed: SonicDisplay now runs the shared view check, saves and restores the z, constant-attribute, control and material state, sets the SuperSonic or Sonic palette, selects the Sonic texture list, splices slot six's weld row when the live sibling changes, runs the non-stretch MorphStretchyFeet branch, builds the collision-center body frame and either draws the table action through the animated model owner or the generated action through its allocation. Event model, light-dash, stretchy-feet animation and paused shadow remain named seams.
+* Names: Sonic_MorphStretchyFeet 0x493500, Sonic_DrawOtherShit 0x494400 and Sonic_DrawShit 0x494570 are recorded in overrides.tsv from the mod loader pointers and the display call sites.
+* Asm correction: the stored Ghidra pseudocode omits the post-texture body at 0x4949f2..0x494b38; capstone shows the morph, matrix and body calls, and the recovered function follows the assembly.
+* Verified: make -j10 build/sadx-native exits 0. sonic-model-native, sonic-initialization-native, sonic-animation-integration, native-editor-binding, view-check, character-shadow and native-gamma-display exit 0. The checker reports frame 1332, title c7d02f64, semantic state passed and stop sonic_character_shadow. Provenance, readability, layers, profile patches, global owners and constexpr reviews are 0.
+* Limits: the body draw uses the imported table record; the generated-action branch is not reached in the preview. The foot-model restore is a proven same-value no-op because the private pack does not declare source slots 16 and 21 and imports no stretch variant.
+* Next: native CharacterShadow on the Sonic common tail, then the collision list and underwater steps.

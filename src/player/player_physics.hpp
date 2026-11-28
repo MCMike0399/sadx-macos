@@ -52,6 +52,10 @@ struct PlayerPhysicsState {
     // recovered so far; display attachment code still reads these through the
     // original allocation in the reference adapter.
     PlayerAttachmentVectors attachment_vectors = {};
+    // playerwk +0x7c. The source's free union is zero-filled; Sonic's common
+    // tail shifts this byte once per frame. Characters that store a reference
+    // in the same source word keep their own transport.
+    std::uint8_t free_work_shift_byte = 0;
 };
 
 inline const NinjaVector* player_contact_direction(const PlayerPhysicsState& player) noexcept {

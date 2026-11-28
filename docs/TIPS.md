@@ -337,3 +337,13 @@ Receipt: `reference/production-integration-20261102/controller-cache-recovery.js
   back into the matrix buffer; clamping that final index changes behavior.
   The final 4,935-case holdout retains both forms of wrapping. GetMMMatrix first
   rejects invalid unsigned indices and preserves the destination.
+
+## Ghidra can drop a fall-through body after a no-return call
+
+* The cached `sonic-display.json` analysis lists SonicDisplay 0x4948c0 as two
+  body ranges, 0x4948c0..0x4949f1 and 0x494b39..0x494b77. The gap is real code:
+  Ghidra treated the `njSetTexture` call at 0x4949ed as non-returning, so its
+  pseudocode omits the stretchy-feet morph, the collision-center matrix
+  transforms and the body draws at 0x4949f2..0x494b38. Disassemble the whole
+  span from `tools/lib/pe_image.py` with capstone before trusting a stored
+  pseudocode tail.

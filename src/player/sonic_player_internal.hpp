@@ -998,7 +998,12 @@ template <class C> typename C::Result dispatch(C &c) {
         c.bind_animation(p, Site::InitializeAnimation);
         c.word(p, Word::RequestedAnimation, 0);
         const auto alternate = c.alternate(Site::InitializeAlternate);
+        // Mode zero's initialization absorbs the shared common tail: the source
+        // falls through to PSetMotion, the model joins, the collision center,
+        // SonicDisplay, the held task, the shadow and the collision/underwater
+        // steps before the switch returns.
         c.initialize_model(alternate ? Site::InitializeAlternateModel : Site::InitializeModel);
+        return c.done();
     }
     auto p = c.require_player(c.body_site(mode));
     const bool recovered = mode == static_cast<std::uint8_t>(Mode::Stand) ||

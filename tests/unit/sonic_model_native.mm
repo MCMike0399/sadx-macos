@@ -55,9 +55,9 @@ struct SonicCallbackProbe {
         catch (const sonic::Unavailable &error) { boundary = error.what(); }
         std::cerr << "scenario " << scenario << " boundary " << boundary << "\n";
         assert(boundary == (scenario == 2 ? "sonic_model_graph" :
-                            scenario == 0 ? "sonic_display" :
+                            scenario == 0 ? "sonic_display_palette" :
                             scenario == 1 ? "sonic_motion_phase_27_failure_10:" :
-                                            "sonic_display"));
+                                            "sonic_display_palette"));
         assert(display.arithmetic().control_word() == control);
         const auto player = session.players_.registry.players[0];
         assert(player && player->stage == player_initialization::Stage::Complete);
@@ -96,7 +96,7 @@ struct SonicCallbackProbe {
                 // PSetMotion stops on an unavailable blend pose after publication.
                 assert(player->physics->animation_tail.join_table == &model->state().metal_joins);
                 assert(sonic::native_fields::player(*player->physics).join_mode == 1);
-                assert(task->display == sonic_model::display && task->destructor == sonic_model::destroy);
+                assert(task->display == TitleScene::display_selection_sonic && task->destructor == sonic_model::destroy);
             } else {
                 assert(player->physics->animation_tail.join_table == &model->state().joins);
             }

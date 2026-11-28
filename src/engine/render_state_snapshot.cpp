@@ -9,6 +9,11 @@ void save_attributes(View view) {
     view.saved.mask = mask;
     view.saved.attributes = attributes;
 }
+void on_attributes(View view, std::uint32_t and_mask, std::uint32_t or_mask) {
+    constexpr std::uint32_t kConstantAttributeEnabled = 0x00800000;
+    view.mask |= and_mask;
+    view.attributes |= or_mask | kConstantAttributeEnabled;
+}
 void load_attributes(View view) {
     constexpr std::uint32_t kConstantAttributeEnabled = 0x00800000;
     const auto attributes = view.saved.attributes;

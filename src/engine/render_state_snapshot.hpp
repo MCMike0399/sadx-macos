@@ -26,6 +26,8 @@ void save_control(View);
 void load_control(View);
 // FUNCTION: SONIC 0x439520 SaveConstantAttr
 void save_attributes(View);
+// FUNCTION: SONIC 0x439560 OnConstantAttr
+void on_attributes(View, std::uint32_t and_mask, std::uint32_t or_mask);
 // FUNCTION: SONIC 0x439540 LoadConstantAttr
 void load_attributes(View);
 // FUNCTION: SONIC 0x439590 OffConstantAttr

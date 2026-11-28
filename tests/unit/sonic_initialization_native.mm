@@ -260,6 +260,7 @@ struct SonicCallbackProbe {
                 context.parameters = &session.players_.gamma_assets->parameters;
                 context.events = &session.bootstrap_.event_work;
                 context.auxiliary = TitleScene::initialize_player_auxiliary;
+                context.display = TitleScene::display_selection_sonic;
                 context.model = model;
                 context.animation_table = &session.players_.sonic_animation_assets->table();
                 animation::Runtime animation{scheduler.work_arena().get(),
@@ -294,7 +295,8 @@ struct SonicCallbackProbe {
         assert(boundary == (scenario == 4 || scenario == 6
                                    ? "sonic_join_vertices_model_matrices"
                                    : scenario == 1 ? "sonic_metal_loop_tail"
-                                                   : "sonic_display"));
+                                   : scenario == 7 ? "sonic_display_rendering"
+                                                   : "sonic_display_palette"));
         auto physics = captured_physics ? captured_physics : player->physics;
         assert(player && player->stage == player_initialization::Stage::Complete);
         assert(task->primary_work == primary && task->motion_work == motion);
@@ -356,7 +358,7 @@ struct SonicCallbackProbe {
         assert(physics->animation_tail.buffer_at_148 && *physics->animation_tail.buffer_at_148);
         for (const auto callback :
              {sonic_model::collision_task, sonic_model::initialize_effect,
-              sonic_model::initialize_jiggle, sonic_model::destroy, sonic_model::display}) {
+              sonic_model::initialize_jiggle, sonic_model::destroy}) {
             bool stopped = false;
             try {
                 callback(scheduler, task);
@@ -366,7 +368,7 @@ struct SonicCallbackProbe {
             assert(stopped);
         }
         if (scenario != 2) {
-            assert(task->display == sonic_model::display &&
+            assert(task->display == TitleScene::display_selection_sonic &&
                    task->destructor == sonic_model::destroy);
         }
         std::cout << "callback " << scenario << " " << boundary << " loaded "

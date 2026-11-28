@@ -3,6 +3,14 @@
 #include <stdexcept>
 
 namespace sadx::sonic_model {
+namespace {
+// SonicDisplay's renderer and transform literals.
+constexpr std::uint32_t kConstantAttributeOr = 0x80000;
+constexpr std::uint32_t kControl3dConstant = 0x10;
+constexpr std::int32_t kHalfTurn = 0x8000;
+constexpr std::uint16_t kScaleRotation = 0x2000;
+constexpr std::uint8_t kHandPoseMask = 0x11;
+} // namespace
 void initialize_prefix(State &state, character_pack::ObjectState &objects, ObjectId attach,
                        ObjectId root, Player player, bool alternate, Calls &calls) {
     if (!alternate) {
@@ -119,5 +127,96 @@ bool load_collision_task(const std::array<ObjectId, 3> &objects, std::uint8_t pl
     for (std::size_t index = 0; index < work->objects.size(); ++index)
         work->objects[index] = objects[index];
     return true;
+}
+// NOTSA: separate source function, reached from SonicDisplay before the body.
+// FUNCTION: SONIC 0x493500 Sonic_MorphStretchyFeet
+void morph_stretchy_feet(DisplayCalls &calls, std::uint16_t requested_animation) {
+    constexpr std::uint16_t kStretchyFeetAnimation = 0xd;
+    if (requested_animation == kStretchyFeetAnimation) {
+        // The full-stretch/full-restore animation body is unrecovered; the
+        // preview's requested animation is zero and never takes this branch.
+        calls.morph_stretchy_feet();
+        return;
+    }
+    // Non-stretch path: both written floats are the free work's zeroed words.
+    calls.clear_free_word(0);
+    calls.clear_free_word(1);
+    calls.restore_original_foot_models();
+}
+void display(DisplayCalls &calls, DisplayTask task, DisplayPlayer player,
+             const NinjaVector &position) {
+    if (!calls.visible(position))
+        return;
+    calls.set_depth_comparison(1);
+    calls.save_constant_attributes();
+    calls.on_constant_attributes(0, kConstantAttributeOr);
+    calls.save_control3d();
+    calls.set_control3d(kControl3dConstant);
+    calls.set_white_material();
+    calls.set_palette(calls.super_sonic() != 0 ? 4 : 2);
+    // The source splices slot six's sibling into the weld row and caches it only
+    // when the live sibling differs from the previous frame's value.
+    if (calls.metal() == 0 && calls.root_sibling() != calls.cached_sibling()) {
+        player.join_mode = 2;
+        calls.publish_weld_table();
+        calls.join_vertices();
+        calls.store_weld_destination(calls.root_sibling());
+        player.join_mode = 0;
+        calls.publish_weld_table();
+        calls.join_vertices();
+        calls.store_cached_sibling(calls.root_sibling());
+    }
+    std::uint16_t animation = player.requested_animation;
+    if (player.animation_mode == 2)
+        animation = player.current_animation;
+    if ((task.control_timer & 2) == 0)
+        calls.select_texture(animation);
+    if (calls.metal() == 0)
+        morph_stretchy_feet(calls, player.requested_animation);
+    calls.push_matrix();
+    const auto center = calls.collision_center();
+    calls.translate(center);
+    if (task.rotation[2] != 0)
+        calls.rotate_z(static_cast<std::uint16_t>(task.rotation[2]));
+    if (task.rotation[0] != 0)
+        calls.rotate_x(static_cast<std::uint16_t>(task.rotation[0]));
+    const auto yaw = kHalfTurn - task.rotation[1];
+    if (yaw != 0)
+        calls.rotate_y(static_cast<std::uint16_t>(yaw));
+    constexpr std::uint16_t kScaleAnimation = 14;
+    if (animation == kScaleAnimation && (task.status & 3) != 0) {
+        calls.translate({0, -1.0f, 0});
+        calls.rotate_z(kScaleRotation);
+        calls.scale({0.7f, 1.1f, 0.8f});
+    }
+    if (calls.has_event_action()) {
+        calls.draw_event_model();
+    } else {
+        if (player.animation_mode == 2)
+            calls.draw_special_body();
+        else {
+            constexpr std::uint16_t kHandPoseSwap = 0x20;
+            constexpr std::uint16_t kSuperAnimation = 0x91;
+            constexpr std::uint16_t kHandPoseFlag = 0x100;
+            auto id = animation;
+            if ((task.status & kHandPoseFlag) != 0 && id != kSuperAnimation &&
+                (calls.hand_pose_flags() & kHandPoseMask) != 0)
+                id = kHandPoseSwap;
+            calls.draw_body(id);
+        }
+        constexpr std::uint16_t kLightDashFlag = 0x200;
+        if ((task.status & kLightDashFlag) != 0) {
+            calls.set_palette(0);
+            calls.draw_light_dash_model();
+        }
+    }
+    calls.pop_matrix();
+    calls.set_palette(0);
+    calls.reset_material();
+    calls.load_control3d();
+    calls.load_constant_attributes();
+    calls.restore_depth_comparison();
+    if (calls.paused())
+        calls.draw_shadow();
 }
 } // namespace sadx::sonic_model

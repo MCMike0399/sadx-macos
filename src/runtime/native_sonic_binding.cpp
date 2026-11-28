@@ -1,9 +1,16 @@
+#include "engine/animated_model.hpp"
+#include "engine/render_state_snapshot.hpp"
+#include "engine/view_check.hpp"
+#include "player/animation/animation_native_access.hpp"
+#include "player/event_actions.hpp"
 #include "player/ground_acceleration.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/sonic_player_internal.hpp"
 #include "player/sonic_player_seams.hpp"
+#include "runtime/model_draw_environment.hpp"
 #include "runtime/native_sonic_context.hpp"
 #include "runtime/native_sonic_fields.hpp"
+#include "runtime/object_draw_context.hpp"
 
 namespace sadx::sonic {
 void bind_editor_state(Context &context, editor::View state) {
@@ -34,6 +41,100 @@ template <class T> std::shared_ptr<T> lock_link(const std::weak_ptr<T> &link, co
     if (!value && (link.owner_before(empty) || empty.owner_before(link)))
         missing(name);
     return value;
+}
+// NOTSA: imported-action adapter for the body draw; the generated branch keeps
+// its own allocation-backed view. Both carry the same key layout.
+class SonicMotionView final : public animated_model::Motion {
+  public:
+    SonicMotionView(const animation::Motion &motion, const animation::Resources &resources)
+        : imported_(&motion), resources_(&resources) {}
+    SonicMotionView(const PlayerAnimationAllocatedMotion &motion, TaskWorkArena &arena)
+        : generated_(&motion), arena_(&arena) {}
+    std::uint32_t frame_count() override {
+        if (imported_)
+            return imported_->frame_count;
+        if (!generated_->frame_count)
+            missing("sonic_draw_motion_frame_count");
+        return *generated_->frame_count;
+    }
+    std::uint16_t type() override {
+        if (imported_)
+            return imported_->type;
+        if (!generated_->type)
+            missing("sonic_draw_motion_type");
+        return *generated_->type;
+    }
+    std::uint16_t interpolation() override {
+        if (imported_)
+            return imported_->input_function;
+        if (!generated_->input_function)
+            missing("sonic_draw_motion_layout");
+        return *generated_->input_function;
+    }
+    bool has_keys(unsigned node, unsigned channel) override {
+        if (imported_)
+            return nodes().at(node).keys.at(channel).id.has_value();
+        const auto reference = arena_->reference(data(), node * stride() + channel * 4);
+        if (!reference)
+            missing("sonic_draw_generated_key_reference");
+        return bool(reference.work);
+    }
+    std::uint32_t key_count(unsigned node, unsigned channel) override {
+        if (imported_)
+            return nodes().at(node).counts.at(channel);
+        std::uint32_t result;
+        if (!arena_->read(data(), node * stride() + stride() / 2 + channel * 4, &result, 4))
+            missing("sonic_draw_motion_count");
+        return result;
+    }
+    std::uint32_t key_word(unsigned node, unsigned channel, unsigned key,
+                           unsigned word) override {
+        std::uint32_t result;
+        const auto offset = std::size_t(key) * 16 + word * 4;
+        if (imported_) {
+            const auto identity = nodes().at(node).keys.at(channel).id;
+            if (!identity)
+                missing("sonic_draw_motion_keys");
+            const auto &keys = resources_->key_arrays.at(*identity);
+            if (!keys.bytes || offset + 4 > keys.byte_extent ||
+                keys.offset + offset + 4 > keys.bytes->size())
+                missing("sonic_draw_motion_key_extent");
+            std::memcpy(&result, keys.bytes->data() + keys.offset + offset, 4);
+        } else {
+            const auto keys = arena_->reference(data(), node * stride() + channel * 4);
+            if (!keys || !arena_->read(keys.work, offset, &result, 4))
+                missing("sonic_draw_generated_keys");
+        }
+        return result;
+    }
+
+  private:
+    const animation::Motion *imported_ = nullptr;
+    const animation::Resources *resources_ = nullptr;
+    const PlayerAnimationAllocatedMotion *generated_ = nullptr;
+    TaskWorkArena *arena_ = nullptr;
+    const std::vector<animation::Node> &nodes() {
+        if (!imported_->data.id)
+            missing("sonic_draw_motion_data");
+        return resources_->node_arrays.at(*imported_->data.id);
+    }
+    unsigned stride() { return (interpolation() & 15U) == 3 ? 24 : 16; }
+    TaskWorkHandle data() {
+        if (!generated_->data || !*generated_->data)
+            missing("sonic_draw_generated_data");
+        return *generated_->data;
+    }
+};
+// NOTSA: one body submit through the canonical animated-model owner.
+void submit_body(Context &context, sonic_model::ObjectId root, animated_model::Motion *motion,
+                 float frame) {
+    if (!context.rendering)
+        missing("sonic_display_rendering");
+    if (!context.model_environment)
+        missing("sonic_display_model_environment");
+    object_draw::Context draw{*context.rendering, *context.model_environment};
+    animated_model::action_clip_no_scale(
+        root, motion, frame, draw.animated(), DisplayContext{*context.rendering}.draw_state(), draw);
 }
 struct Binding {
     using Result = Reply;
@@ -656,7 +757,9 @@ struct Binding {
         }
         void install_callbacks() override {
             binding.object->destructor = sonic_model::destroy;
-            binding.object->display = sonic_model::display;
+            if (!binding.context.display)
+                missing("sonic_display_callback");
+            binding.object->display = binding.context.display;
         }
     };
     struct CommonCalls final : sonic_model::CommonTailCalls {
@@ -712,7 +815,265 @@ struct Binding {
         vertex_weld::update_prefix(mode, process_active, [&] { with_table(vertex_weld::initialize); },
                                    [&] { with_table(vertex_weld::restore); });
     }
-    [[noreturn]] void initialize_model(Site site) {
+    void display() {
+        auto p = require_player(Site::CommonTail);
+        if (!primary_allocation)
+            primary_allocation = object->primary_work;
+        if (!primary_allocation)
+            missing("sonic_display_primary");
+        auto fields = native_fields::player(physics(p));
+        auto primary = player_initialization::bind_primary_view(object);
+        sonic_model::DisplayTask display_task{
+            primary.rotation, primary.status,
+            require(native_fields::primary(task()).control_timer,
+                    "sonic_display_control_timer")};
+        sonic_model::DisplayPlayer display_player{
+            require(physics(p).animation_mode, "sonic_display_animation_mode"),
+            require(fields.join_mode, "sonic_display_join_mode"),
+            require(fields.requested_animation, "sonic_display_requested_animation"),
+            require(fields.current_animation, "sonic_display_current_animation")};
+        struct Calls final : sonic_model::DisplayCalls {
+            Binding &binding;
+            Player &player;
+            sonic_model::DisplayPlayer &display_player;
+            Calls(Binding &binding, Player &player, sonic_model::DisplayPlayer &display_player)
+                : binding(binding), player(player), display_player(display_player) {}
+            auto &rendering() {
+                if (!binding.context.rendering)
+                    missing("sonic_display_rendering");
+                return *binding.context.rendering;
+            }
+            bool visible(const NinjaVector &position) override {
+                auto &display = rendering();
+                view_check::Services services{[&display](const NinjaVector &point) {
+                    return display.calculate_current_point(point);
+                }};
+                constexpr float kViewRadius = 15.0f;
+                return view_check::check_view(position, kViewRadius, display.view_check_state(),
+                                              services, display.arithmetic());
+            }
+            void set_depth_comparison(std::uint32_t mode) override {
+                rendering().set_depth_comparison(mode);
+            }
+            void restore_depth_comparison() override { rendering().restore_depth_comparison(); }
+            void save_constant_attributes() override {
+                render_snapshot::save_attributes(DisplayContext{rendering()}.render_state());
+            }
+            void on_constant_attributes(std::uint32_t and_mask, std::uint32_t or_mask) override {
+                render_snapshot::on_attributes(DisplayContext{rendering()}.render_state(), and_mask,
+                                               or_mask);
+            }
+            void load_constant_attributes() override {
+                render_snapshot::load_attributes(DisplayContext{rendering()}.render_state());
+            }
+            void save_control3d() override {
+                render_snapshot::save_control(DisplayContext{rendering()}.render_state());
+            }
+            void set_control3d(std::uint32_t value) override {
+                render_snapshot::set_control(DisplayContext{rendering()}.render_state(), value);
+            }
+            void load_control3d() override {
+                render_snapshot::load_control(DisplayContext{rendering()}.render_state());
+            }
+            void set_white_material() override { DisplayContext{rendering()}.material(); }
+            void reset_material() override { rendering().reset_material(); }
+            void set_palette(std::int32_t value) override {
+                if (!binding.context.display_palette)
+                    missing("sonic_display_palette");
+                binding.context.display_palette(value);
+            }
+            std::uint8_t super_sonic() override {
+                return actor_current::read_super_sonic(binding.context.players.current);
+            }
+            std::uint8_t metal() override {
+                return binding.context.alternate_model ? *binding.context.alternate_model : 0;
+            }
+            sonic_model::ObjectId root_sibling() override {
+                if (!binding.context.model)
+                    missing("sonic_display_model");
+                const auto &model = *binding.context.model;
+                return model.objects().object(model.root()).sibling;
+            }
+            sonic_model::ObjectId cached_sibling() override {
+                if (!binding.context.model)
+                    missing("sonic_display_model");
+                return binding.context.model->state().model_sibling;
+            }
+            void store_cached_sibling(sonic_model::ObjectId value) override {
+                if (!binding.context.model)
+                    missing("sonic_display_model");
+                binding.context.model->state().model_sibling = value;
+            }
+            void publish_weld_table() override {
+                if (!binding.context.model)
+                    missing("sonic_display_model");
+                binding.physics(player).animation_tail.join_table =
+                    &binding.context.model->state().joins;
+            }
+            void store_weld_destination(sonic_model::ObjectId value) override {
+                if (!binding.context.model)
+                    missing("sonic_display_model");
+                auto &rows = binding.context.model->state().joins.rows;
+                if (rows.size() <= 11)
+                    missing("sonic_display_weld_row");
+                rows[11].destination_object = &binding.context.model->objects().object(value);
+            }
+            void join_vertices() override {
+                binding.join_model_vertices(player, display_player.join_mode);
+            }
+            void select_texture(std::uint16_t animation) override {
+                constexpr unsigned kSonic = 0;
+                constexpr std::uint16_t kSuperFirst = 0x86, kSuperLast = 0x91;
+                if (animation >= kSuperFirst && animation <= kSuperLast)
+                    missing("sonic_display_super_texture_list");
+                const auto &catalog = binding.context.character_textures;
+                if (!catalog.tables || catalog.count <= kSonic)
+                    missing("sonic_display_texture_catalog");
+                const auto &table = catalog.tables[kSonic];
+                if (!table.entries || table.count == 0 || !table.entries[0].textures ||
+                    table.entries[0].archive != std::optional<std::string_view>("SONIC"))
+                    missing("sonic_display_sonic_texture_list");
+                rendering().output().select_texture_list(*table.entries[0].textures);
+            }
+            void clear_free_word(unsigned index) override {
+                constexpr unsigned kFreeTailOffset = 148;
+                const std::uint32_t zero = 0;
+                if (!binding.arena().write(binding.primary_allocation,
+                                           kFreeTailOffset + index * sizeof(zero), &zero,
+                                           sizeof(zero)))
+                    missing("sonic_display_free_word");
+            }
+            void morph_stretchy_feet() override { missing("sonic_morph_stretchy_feet"); }
+            void restore_original_foot_models() override {
+                // The non-stretch branch stores the imported original feet models
+                // into source slots 16 and 21. The pack imports no stretch variant,
+                // and Sonic_MorphStretchyFeet is the only recovered writer of those
+                // slots, so the native object records already hold the value the
+                // source writes. Slot declarations would make this a same-value
+                // store; without them there is no different value to publish.
+            }
+            void push_matrix() override {
+                if (!rendering().push_current_matrix())
+                    missing("sonic_display_matrix_capacity");
+            }
+            void pop_matrix() override { rendering().pop_current_matrix(); }
+            NinjaVector collision_center() override {
+                auto work = binding.collision(Site::CommonTail);
+                if (!work || work->info.empty())
+                    missing("sonic_display_collision_record");
+                return work->info[0].center;
+            }
+            void translate(const NinjaVector &value) override {
+                rendering().translate_current_matrix(value.x, value.y, value.z);
+            }
+            void rotate_z(std::uint16_t angle) override {
+                rendering().rotate_current_z(angle);
+            }
+            void rotate_x(std::uint16_t angle) override {
+                rendering().rotate_current_x(angle);
+            }
+            void rotate_y(std::uint16_t angle) override {
+                rendering().rotate_current_y(angle);
+            }
+            void scale(const NinjaVector &value) override {
+                rendering().scale_current_matrix(value.x, value.y, value.z);
+            }
+            bool has_event_action() override {
+                return event_actions::action_head(binding.arena(), binding.object->primary_work) !=
+                       nullptr;
+            }
+            std::uint8_t hand_pose_flags() override { missing("sonic_display_hand_pose"); }
+            void draw_event_model() override { missing("sonic_draw_event_model"); }
+            animation::detail::NativeAccess::StateFields animation_fields() {
+                animation::View view{binding.physics(player), player.record->allocation};
+                return animation::detail::NativeAccess{}.state(view);
+            }
+            float frame() { return require(animation_fields().frame, "sonic_display_frame"); }
+            void draw_special_body() override {
+                const auto drawing =
+                    DisplayContext{rendering()}.draw_state();
+                if (!animated_model::drawing_enabled(drawing))
+                    return;
+                auto &buffer = require(animation_fields().buffer, "sonic_display_buffer");
+                if (!buffer) {
+                    submit_body(binding.context, 0, nullptr, frame());
+                    return;
+                }
+                const auto &action = *buffer;
+                if (!action.object || !action.motion)
+                    missing("sonic_display_generated_header");
+                if (!action.object->id || !*action.motion) {
+                    submit_body(binding.context,
+                                action.object->id ? static_cast<sonic_model::ObjectId>(
+                                                        *action.object->id)
+                                                  : 0,
+                                nullptr, frame());
+                    return;
+                }
+                SonicMotionView motion(**action.motion, binding.arena());
+                submit_body(binding.context, static_cast<sonic_model::ObjectId>(*action.object->id),
+                            &motion, frame());
+            }
+            void draw_body(std::uint16_t animation) override {
+                if (!binding.context.players.sonic_animation_assets)
+                    missing("sonic_display_animation_assets");
+                animation::View view{binding.physics(player), player.record->allocation};
+                const animation::Table *content;
+                try {
+                    content = &animation::detail::NativeAccess{}.table(view, animation::Phase::None);
+                } catch (const animation::Stop &) {
+                    missing("sonic_display_animation_table");
+                }
+                const auto found = content->records.find(animation);
+                if (found == content->records.end())
+                    missing("sonic_display_animation_row");
+                const auto &resource = found->second.action;
+                if (!animated_model::drawing_enabled(
+                        DisplayContext{rendering()}.draw_state()))
+                    return;
+                if (resource.status == animation::ResourceStatus::Unavailable) {
+                    const auto text = "sonic_display_action_" + resource.unavailable_reason;
+                    missing(text.c_str());
+                }
+                const auto frame_value = frame();
+                if (resource.status == animation::ResourceStatus::KnownNull) {
+                    submit_body(binding.context, 0, nullptr, frame_value);
+                    return;
+                }
+                const auto &resources =
+                    binding.context.players.sonic_animation_assets->resources();
+                const auto action_row = resources.actions.find(resource.identity);
+                if (action_row == resources.actions.end())
+                    missing("sonic_display_action_resource");
+                const auto &action = action_row->second;
+                if (!action.object.id || !action.motion.id) {
+                    submit_body(binding.context,
+                                action.object.id ? static_cast<sonic_model::ObjectId>(
+                                                       *action.object.id)
+                                                 : 0,
+                                nullptr, frame_value);
+                    return;
+                }
+                const auto motion_row = resources.motions.find(*action.motion.id);
+                if (motion_row == resources.motions.end())
+                    missing("sonic_display_motion_resource");
+                SonicMotionView motion(motion_row->second, resources);
+                submit_body(binding.context,
+                            static_cast<sonic_model::ObjectId>(*action.object.id), &motion,
+                            frame_value);
+            }
+            void draw_light_dash_model() override { missing("sonic_display_light_dash"); }
+            bool paused() override {
+                if (!binding.context.game_mode)
+                    missing("sonic_display_game_mode");
+                return *binding.context.game_mode == 16 || *binding.context.game_mode == 25;
+            }
+            void draw_shadow() override { missing("sonic_display_shadow"); }
+        };
+        Calls calls(*this, p, display_player);
+        sonic_model::display(calls, display_task, display_player, primary.position);
+    }
+    void initialize_model(Site site) {
         if (!context.model)
             missing("sonic_model_graph");
         auto &model = *context.model;
@@ -739,11 +1100,17 @@ struct Binding {
             missing("sonic_metal_loop_tail");
         // FUN_004915f0: the collision center is recovered and runs before display.
         (void)detail::update_collision_center(*this);
-        // SonicDisplay is the next owner call and is still a stub; it reports
-        // its own boundary. The held-task, shadow, collision-list and underwater
-        // steps that follow it are not reached until it is recovered.
-        sonic_model::display(scheduler(), object);
-        missing("sonic_display_unreachable");
+        // SonicDisplay is the shared common-tail draw; the source calls it from
+        // the exec path and installs the same function as the display callback.
+        display();
+        // The common tail continues with the held-task update, the free-byte
+        // shift, CharacterShadow, the collision list and underwater. The held
+        // task is null on the selection path.
+        if (fields.held && *fields.held)
+            missing("sonic_held_task");
+        auto &free_byte = state.free_work_shift_byte;
+        free_byte = static_cast<std::uint8_t>(free_byte << 1);
+        missing("sonic_character_shadow");
     }
     void character_id(std::uint8_t value) { task().character_id = value; }
     void initialize(Site) {
@@ -962,6 +1329,10 @@ struct Binding {
 void run(Context &context) {
     Binding binding(context);
     detail::run(binding);
+}
+void display(Context &context, const TaskHandle &) {
+    Binding binding(context);
+    binding.display();
 }
 Reply action_checks(Context &context) {
     Binding binding(context);

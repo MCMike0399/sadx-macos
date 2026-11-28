@@ -88,8 +88,74 @@ void initialize_effect(TaskScheduler &, const TaskHandle &);
 void initialize_jiggle(TaskScheduler &, const TaskHandle &);
 // STUB: SONIC 0x494860 SonicDestruct actor destruction remains unrecovered
 void destroy(TaskScheduler &, const TaskHandle &);
-// STUB: SONIC 0x4948c0 SonicDisplay actor drawing remains unrecovered
-void display(TaskScheduler &, const TaskHandle &);
+// NOTSA: live EntityData1 fields SonicDisplay reads. The binding rejects an
+// uninitialized field at its own consumption.
+struct DisplayTask {
+    std::array<std::int32_t, 3> &rotation;
+    std::uint16_t &status;
+    std::uint16_t &control_timer;
+};
+// NOTSA: live playerwk fields SonicDisplay reads and writes.
+struct DisplayPlayer {
+    std::int16_t &animation_mode, &join_mode;
+    std::uint16_t &requested_animation, &current_animation;
+};
+// NOTSA: source-ordered rendering, weld and action transport for SonicDisplay.
+// The owners stay in the runtime binding; this interface carries no layout.
+struct DisplayCalls {
+    virtual ~DisplayCalls() = default;
+    virtual bool visible(const NinjaVector &position) = 0;
+    virtual void set_depth_comparison(std::uint32_t mode) = 0;
+    virtual void restore_depth_comparison() = 0;
+    virtual void save_constant_attributes() = 0;
+    virtual void on_constant_attributes(std::uint32_t and_mask, std::uint32_t or_mask) = 0;
+    virtual void load_constant_attributes() = 0;
+    virtual void save_control3d() = 0;
+    virtual void set_control3d(std::uint32_t value) = 0;
+    virtual void load_control3d() = 0;
+    virtual void set_white_material() = 0;
+    virtual void reset_material() = 0;
+    virtual void set_palette(std::int32_t value) = 0;
+    virtual std::uint8_t super_sonic() = 0;
+    virtual std::uint8_t metal() = 0;
+    virtual ObjectId root_sibling() = 0;
+    virtual ObjectId cached_sibling() = 0;
+    virtual void store_cached_sibling(ObjectId) = 0;
+    virtual void publish_weld_table() = 0;
+    virtual void store_weld_destination(ObjectId) = 0;
+    virtual void join_vertices() = 0;
+    virtual void select_texture(std::uint16_t animation) = 0;
+    // The source's two free-word clears; zero is the non-stretch foot state.
+    virtual void clear_free_word(unsigned index) = 0;
+    // The stretch branch of Sonic_MorphStretchyFeet remains unrecovered.
+    virtual void morph_stretchy_feet() = 0;
+    // The non-stretch branch writes the imported original feet models back.
+    virtual void restore_original_foot_models() = 0;
+    virtual void push_matrix() = 0;
+    virtual void pop_matrix() = 0;
+    virtual NinjaVector collision_center() = 0;
+    virtual void translate(const NinjaVector &) = 0;
+    virtual void rotate_z(std::uint16_t angle) = 0;
+    virtual void rotate_x(std::uint16_t angle) = 0;
+    virtual void rotate_y(std::uint16_t angle) = 0;
+    virtual void scale(const NinjaVector &) = 0;
+    virtual bool has_event_action() = 0;
+    // The source's status-0x100 hand-pose byte at playerwk +0x7e.
+    virtual std::uint8_t hand_pose_flags() = 0;
+    // The shared event-action owner retains DrawEventModel's seam.
+    virtual void draw_event_model() = 0;
+    // FUNCTION: SONIC 0x494570 Sonic_DrawShit
+    virtual void draw_special_body() = 0;
+    // FUNCTION: SONIC 0x494400 Sonic_DrawOtherShit
+    virtual void draw_body(std::uint16_t animation) = 0;
+    // STUB: SONIC 0x4a1630 Sonic_DisplayLightDashModel awaiting recovery
+    virtual void draw_light_dash_model() = 0;
+    virtual bool paused() = 0;
+    // The shared CharacterShadow owner retains DrawCharacterShadow's seam.
+    virtual void draw_shadow() = 0;
+};
+// FUNCTION: SONIC 0x4948c0 SonicDisplay
+void display(DisplayCalls &, DisplayTask, DisplayPlayer, const NinjaVector &position);
 // NOTSA: translate the source's null creation result for Sonic initialization.
 // Only exhausted allocations with completed rollback are ordinary absence.
 TaskHandle create_initialization_task(TaskScheduler &, unsigned flags, int level, TaskCallback);

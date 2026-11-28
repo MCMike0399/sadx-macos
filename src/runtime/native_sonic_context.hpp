@@ -7,11 +7,32 @@
 #include "player/player_movement.hpp"
 #include "player/player_position.hpp"
 #include "player/sonic_player.hpp"
+#include "runtime/native_display.hpp"
 #include "runtime/native_player_system.hpp"
 #include "game/editor_state.hpp"
 #include <functional>
 
 namespace sadx::sonic {
+// NOTSA: one borrowed view over the renderer's saved state for SonicDisplay.
+// The source saves and restores control/constant-attribute/material state around
+// the body, so the binding reaches the same canonical owners as Gamma's.
+struct DisplayContext {
+    native::Display &rendering;
+    render_snapshot::View render_state() {
+        return {rendering.render_snapshot_, rendering.control_3d_,
+                rendering.constant_attribute_mask_, rendering.constant_attributes_};
+    }
+    void material() {
+        render_snapshot::set_material(rendering.render_snapshot_, {1.0f, 1.0f, 1.0f, 1.0f},
+                                      rendering.queue_state_, rendering.queue_services(),
+                                      rendering.arithmetic_);
+    }
+    object_draw::State draw_state() {
+        return {rendering.fog_.special_flags,    rendering.fog_.active,
+                rendering.queued_depth_,         rendering.frame_mode_.pending_logic_ticks,
+                rendering.simple_model_enabled_, rendering.queue_state_.values.lighting_palette};
+    }
+};
 // NOTSA: shared motion owners borrowed by one controller invocation. Ground physics
 // uses the native implementation; these dependencies contain no reference transport.
 struct Motion {
@@ -41,6 +62,14 @@ struct Context {
     TaskCallback auxiliary = nullptr;
     std::shared_ptr<const animation::TableStorage> const *animation_table = nullptr;
     animation::Runtime *animation = nullptr;
+    // NOTSA: SonicDisplay installs this callback on the actor object and reaches
+    // the renderer/model owners below. Tests that stop before display leave them
+    // unset, so each consumer reports its own missing boundary.
+    TaskCallback display = nullptr;
+    native::Display *rendering = nullptr;
+    const native::ModelDrawEnvironment *model_environment = nullptr;
+    const std::uint16_t *game_mode = nullptr;
+    std::function<void(std::int32_t)> display_palette{};
     const GameLogicEnginePads *pads = nullptr;
     const GameControllerButtonMasks *button_masks = nullptr;
     const std::array<TaskHandle, 10> *reset_tasks = nullptr;
@@ -75,6 +104,8 @@ void bind_event_work(Context &);
 // NOTSA: bind live signed-word reads without copying either source owner.
 void bind_editor_state(Context &, editor::View);
 void run(Context &);
+// NOTSA: the native display callback entry; the caller owns the source invocation.
+void display(Context &, const TaskHandle &);
 Reply action_checks(Context &);
 Reply action_predicate(Context &, Predicate, std::optional<std::uint32_t> argument = {});
 Reply dispatch(Context &);
