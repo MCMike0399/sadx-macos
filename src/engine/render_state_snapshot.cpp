@@ -21,6 +21,12 @@ void load_attributes(View view) {
     view.mask = mask;
     view.attributes = attributes | kConstantAttributeEnabled;
 }
+// The source ORs both arguments and the constant-attribute enable bit.
+void on_attributes(View view, std::uint32_t mask, std::uint32_t attributes) {
+    constexpr std::uint32_t kConstantAttributeEnabled = 0x00800000;
+    view.mask |= mask;
+    view.attributes |= attributes | kConstantAttributeEnabled;
+}
 void clear_attributes(View view, std::uint32_t mask, std::uint32_t attributes) {
     const auto next_mask = view.mask & ~mask;
     const auto current_attributes = view.attributes;

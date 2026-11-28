@@ -1416,3 +1416,12 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: make -j10 build/sadx-native exits 0. sonic-model-native, sonic-initialization-native, sonic-animation-integration, native-editor-binding, view-check, character-shadow and native-gamma-display exit 0. The checker reports frame 1332, title c7d02f64, semantic state passed and stop sonic_character_shadow. Provenance, readability, layers, profile patches, global owners and constexpr reviews are 0.
 * Limits: the body draw uses the imported table record; the generated-action branch is not reached in the preview. The foot-model restore is a proven same-value no-op because the private pack does not declare source slots 16 and 21 and imports no stretch variant.
 * Next: native CharacterShadow on the Sonic common tail, then the collision list and underwater steps.
+### 2026-11-27 — BigDisplay submit recovered and wired (no gate)
+
+* Outcome: BigDisplay now draws. The CharacterSelect frontier still exits 1 at frame 1332 on the title hash c7d02f64 with the stop at sonic_display. The new unit drives Big's exec path through the imported Stand action and records 55 draws and 2947 vertices.
+* Changed: big_selection_core owns the recovered display body. It checks the shared view, sets depth, palette and constant attributes, selects the BIG texture list, translates by collision record 0, applies the source Z/X/Y rotation and scale, and draws the event, edit or imported action branch before restoring state. The paused shadow call stays inside the display as the source has it.
+* Changed: native_big_binding supplies the render, texture, action and event leaves. The source ds_ActionClip path computes a scale, but this build stores zero in CallbackModelScale, so the canonical no-scale owner is used.
+* Verified: make -j10 build/sadx-native exits 0. native-big-display, native-big-assets, view-check, character-shadow, native-gamma-display and native-render-state exit 0. The boundary run passes with exit 1, frame 1332, stop sonic_display and title hash c7d02f64.
+* Verified: provenance, readability, layers, constexpr tables and profile patches are 0.
+* Limits: the edit-mode static draw and DrawEventModel branches are named seams. No Big oracle exists; the unit is the evidence. The CharacterSelect frame is not presented because Sonic stops first.
+* Next: recover SonicDisplay, then the Big stand checkers and the land walk.

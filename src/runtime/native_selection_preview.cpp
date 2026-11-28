@@ -430,13 +430,40 @@ void TitleScene::exec_selection_big(TaskScheduler &scheduler, const TaskHandle &
             scene.session_.character_scene_, scene.session_.bootstrap_.material_callback,
             *scene.session_.lighting_};
         context.model_environment = &environment;
+        context.display_palette = [&scene](std::int32_t value) {
+            PreviewServices(scene).select_palette(value);
+        };
         big_selection::run(context, task);
         return;
     }
     big_selection::run(context, task);
 }
-void TitleScene::display_selection_big(TaskScheduler &, const TaskHandle &) {
-    throw flow::UnrecoveredGameFlowCall("native_big_display");
+// NOTSA: native boundary for BigDisplay; the source display callback and the
+// exec common tail share the recovered core body.
+void TitleScene::display_selection_big(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto &scene = callback_scene(scheduler, display_selection_big);
+    CharacterTextureViews texture_views(scene.session_.character_resources_.assets(),
+                                        scene.session_.character_resources_.lists());
+    auto texture_services = scene.session_.regular_texture_services();
+    big_selection::Context context{scene.session_.players_, scheduler,
+        scene.session_.bootstrap_, scene.display_, task,
+        scene.session_.stage_, scene.session_.act_,
+        display_selection_big, destroy_selection_big, initialize_player_auxiliary,
+        texture_views.catalog(scene.session_.character_resources_.loaded()),
+        scene.session_.regular_resources_.state(), &texture_services,
+        scene.session_.character_scene_};
+    context.model_matrices = &scene.session_.model_matrices_;
+    context.collision_entries = &scene.session_.collision_entries_;
+    if (!scene.session_.lighting_ || !scene.session_.character_pack_)
+        throw flow::UnrecoveredGameFlowCall("native_stage_lighting_tables");
+    const ModelDrawEnvironment environment{*scene.session_.character_pack_,
+        scene.session_.character_scene_, scene.session_.bootstrap_.material_callback,
+        *scene.session_.lighting_};
+    context.model_environment = &environment;
+    context.display_palette = [&scene](std::int32_t value) {
+        PreviewServices(scene).select_palette(value);
+    };
+    big_selection::display(context, task);
 }
 void TitleScene::destroy_selection_big(TaskScheduler &, const TaskHandle &) {
     throw flow::UnrecoveredGameFlowCall("native_big_destruct");

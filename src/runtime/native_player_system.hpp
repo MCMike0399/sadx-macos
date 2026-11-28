@@ -187,6 +187,8 @@ struct Context {
     regular_textures::Services *texture_services;
     character_pack::SceneState &scene;
     const native::ModelDrawEnvironment *model_environment = nullptr;
+    // NOTSA: borrowed palette operation uses the Session lighting/time owners.
+    std::function<void(std::int32_t)> display_palette = {};
     // Borrowed session collision-entry owner; never a per-callback copy.
     collision_component::EntryState *collision_entries = nullptr;
     // Source land-candidate count. Zero is the empty table; a positive count

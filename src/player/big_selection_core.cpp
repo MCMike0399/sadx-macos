@@ -12,8 +12,17 @@ enum class Mode : std::uint8_t { // MD_BIG, New.h names
     Cart = 55, // MD_BIG_CART
     SwimWait = 47, // MD_BIG_W_WAIT
     Swim = 48, // MD_BIG_W_SWIM
-    Kill = 58 // MD_BIG_KILL
+    Kill = 58, // MD_BIG_KILL
+    Edit = 59 // MD_BIG_EDIT
 };
+// BigDisplay's render leaves and the source's animation selection literals.
+constexpr std::int32_t kDisplayZCompare = 3;
+constexpr std::int32_t kDisplayPalette = 2;
+constexpr std::uint32_t kIgnoreAmbient = 0x00080000;
+constexpr std::uint32_t kEnableConstantMaterial = 16;
+constexpr std::uint16_t kDisplayGate = 2;
+constexpr std::uint16_t kGeneratedAnimationMode = 2;
+constexpr std::int32_t kHalfTurn = 0x8000;
 constexpr std::uint16_t kCollisionEnabled = 16;
 constexpr std::uint16_t kFishFlagHighBit = 0x8000;
 constexpr std::uint16_t kItemHighBit = 0x8000;
@@ -217,13 +226,40 @@ void update_equipment(Context &context, const TaskWorkHandle &motion, const Play
     }
 }
 
-// NOTSA: named display step of the common tail. The view check gates the
-// whole draw; the animated submit lands with it.
-void display(Context &context, const TaskHandle &object) {
-    auto task = primary(context, object->primary_work);
-    if (!check_view(context, task))
-        return;
-    missing_display_submit(context);
+// NOTSA: the source guards each full angle word before narrowing the store.
+void rotate_task(Context &context, Primary task, Axis axis) {
+    const auto value = task.rotation.at(static_cast<unsigned>(axis));
+    if (value != 0)
+        rotate(context, axis, static_cast<std::uint16_t>(value));
+}
+
+// NOTSA: the display body's texture, matrix and action sequence. The source
+// translates by collision record 0's center, which the rod update produced.
+void draw_body(Context &context, Primary task, const TaskWorkHandle &primary_work,
+               const Player &player, std::uint16_t animation) {
+    select_body_textures(context);
+    save_control(context);
+    set_control(context, kEnableConstantMaterial);
+    set_white_material(context);
+    push_current_frame(context);
+    translate_to_collision_center(context, primary_work);
+    rotate_task(context, task, Axis::Z);
+    rotate_task(context, task, Axis::X);
+    const auto facing = kHalfTurn - task.rotation[1];
+    if (facing != 0)
+        rotate(context, Axis::Y,
+               static_cast<std::uint16_t>(kHalfTurn -
+                                          static_cast<std::uint16_t>(task.rotation[1])));
+    scale(context, task.scale);
+    if (has_event_action(context, primary_work))
+        draw_event_model(context);
+    else if (task.mode == static_cast<std::uint8_t>(Mode::Edit))
+        draw_edit_object(context, animation);
+    else
+        draw_action(context, player, animation, animation_frame(context, player));
+    pop_frame(context);
+    reset_material(context);
+    load_control(context);
 }
 
 // NOTSA: named common tail step; runs after every mode in source order.
@@ -246,6 +282,32 @@ void common_tail(Context &context, const TaskHandle &object, Primary task,
     (void)primary_work;
 }
 } // namespace
+
+// NOTSA: the recovered BigDisplay body. The view check gates the whole draw;
+// the edit-mode and event branches stay named seams.
+void display(Context &context, const TaskHandle &object) {
+    const auto player = player_for_motion(context, object->motion_work);
+    const auto primary_work = object->primary_work;
+    auto task = primary(context, primary_work);
+    if (!check_view(context, task))
+        return;
+    set_z_compare(context, kDisplayZCompare);
+    select_palette(context, kDisplayPalette);
+    save_attributes(context);
+    on_attributes(context, 0, kIgnoreAmbient);
+    const auto animation = animation_mode(context, player) == kGeneratedAnimationMode
+                               ? current_animation(context, player)
+                               : requested_animation(context, player);
+    if ((wait_timer(context) & kDisplayGate) == 0)
+        draw_body(context, task, primary_work, player, animation);
+    load_attributes(context);
+    select_palette(context, 0);
+    reset_z_compare(context);
+    // The source draws the paused shadow inside BigDisplay as well as in the
+    // common tail; both calls are observable and stay in order.
+    if (paused(context))
+        character_shadow(context, task, player);
+}
 
 void run(Context &context, const TaskHandle &object) {
     const auto motion = object->motion_work;

@@ -128,12 +128,42 @@ void set_motion(Context &, const Player &);
 void join_vertices(Context &, Primary, const TaskWorkHandle &, const Player &);
 // STUB: SONIC 0x48b790 BigUpdateRod
 void update_rod(Context &, const TaskWorkHandle &);
-// The reached BigDisplay prefix is recovered in the core; its view check and
-// animated submit stay seams until their bodies land.
+// The reached BigDisplay body is recovered in the core; the renderer and
+// resource leaves stay named seams.
 // NOTSA: native/reference binding to the canonical dsCheckViewV owner.
 bool check_view(Context &, Primary);
-// STUB: SONIC 0x48b8b0 BigDisplay animated submit after the view check
-[[noreturn]] void missing_display_submit(Context &);
+enum class Axis { X, Y, Z };
+// NOTSA: display-prefix and body bindings to the canonical renderer owners.
+void set_z_compare(Context &, std::uint32_t mode);
+void reset_z_compare(Context &);
+void select_palette(Context &, std::int32_t value);
+void save_attributes(Context &);
+void on_attributes(Context &, std::uint32_t mask, std::uint32_t attributes);
+void load_attributes(Context &);
+void save_control(Context &);
+void set_control(Context &, std::uint32_t value);
+void load_control(Context &);
+void push_current_frame(Context &);
+void translate_to_collision_center(Context &, const TaskWorkHandle &);
+void rotate(Context &, Axis, std::uint16_t angle);
+void scale(Context &, const NinjaVector &);
+void pop_frame(Context &);
+void select_body_textures(Context &);
+void set_white_material(Context &);
+void reset_material(Context &);
+std::uint16_t animation_mode(Context &, const Player &);
+float animation_frame(Context &, const Player &);
+bool has_event_action(Context &, const TaskWorkHandle &);
+// NOTSA: Big's call to the shared, unrecovered DrawEventModel; Amy's declaration
+// owns that source entry.
+[[noreturn]] void draw_event_model(Context &);
+// NOTSA: Big's MD_BIG_EDIT branch, which the source also gates on a controller
+// support word, draws the action object without animation. Unrecovered.
+[[noreturn]] void draw_edit_object(Context &, std::uint16_t animation);
+void draw_action(Context &, const Player &, std::uint16_t animation, float frame);
+bool paused(Context &);
+// NOTSA: the source exec and display callbacks share this recovered body.
+void display(Context &, const TaskHandle &);
 // STUB: SONIC 0x48b730 BigDestruct
 void destroy(Context &, const TaskHandle &);
 // STUB: SONIC 0x48e000 BigUpdateHeldTask

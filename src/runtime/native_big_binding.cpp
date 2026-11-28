@@ -2,19 +2,54 @@
 #include "runtime/native_display.hpp"
 #include "runtime/native_underwater_binding.hpp"
 #include "runtime/object_draw_context.hpp"
+#include "engine/animated_model.hpp"
 #include "engine/collision_component.hpp"
+#include "engine/render_state_snapshot.hpp"
+#include "player/animation/animation_native_access.hpp"
+#include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/character_shadow.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
 #include "runtime/native_sonic_fields.hpp"
 #include <cstring>
+#include <optional>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 namespace sadx::big_selection {
+// NOTSA: one display invocation borrows the captured renderer owners. The
+// render-snapshot and animation state remain the Display's existing owners.
+struct DisplayContext {
+    Context &owner;
+    explicit DisplayContext(Context &owner) : owner(owner) {}
+    render_snapshot::View render_state() {
+        auto &display = owner.rendering;
+        return {display.render_snapshot_, display.control_3d_, display.constant_attribute_mask_,
+                display.constant_attributes_};
+    }
+    auto &matrices() { return *owner.rendering.coordinates_; }
+    auto &arithmetic() { return owner.rendering.arithmetic_; }
+    void material() {
+        auto &display = owner.rendering;
+        render_snapshot::set_material(display.render_snapshot_, {1, 1, 1, 1}, display.queue_state_,
+                                      display.queue_services(), display.arithmetic_);
+    }
+    object_draw::State draw_state() {
+        auto &display = owner.rendering;
+        return {display.fog_.special_flags,    display.fog_.active,
+                display.queued_depth_,         display.frame_mode_.pending_logic_ticks,
+                display.simple_model_enabled_, display.queue_state_.values.lighting_palette};
+    }
+};
+
 namespace {
 [[noreturn]] void missing(const char *boundary) {
     throw flow::UnrecoveredGameFlowCall(boundary);
+}
+[[noreturn]] void missing(const std::string &boundary) {
+    throw flow::UnrecoveredGameFlowCall(boundary.c_str());
 }
 TaskWorkArena &arena(Context &context) {
     const auto owner = context.scheduler.work_arena();
@@ -440,7 +475,190 @@ bool check_view(Context &context, Primary view) {
     return view_check::check_view(view.position, kViewRadius, display.view_check_state(), services,
                                   display.arithmetic());
 }
-[[noreturn]] void missing_display_submit(Context &) { missing("native_big_display_submit"); }
+void set_z_compare(Context &context, std::uint32_t mode) {
+    context.rendering.set_depth_comparison(mode);
+}
+void reset_z_compare(Context &context) { context.rendering.restore_depth_comparison(); }
+void select_palette(Context &context, std::int32_t value) {
+    if (!context.display_palette)
+        missing("native_big_display_palette_binding");
+    context.display_palette(value);
+}
+void save_attributes(Context &context) {
+    render_snapshot::save_attributes(DisplayContext{context}.render_state());
+}
+void on_attributes(Context &context, std::uint32_t mask, std::uint32_t attributes) {
+    render_snapshot::on_attributes(DisplayContext{context}.render_state(), mask, attributes);
+}
+void load_attributes(Context &context) {
+    render_snapshot::load_attributes(DisplayContext{context}.render_state());
+}
+void save_control(Context &context) {
+    render_snapshot::save_control(DisplayContext{context}.render_state());
+}
+void set_control(Context &context, std::uint32_t value) {
+    render_snapshot::set_control(DisplayContext{context}.render_state(), value);
+}
+void load_control(Context &context) {
+    render_snapshot::load_control(DisplayContext{context}.render_state());
+}
+void push_current_frame(Context &context) {
+    if (!context.rendering.push_current_matrix())
+        missing("native_big_display_matrix_capacity");
+}
+void translate_to_collision_center(Context &context, const TaskWorkHandle &primary_work) {
+    auto work = collision(context, primary_work);
+    if (work->info.empty())
+        missing("native_big_display_collision_record");
+    const auto &center = work->info[0].center;
+    context.rendering.translate_current_matrix(center.x, center.y, center.z);
+}
+void rotate(Context &context, Axis axis, std::uint16_t angle) {
+    switch (axis) {
+    case Axis::X:
+        context.rendering.rotate_current_x(angle);
+        break;
+    case Axis::Y:
+        context.rendering.rotate_current_y(angle);
+        break;
+    case Axis::Z:
+        context.rendering.rotate_current_z(angle);
+        break;
+    default:
+        missing("native_big_display_rotation_axis");
+    }
+}
+void scale(Context &context, const NinjaVector &value) {
+    context.rendering.scale_current_matrix(value.x, value.y, value.z);
+}
+void pop_frame(Context &context) { context.rendering.pop_current_matrix(); }
+void select_body_textures(Context &context) {
+    constexpr std::size_t kBig = 7;
+    // BigDisplay selects texlist_big, the second BIG-family binding. The first
+    // binding is FISHING; the source list pointer names the BIG archive.
+    constexpr std::size_t kBigTextureBinding = 1;
+    const auto &catalog = context.character_textures;
+    if (!catalog.tables || catalog.count <= kBig)
+        missing("native_big_display_texture_catalog");
+    const auto &table = catalog.tables[kBig];
+    if (!table.entries || table.count <= kBigTextureBinding)
+        missing("native_big_display_big_texture_list");
+    const auto &binding = table.entries[kBigTextureBinding];
+    if (!binding.textures || binding.archive != std::string_view("BIG"))
+        missing("native_big_display_big_texture_list");
+    context.rendering.output().select_texture_list(*binding.textures);
+}
+void set_white_material(Context &context) { DisplayContext{context}.material(); }
+void reset_material(Context &context) { context.rendering.reset_material(); }
+std::uint16_t animation_mode(Context &, const Player &player) {
+    auto &value = physics(player).animation_mode;
+    if (!value)
+        missing("native_big_display_animation_mode");
+    return static_cast<std::uint16_t>(*value);
+}
+float animation_frame(Context &context, const Player &player) {
+    animation::View view{physics(player), player_allocation(context, player)};
+    auto fields = animation::detail::NativeAccess{}.state(view);
+    if (!fields.frame)
+        missing("native_big_display_animation_frame");
+    return *fields.frame;
+}
+bool has_event_action(Context &context, const TaskWorkHandle &primary_work) {
+    try {
+        return event_actions::action_head(arena(context), primary_work) != nullptr;
+    } catch (const event_actions::Error &) {
+        missing("native_big_display_event_work");
+    }
+}
+[[noreturn]] void draw_event_model(Context &) { missing("native_big_display_event_model"); }
+[[noreturn]] void draw_edit_object(Context &, std::uint16_t) {
+    missing("native_big_display_edit_mode");
+}
+namespace {
+// NOTSA: imported-action adapter for the animated model owner.
+class ImportedMotionView final : public animated_model::Motion {
+  public:
+    ImportedMotionView(const animation::Motion &motion, const animation::Resources &resources)
+        : motion_(&motion), resources_(&resources) {}
+    std::uint32_t frame_count() override { return motion_->frame_count; }
+    std::uint16_t type() override { return motion_->type; }
+    std::uint16_t interpolation() override { return motion_->input_function; }
+    bool has_keys(unsigned node, unsigned channel) override {
+        return nodes().at(node).keys.at(channel).id.has_value();
+    }
+    std::uint32_t key_count(unsigned node, unsigned channel) override {
+        return nodes().at(node).counts.at(channel);
+    }
+    std::uint32_t key_word(unsigned node, unsigned channel, unsigned key, unsigned word) override {
+        std::uint32_t result;
+        const auto offset = std::size_t(key) * 16 + word * 4;
+        const auto identity = nodes().at(node).keys.at(channel).id;
+        if (!identity)
+            missing("native_big_display_motion_keys");
+        const auto &keys = resources_->key_arrays.at(*identity);
+        if (!keys.bytes || offset + 4 > keys.byte_extent ||
+            keys.offset + offset + 4 > keys.bytes->size())
+            missing("native_big_display_motion_key_extent");
+        std::memcpy(&result, keys.bytes->data() + keys.offset + offset, 4);
+        return result;
+    }
+
+  private:
+    const animation::Motion *motion_;
+    const animation::Resources *resources_;
+    const std::vector<animation::Node> &nodes() {
+        if (!motion_->data.id)
+            missing("native_big_display_motion_data");
+        return resources_->node_arrays.at(*motion_->data.id);
+    }
+};
+void submit_action(Context &context, character_pack::ResourceId root,
+                   animated_model::Motion *motion, float frame) {
+    if (!context.model_environment)
+        missing("native_big_display_model_environment");
+    object_draw::Context draw{context.rendering, *context.model_environment};
+    // The source ds_ActionClip computes the scale magnitude and passes it, but
+    // this build stores zero in CallbackModelScale before and after the draw,
+    // so the canonical no-scale owner is the same arithmetic.
+    animated_model::action_clip_no_scale(root, motion, frame, draw.animated(),
+                                         DisplayContext{context}.draw_state(), draw);
+}
+} // namespace
+void draw_action(Context &context, const Player &player, std::uint16_t animation, float frame) {
+    animation::View view{physics(player), player_allocation(context, player)};
+    const animation::Table *content;
+    try {
+        content = &animation::detail::NativeAccess{}.table(view, animation::Phase::None);
+    } catch (const animation::Stop &) {
+        missing("native_big_display_animation_table");
+    }
+    const auto &resource = content->records.at(animation).action;
+    if (!animated_model::drawing_enabled(DisplayContext{context}.draw_state()))
+        return;
+    if (resource.status == animation::ResourceStatus::Unavailable)
+        missing("native_big_display_action_" + resource.unavailable_reason);
+    if (resource.status == animation::ResourceStatus::KnownNull) {
+        submit_action(context, 0, nullptr, frame);
+        return;
+    }
+    if (!context.players.big_motion_assets)
+        missing("native_big_display_animation_runtime");
+    const auto &resources = context.players.big_motion_assets->resources();
+    const auto &action = resources.actions.at(resource.identity);
+    if (!action.object.id || !action.motion.id) {
+        submit_action(context,
+                      action.object.id ? static_cast<character_pack::ResourceId>(*action.object.id) : 0,
+                      nullptr, frame);
+        return;
+    }
+    ImportedMotionView motion(resources.motions.at(*action.motion.id), resources);
+    submit_action(context, static_cast<character_pack::ResourceId>(*action.object.id), &motion,
+                  frame);
+}
+bool paused(Context &context) {
+    const auto mode = context.bootstrap.game_mode;
+    return mode == 16 || mode == 25;
+}
 void destroy(Context &, const TaskHandle &) { missing("native_big_destruct"); }
 void update_held_task(Context &, const TaskWorkHandle &) { missing("native_big_held_task"); }
 // NOTSA: native boundary for CharacterShadow; source seam declared in the Big core.
