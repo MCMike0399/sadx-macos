@@ -25,6 +25,27 @@ constexpr std::int32_t kIdleClampSound = 0x15;
 constexpr std::uint16_t kThruAnimation = 39;
 constexpr std::uint16_t kShakAnimation = 40;
 constexpr float kViewRadius = 20.0f;
+// KnucklesDisplay's source literals and gates.
+constexpr std::uint32_t kDisplayZCompare = 1;
+constexpr std::uint16_t kDisplayCounterStatus = 0x100;
+constexpr std::uint16_t kDisplaySpecialRequest = 0x22;
+constexpr std::uint8_t kDisplayCounterMask = 0x11;
+constexpr std::uint8_t kDisplayCounterSpecialMask = 1;
+constexpr std::uint16_t kDisplayAnimationOverride = 0x10;
+constexpr std::uint16_t kSkipDisplayBody = 2; // taskwk + 0x06 wtimer bit
+constexpr std::int16_t kGeneratedAnimationMode = 2;
+constexpr std::uint32_t kEnableConstantMaterial = 0x10;
+constexpr std::uint8_t kDigMode = 19;   // MD_KNUCK_DIGD
+constexpr std::uint8_t kDigUpMode = 20; // MD_KNUCK_DIGU
+constexpr float kModelCenterHeight = 0.5f;
+constexpr std::uint32_t kHalfTurn = 0x8000;
+constexpr std::uint32_t kStatusLowBits = 3;
+constexpr std::uint16_t kGlideAnimation = 0x0e;
+constexpr std::int32_t kGlideRotation = 0x2000;
+constexpr float kGlideScaleX = 0.7f, kGlideScaleY = 1.1f, kGlideScaleZ = 0.8f;
+constexpr std::uint16_t kTrailingAnimationA = 0x0d;
+constexpr std::uint16_t kTrailingAnimationB = 0x0e;
+constexpr float kTrailingFrameStep = 2.0f;
 // Knuckles_Act1's damage gate and stand-chain literals.
 constexpr std::uint16_t kHurt = 4;
 constexpr std::uint16_t kHurtReactionStatus = 0x800;
@@ -68,6 +89,7 @@ enum class Mode : std::uint8_t { // MD_KNUCK, SADXEnumsNew.h names
     Punch = 26,                  // MD_KNUCK_PUNC
     Doza = 50,                   // MD_KNUCK_DOZA
     Kill = 51,                   // MD_KNUCK_KILL
+    S3a2Cart = 52,               // MD_KNUCK_S3A2_CART
     CnadeLoop = 54,              // MD_KNUCK_CNADE_LOOP
     Edit = 57                    // MD_KNUCK_EDIT forced by CheckEditMode
 };
@@ -145,13 +167,103 @@ Player initialize(Context &context, const TaskHandle &object, Primary task,
     return player;
 }
 
-// NOTSA: named display step of the common tail. The view check gates the
-// whole draw; the animated submit lands with it.
-void display(Context &context, const TaskHandle &object) {
-    auto task = primary(context, object->primary_work);
-    if (!check_view(context, task, kViewRadius))
-        return;
-    missing_display_submit(context);
+// NOTSA: the source guards each full angle word before narrowing the store.
+void rotate_task(Context &context, Primary task, Axis axis) {
+    const auto value = task.rotation.at(static_cast<unsigned>(axis));
+    if (value != 0)
+        rotate(context, axis, static_cast<std::uint16_t>(value));
+}
+// NOTSA: the source's placement carry negates the full yaw word.
+void rotate_task_yaw(Context &context, Primary task) {
+    const auto value = 0U - static_cast<std::uint32_t>(task.rotation[1]);
+    if (value != 0)
+        rotate(context, Axis::Y, static_cast<std::uint16_t>(value));
+}
+// NOTSA: the ordinary body orientation carries a half turn before the yaw.
+void rotate_orientation_yaw(Context &context, Primary task) {
+    const auto value = kHalfTurn - static_cast<std::uint32_t>(task.rotation[1]);
+    if (value != 0)
+        rotate(context, Axis::Y, static_cast<std::uint16_t>(value));
+}
+// NOTSA: the source's unit-frame carry places the player center at half height.
+void place_body(Context &context, Primary task, const TaskWorkHandle &primary_work,
+                const Player &player) {
+    push_unit_frame(context);
+    const auto center =
+        (exact(context, player_height(context, player)) * kModelCenterHeight).rounded();
+    const NinjaVector local{0, center, 0};
+    rotate_task(context, task, Axis::Z);
+    rotate_task(context, task, Axis::X);
+    rotate_task_yaw(context, task);
+    auto offset = calculate_vector(context, local);
+    pop_frame(context);
+    offset.x = (exact(context, offset.x) + task.position.x).rounded();
+    offset.y = (exact(context, offset.y) + task.position.y).rounded();
+    offset.z = (exact(context, offset.z) + task.position.z).rounded();
+    if (task.mode == kDigMode || task.mode == kDigUpMode)
+        dig_offset(context, task, player, offset);
+    translate(context, offset);
+    store_collision_center(context, primary_work, offset);
+}
+// NOTSA: ordinary action orientation; KILL and CART keep their source branches.
+void draw_orientation(Context &context, Primary task, const Player &player,
+                      std::uint16_t animation) {
+    if (animation == static_cast<std::uint16_t>(Mode::Kill))
+        kill_orientation(context, task, player);
+    if (animation == static_cast<std::uint16_t>(Mode::S3a2Cart))
+        cart_orientation(context, task, player);
+    rotate_task(context, task, Axis::Z);
+    rotate_task(context, task, Axis::X);
+    rotate_orientation_yaw(context, task);
+    if (animation == kGlideAnimation && (task.status & kStatusLowBits) != 0) {
+        translate(context, {0, -1.0f, 0});
+        rotate(context, Axis::Z, kGlideRotation);
+        scale(context, {kGlideScaleX, kGlideScaleY, kGlideScaleZ});
+    }
+}
+// NOTSA: the source draws two earlier frames for the slide/ice animations.
+// The wrap count comes from the requested action, the drawn action from the
+// effective animation word.
+void draw_trailing(Context &context, const Player &player, std::uint16_t requested,
+                   std::uint16_t animation, float frame) {
+    const auto count = animation_frame_count(context, player, requested);
+    auto current = frame;
+    for (unsigned copy = 0; copy < 2; ++copy) {
+        current = (exact(context, current) - kTrailingFrameStep).rounded();
+        if (exact(context, current).compare(0.0f) == X87Comparison::less)
+            current = (exact(context, current) + count).rounded();
+        draw_table_action(context, player, animation, current);
+    }
+}
+// NOTSA: the ordinary body frame; the special branches remain named seams.
+void draw_body(Context &context, Primary task, const TaskWorkHandle &primary_work,
+               const Player &player, std::uint16_t animation) {
+    select_palette(context, 2);
+    save_control(context);
+    set_control(context, kEnableConstantMaterial);
+    set_white_material(context);
+    push_current_frame(context);
+    place_body(context, task, primary_work, player);
+    draw_orientation(context, task, player, animation);
+    if (has_event_action(context, primary_work)) {
+        draw_event_model(context);
+    } else if (animation_mode(context, player) == kGeneratedAnimationMode) {
+        draw_generated_action(context, player, animation_frame(context, player));
+    } else {
+        const auto frame = animation_frame(context, player);
+        draw_table_action(context, player, animation, frame);
+        if ((animation == kTrailingAnimationA || animation == kTrailingAnimationB) &&
+            (task.status & kStatusLowBits) != 0) {
+            draw_trailing(context, player, requested_animation(context, player), animation,
+                          frame);
+            // The trailing branch resets material before the common pop.
+            reset_material(context);
+        }
+    }
+    pop_frame(context);
+    reset_material(context);
+    restore_control(context);
+    select_palette(context, 0);
 }
 
 // NOTSA: the death-zone rescue walks the other player positions until one is
@@ -205,6 +317,34 @@ void common_tail(Context &context, const TaskHandle &object, Primary task,
     underwater(context, task, motion, player);
 }
 } // namespace
+
+void display(Context &context, const TaskHandle &object) {
+    const auto player = player_for_motion(context, object->motion_work);
+    const auto primary_work = object->primary_work;
+    auto task = primary(context, primary_work);
+    if (!check_view(context, task, kViewRadius))
+        return;
+    set_z_compare(context, kDisplayZCompare);
+    auto animation = requested_animation(context, player);
+    if (animation_mode(context, player) == kGeneratedAnimationMode)
+        animation = current_animation(context, player);
+    if ((task.status & kDisplayCounterStatus) != 0 && !paused(context)) {
+        auto &counter = display_counter(context, player);
+        counter = static_cast<std::uint16_t>(counter + 1U);
+        const auto mask = requested_animation(context, player) == kDisplaySpecialRequest
+                              ? kDisplayCounterSpecialMask
+                              : kDisplayCounterMask;
+        if ((static_cast<std::uint8_t>(counter) & mask) != 0)
+            animation = kDisplayAnimationOverride;
+    }
+    if ((wait_timer(context) & kSkipDisplayBody) == 0) {
+        select_body_textures(context);
+        draw_body(context, task, primary_work, player, animation);
+    }
+    reset_z_compare(context);
+    if (paused(context))
+        draw_character_shadow(context, task, player);
+}
 
 void update_idle_state(Context &context, Primary task, const Player &player) {
     if (!player)

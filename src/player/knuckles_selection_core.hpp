@@ -12,6 +12,7 @@ namespace sadx::knuckles_selection {
 struct Context;
 using Player = player_initialization::PlayerHandle;
 using Primary = player_initialization::PrimaryView;
+enum class Axis { X, Y, Z };
 
 // The upgrade tail points eight source globals at one of the two hand-index
 // arrays. No native consumer reads them yet, so the selected array is one
@@ -50,6 +51,7 @@ Primary primary(Context &, const TaskWorkHandle &);
 Player player_for_motion(Context &, const TaskWorkHandle &);
 TaskWorkHandle player_allocation(Context &, const Player &);
 std::uint16_t &requested_animation(Context &, const Player &);
+std::uint16_t &current_animation(Context &, const Player &);
 std::uint16_t &idle_timer(Context &, const Player &);
 std::uint16_t &equipment(Context &, const Player &);
 // NOTSA: borrowed mutable scene object rows for the equipment table.
@@ -192,8 +194,52 @@ void update_reference_position(Context &, Primary);
 bool is_in_death_zone(Context &, Primary);
 // STUB: SONIC 0x4419c0 GetPlayerPosition
 void other_player_position(Context &, std::uint8_t player, std::int8_t frame, NinjaVector &);
-// STUB: SONIC 0x4721b0 KnucklesDisplay animated submit after the view check
-[[noreturn]] void missing_display_submit(Context &);
+// The view check, z compare, display counter, ordinary body, action submit,
+// trailing draw and paused shadow are recovered. The KILL/CART orientations and
+// the event/generated action branches keep named seams.
+// FUNCTION: SONIC 0x4721b0 KnucklesDisplay
+void display(Context &, const TaskHandle &);
+// NOTSA: per-consumption bindings into the existing renderer/animation owners.
+void select_body_textures(Context &);
+void select_palette(Context &, std::int32_t);
+void save_control(Context &);
+void set_control(Context &, std::uint32_t);
+void set_white_material(Context &);
+void push_current_frame(Context &);
+void push_unit_frame(Context &);
+void pop_frame(Context &);
+void rotate(Context &, Axis, std::int32_t);
+NinjaVector calculate_vector(Context &, const NinjaVector &);
+void translate(Context &, const NinjaVector &);
+void scale(Context &, const NinjaVector &);
+void reset_material(Context &);
+void restore_control(Context &);
+void set_z_compare(Context &, std::uint32_t);
+void reset_z_compare(Context &);
+void store_collision_center(Context &, const TaskWorkHandle &, const NinjaVector &);
+float player_height(Context &, const Player &);
+std::int16_t animation_mode(Context &, const Player &);
+float animation_frame(Context &, const Player &);
+float animation_frame_count(Context &, const Player &, std::uint16_t animation);
+std::uint16_t &display_counter(Context &, const Player &);
+bool has_event_action(Context &, const TaskWorkHandle &);
+bool paused(Context &);
+// The source submits the imported action through ds_ActionClipNoScale. Rows
+// without a loaded payload keep their explicit unavailable boundary.
+void draw_table_action(Context &, const Player &, std::uint16_t animation, float frame);
+// Source seam owned by the Amy core's identical DrawEventModel declaration.
+[[noreturn]] void draw_event_model(Context &);
+// NOTSA: KnucklesDisplay's generated mtnmode-2 action remains unrecovered.
+[[noreturn]] void draw_generated_action(Context &, const Player &, float frame);
+// NOTSA: the dig modes' contact normal offset remains unrecovered; the
+// preview stand path never reaches it.
+[[noreturn]] void dig_offset(Context &, Primary, const Player &, NinjaVector &);
+// NOTSA: the KILL action orientation remains unrecovered.
+[[noreturn]] void kill_orientation(Context &, Primary, const Player &);
+// NOTSA: the CART action orientation remains unrecovered.
+[[noreturn]] void cart_orientation(Context &, Primary, const Player &);
+// NOTSA: DrawCharacterShadow's paused submit shared with CharacterShadow.
+void draw_character_shadow(Context &, Primary, const Player &);
 // No Ghidra procedure exists for this stop; the binding fails explicitly.
 // STUB: SONIC 0x472180 KnucklesDestruct
 void destroy(Context &, const TaskHandle &);

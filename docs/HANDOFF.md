@@ -1433,3 +1433,13 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: make -j10 build/sadx-native exits 0. native-miles-assets, view-check, character-shadow, player-underwater and native-gamma-display pass. Provenance, readability, layers and profile patches exit 0.
 * Limits: no oracle covers MilesDisplay; the retained disassembly and evidence note are the record. Event models, generated actions, the timer override, MILES_OBJECTS rows 14/15 and the 0x45d9d0 fade tail stay named seams.
 * Next: the tails/fade tail with rows 14/15, then the Miles auxiliary callbacks in stop order.
+### 2026-11-27 — KnucklesDisplay body submit recovered (no gate)
+
+* Outcome: the CharacterSelect Knuckles display now checks the view, sets z compare, runs the display counter, selects the KNUCKLES texture list, places the body, submits the imported Stand action and, for the guarded slide and ice animations, the two trailing frames, restores the render state and submits the paused shadow. The private unit reports 35 plus 35 body draw commands.
+* Changed: the harness runs the real exec and task display callbacks; the display body and the shared DrawCharacterShadow tail are named game-tier steps, and the action submit reuses the canonical animated model and imported Knuckles motion resources.
+* Seams: the dig normal offset, the KILL and CART orientations, the generated mtnmode-2 action and DrawEventModel stay named explicit stops. The source Stand action tree carries equipment rows 58..65 only; rows 66..73 are the separate hand chain and are outside this action in the original.
+* Asm corrections: the ordinary orientation uses 0x8000 minus yaw while the placement carry negates yaw, and the trailing wrap count comes from the requested action while the drawn action uses the effective word.
+* Verified: make -j10 build/sadx-native exits 0; native-knuckles-assets, view-check, character-shadow, player-underwater and native-gamma-display exit 0; provenance, readability, layers, profile patches and constexpr tables exit 0.
+* Verified: make native-character-select-display stays at frame 1332, stop sonic_display, title c7d02f64 and semantic state passed.
+* Not run: full gate. The changed unit body is a judge input and the manifest was not refreshed under the no-judge-edit constraint; check_judge also reports missing ignored corpora in this worktree.
+* Next: the next named CharacterSelect display seam, then the KILL, CART, dig and generated display branches in source order.

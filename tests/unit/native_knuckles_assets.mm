@@ -1,12 +1,21 @@
-// Existing imported Knuckles contract plus its scheduled exec stop. No actor pose is supplied.
+// Imported Knuckles contract plus the real display submit through the private pack.
+#include "apps/native_gamma_actor_assets.hpp"
+#include "apps/native_lighting_assets.hpp"
+#include "apps/native_regular_texture_assets.hpp"
 #include "apps/native_knuckles_actor_assets.hpp"
 #include "runtime/native_display.hpp"
 #include "runtime/native_session.hpp"
 #include "runtime/native_title_scene.hpp"
 #include <iostream>
+#include <set>
+#include <vector>
 
 namespace {
 void require(bool condition, const char *message) {
+    if (!condition)
+        throw std::runtime_error(message);
+}
+void require(bool condition, const std::string &message) {
     if (!condition)
         throw std::runtime_error(message);
 }
@@ -17,25 +26,35 @@ std::uint32_t bits(float value) {
 }
 } // namespace
 namespace sadx::native {
-// NOTSA: observe the real private Knuckles callback reaching its named seam.
+// NOTSA: observe the real private Knuckles callback reaching its display submit.
 struct KnucklesCallbackProbe {
-    static void run(Session &session, TitleScene &scene) {
+    struct Result {
+        std::string exec_stop, display_stop;
+        std::size_t exec_commands = 0, display_commands = 0;
+    };
+    static Result run(Session &session, TitleScene &scene, Display &display) {
         session.logo_.initialize_heap();
         session.logo_.initialize_tasks();
         auto &scheduler = session.logo_.task_scheduler();
         const auto task = scene.create_task(7, 1, TitleScene::exec_selection_knuckles);
         player_initialization::establish_zeroed_primary(scheduler, task);
         player_initialization::establish_zeroed_motion(scheduler, task);
-        bool stopped = false;
+        Result result;
+        result.exec_stop = "none";
         try {
             task->exec(scheduler, task);
         } catch (const flow::UnrecoveredGameFlowCall &error) {
-            stopped = std::string(error.what()) == "native_knuckles_parameters";
-            if (!stopped)
-                throw std::runtime_error(std::string("Knuckles exec stopped at: ") + error.what());
+            result.exec_stop = error.what();
         }
-        if (!stopped)
-            throw std::runtime_error("Knuckles exec does not reach its next named seam");
+        result.exec_commands = display.output().frame().commands.size();
+        result.display_stop = "none";
+        try {
+            task->display(scheduler, task);
+        } catch (const flow::UnrecoveredGameFlowCall &error) {
+            result.display_stop = error.what();
+        }
+        result.display_commands = display.output().frame().commands.size();
+        return result;
     }
 };
 } // namespace sadx::native
@@ -82,6 +101,33 @@ int main(int argc, char **argv) {
                         assets.equipment_models[0] != 0 && assets.equipment_models[22] != 0,
                     "equipment object and model rows bind");
             require(assets.collision_info.size() == 5, "five collision records");
+            // The upgrade tail swaps KNUCKLES_OBJECTS rows 58..73 before the
+            // display submit; prove those rows are part of the drawn action tree.
+            character_pack::SceneState knuckles_scene(pack);
+            const auto stand_action = pack.resolve(assets.stand);
+            require(stand_action.object != 0, "Stand action object identity");
+            std::vector<character_pack::ResourceId> pending{stand_action.object};
+            std::set<character_pack::ResourceId> reachable;
+            while (!pending.empty()) {
+                const auto id = pending.back();
+                pending.pop_back();
+                if (!id || !reachable.insert(id).second)
+                    continue;
+                const auto &object = knuckles_scene.objects.object(id);
+                if (object.child)
+                    pending.push_back(object.child);
+                if (object.sibling)
+                    pending.push_back(object.sibling);
+            }
+            // The source Stand action carries the first eight equipment rows
+            // (the right-hand chain). The other eight rows are the separate
+            // left-hand chain and are outside this action tree in the original.
+            for (std::size_t index = 0; index < 8; ++index)
+                require(reachable.count(assets.equipment_objects[index]) == 1,
+                        "the Stand action tree carries equipment rows 58..65");
+            for (std::size_t index = 8; index < 16; ++index)
+                require(reachable.count(assets.equipment_objects[index]) == 0,
+                        "the separate hand chain stays outside the Stand action tree");
             const auto stand = pack.resolve(assets.stand);
             const auto motion = pack.motion(stand.motion);
             require(motion.part_count == assets.recipes[0].object_count &&
@@ -97,14 +143,27 @@ int main(int argc, char **argv) {
                                     1, [](std::uint32_t) {});
             audio::AudioConfiguration configuration{false, false, 0, 0, 0};
             session.attach_cleanup(display, configuration);
+            session.attach_regular_textures(native::app::load_regular_texture_assets(directory));
+            session.attach_lighting(native::app::load_lighting_assets(directory));
+            session.load_player_assets(native::app::load_gamma_actor_assets(directory, pack));
             session.load_knuckles_assets(
                 native::app::load_knuckles_actor_assets(directory, pack));
             const native::TitleAssets titles{};
             native::TitleScene scene(session, display, titles);
-            native::KnucklesCallbackProbe::run(session, scene);
+            const auto result = native::KnucklesCallbackProbe::run(session, scene, display);
+            require(result.exec_stop == "none",
+                    std::string("Knuckles exec stopped at: ") + result.exec_stop);
+            require(result.display_stop == "none",
+                    std::string("KnucklesDisplay stopped at: ") + result.display_stop);
+            require(result.exec_commands > 0,
+                    "the common-tail KnucklesDisplay submits body draw commands");
+            require(result.display_commands > result.exec_commands,
+                    "the task display callback submits another body frame");
             std::cout << "Knuckles assets: 90 declarations, 115 recipes, 30 weld rows, "
-                         "16 equipment objects, 23 equipment models; "
-                         "exec stops at native_knuckles_parameters\n";
+                         "16 equipment objects, 23 equipment models; KnucklesDisplay submits "
+                      << result.exec_commands << " + "
+                      << (result.display_commands - result.exec_commands)
+                      << " body commands\n";
             return 0;
         } catch (const std::exception &error) {
             std::cerr << "native Knuckles assets: " << error.what() << '\n';

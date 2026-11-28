@@ -116,6 +116,8 @@ struct PlayerSystem {
         TaskWorkHandle allocation;
         // playerwk free+0x0a (playerwk+0x86), the idle timer.
         std::uint16_t idle_timer = 0;
+        // playerwk free+0x08 (playerwk+0x84), the display counter.
+        std::uint16_t display_counter = 0;
     };
     std::deque<KnucklesExtraWork> knuckles_work;
     player_underwater::State underwater;
@@ -289,5 +291,7 @@ struct Context {
     std::function<std::uint32_t()> attack_buttons = {};
     // Borrowed source InstanceMatrices for CalcMMMatrix output and GetMMMatrix reads.
     model_matrices::State *model_matrices = nullptr;
+    // NOTSA: borrowed session palette owner for ___dsSetPalette.
+    std::function<void(std::int32_t)> display_palette = {};
 };
 } // namespace sadx::knuckles_selection

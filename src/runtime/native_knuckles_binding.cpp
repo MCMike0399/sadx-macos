@@ -1,7 +1,11 @@
+#include "engine/animated_model.hpp"
 #include "engine/collision_component.hpp"
+#include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
+#include "player/animation/animation_native_access.hpp"
 #include "player/character_shadow.hpp"
+#include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/selection_player_queries.hpp"
 #include "runtime/native_player_system.hpp"
@@ -13,10 +17,38 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
+#include <string>
 
 namespace sadx::knuckles_selection {
+// NOTSA: one display invocation borrows the renderer's existing private owners.
+struct DisplayContext {
+    Context &owner;
+    explicit DisplayContext(Context &owner) : owner(owner) {}
+    render_snapshot::View render_state() {
+        auto &display = owner.rendering;
+        return {display.render_snapshot_, display.control_3d_, display.constant_attribute_mask_,
+                display.constant_attributes_};
+    }
+    auto &matrices() { return *owner.rendering.coordinates_; }
+    void material() {
+        auto &display = owner.rendering;
+        render_snapshot::set_material(display.render_snapshot_, {1, 1, 1, 1},
+                                      display.queue_state_, display.queue_services(),
+                                      display.arithmetic_);
+    }
+    object_draw::State draw_state() {
+        auto &display = owner.rendering;
+        return {display.fog_.special_flags,    display.fog_.active,
+                display.queued_depth_,         display.frame_mode_.pending_logic_ticks,
+                display.simple_model_enabled_, display.queue_state_.values.lighting_palette};
+    }
+};
 namespace {
+namespace shadow = sadx::character_shadow;
 [[noreturn]] void missing(const char *boundary) { throw flow::UnrecoveredGameFlowCall(boundary); }
+[[noreturn]] void missing(const std::string &boundary) {
+    throw flow::UnrecoveredGameFlowCall(boundary.c_str());
+}
 TaskWorkArena &arena(Context &context) {
     const auto owner = context.scheduler.work_arena();
     if (!owner)
@@ -35,7 +67,7 @@ native::PlayerSystem::KnucklesExtraWork &extra(Context &context, const Player &p
     for (auto &work : context.players.knuckles_work)
         if (work.allocation == player->allocation)
             return work;
-    context.players.knuckles_work.push_back({player->allocation, 0});
+    context.players.knuckles_work.push_back({player->allocation, 0, 0});
     return context.players.knuckles_work.back();
 }
 PlayerPhysicsState &physics(const Player &player) {
@@ -212,6 +244,9 @@ TaskWorkHandle player_allocation(Context &, const Player &player) {
 }
 std::uint16_t &requested_animation(Context &, const Player &player) {
     return player_initialization::bind_initialized_player(player).requested_animation;
+}
+std::uint16_t &current_animation(Context &, const Player &player) {
+    return player_initialization::bind_initialized_player(player).current_animation;
 }
 std::uint16_t &idle_timer(Context &context, const Player &player) {
     return extra(context, player).idle_timer;
@@ -408,27 +443,94 @@ void join_vertices(Context &context, Primary, const TaskWorkHandle &, const Play
         vertex_weld::restore(**table, arena(context), context.scene);
     }
 }
-// NOTSA: native boundary for CharacterShadow; source seam declared in the
-// Knuckles core.
-void character_shadow(Context &context, Primary task, const Player &player) {
+// NOTSA: bind the source playerwk shadow fields at their consumption boundary.
+shadow::ShadowWork shadow_work(Context &, const Player &player) {
     auto &state = physics(player);
     const auto field = [](auto &value, const char *boundary) -> auto & {
         if (!value)
             missing(boundary);
         return *value;
     };
-    namespace shadow = sadx::character_shadow;
-    shadow::ShadowWork work{
-        field(state.shadow_angle_x, "native_knuckles_shadow_angle_x"),
-        field(state.shadow_angle_z, "native_knuckles_shadow_angle_z"),
-        state.shadow_attributes_top,
-        field(state.shadow_attributes_bottom, "native_knuckles_shadow_attributes_bottom"),
-        field(state.shadow_top_y, "native_knuckles_shadow_top_y"),
-        field(state.shadow_bottom_y, "native_knuckles_shadow_bottom_y"),
-        field(state.shadow_prior_attributes_top, "native_knuckles_shadow_prior_attributes_top"),
-        field(state.shadow_prior_attributes_bottom,
-              "native_knuckles_shadow_prior_attributes_bottom"),
-        field(state.shadow_scale, "native_knuckles_shadow_scale")};
+    return {field(state.shadow_angle_x, "native_knuckles_shadow_angle_x"),
+            field(state.shadow_angle_z, "native_knuckles_shadow_angle_z"),
+            state.shadow_attributes_top,
+            field(state.shadow_attributes_bottom, "native_knuckles_shadow_attributes_bottom"),
+            field(state.shadow_top_y, "native_knuckles_shadow_top_y"),
+            field(state.shadow_bottom_y, "native_knuckles_shadow_bottom_y"),
+            field(state.shadow_prior_attributes_top, "native_knuckles_shadow_prior_attributes_top"),
+            field(state.shadow_prior_attributes_bottom,
+                  "native_knuckles_shadow_prior_attributes_bottom"),
+            field(state.shadow_scale, "native_knuckles_shadow_scale")};
+}
+// NOTSA: the shadow object submission through the existing late queue.
+void draw_shadow_late(Context &context) {
+    if (context.rendering.late_texture_list_not_ready())
+        return;
+    if (!context.players.gamma_assets)
+        missing("native_knuckles_shadow_asset_owner");
+    const auto shadow_object = context.players.gamma_assets->shadow_object;
+    if (!shadow_object)
+        missing("native_knuckles_shadow_object");
+    if (!context.model_environment)
+        missing("native_knuckles_shadow_environment");
+    const auto model = context.scene.objects.object(*shadow_object).model;
+    const auto environment = *context.model_environment;
+    auto &display = context.rendering;
+    const auto *list = context.texture_state ? context.texture_state->common : nullptr;
+    auto draw_mesh = [&display, environment, model, list] {
+        if (list)
+            display.output().select_texture_list(*list);
+        object_draw::Context draw{display, environment};
+        object_draw::draw_model(draw, model);
+    };
+    const auto queued = context.rendering.queue_late_model(
+        model, kLateShadowFlags, kShadowSortBias, std::move(draw_mesh));
+    if (!queued)
+        missing("native_knuckles_shadow_model_queue");
+    if (queued.route != LateModelRoute::queued)
+        missing("native_late_model_immediate");
+}
+// NOTSA: DrawCharacterShadow's draw body, shared by CharacterShadow and the
+// display submit.
+void draw_shadow_blob(Context &context, const shadow::Body &body, shadow::ShadowWork &work) {
+    if (context.rendering.pending_logic_ticks() != 0)
+        return;
+    auto &arithmetic = context.rendering.arithmetic();
+    const auto vertical = fidelity::ExactFloat(arithmetic, body.y) - kShadowDepthCull;
+    if (vertical.compare(work.bottom_y) != X87Comparison::less)
+        return;
+    const auto difference = fidelity::ExactFloat(arithmetic, body.y) - work.bottom_y;
+    auto gap = difference + 1.0f;
+    // FABS clears the sign without quieting a signaling NaN.
+    if (gap.is_negative())
+        gap = -gap;
+    const auto denominator = gap * kShadowFalloffPerUnit + 1.0f;
+    const auto scale = (fidelity::ExactFloat(arithmetic, work.scale) / denominator).rounded();
+    if (context.texture_state && context.texture_state->common)
+        context.rendering.output().select_texture_list(*context.texture_state->common);
+    if (!context.rendering.push_current_matrix())
+        missing("native_knuckles_shadow_matrix_capacity");
+    const auto lifted =
+        (fidelity::ExactFloat(arithmetic, work.bottom_y) + kShadowGroundLift).rounded();
+    context.rendering.translate_current_matrix(body.x, lifted, body.z);
+    if (work.angle_z != 0)
+        context.rendering.rotate_current_z(static_cast<std::uint16_t>(work.angle_z));
+    if (work.angle_x != 0)
+        context.rendering.rotate_current_x(static_cast<std::uint16_t>(work.angle_x));
+    if (body.yaw != 0) {
+        const auto angle = static_cast<std::uint16_t>(-static_cast<std::uint16_t>(body.yaw));
+        context.rendering.rotate_current_y(angle);
+    }
+    const auto flattened =
+        (fidelity::ExactFloat(arithmetic, scale) * kShadowVerticalSquash).rounded();
+    context.rendering.scale_current_matrix(scale, scale, flattened);
+    draw_shadow_late(context);
+    context.rendering.pop_current_matrix();
+}
+// NOTSA: native boundary for CharacterShadow; source seam declared in the
+// Knuckles core.
+void character_shadow(Context &context, Primary task, const Player &player) {
+    auto work = shadow_work(context, player);
     const shadow::Body body{task.position.x, task.position.y, task.position.z, task.rotation[1],
                             task.player_index};
     struct Product final : shadow::Services {
@@ -460,75 +562,20 @@ void character_shadow(Context &context, Primary task, const Player &player) {
                     const std::array<std::int32_t, 3> &) override {
             missing("native_knuckles_shadow_ripple");
         }
-        // NOTSA: native boundary for DrawCharacterShadow; the source draws the
-        // common shadow blob through the late queue.
-        void draw_shadow() override {
-            if (context.rendering.pending_logic_ticks() != 0)
-                return;
-            auto &arithmetic = context.rendering.arithmetic();
-            const auto vertical = fidelity::ExactFloat(arithmetic, body.y) - kShadowDepthCull;
-            if (vertical.compare(work.bottom_y) != X87Comparison::less)
-                return;
-            const auto difference = fidelity::ExactFloat(arithmetic, body.y) - work.bottom_y;
-            auto gap = difference + 1.0f;
-            // FABS clears the sign without quieting a signaling NaN.
-            if (gap.is_negative())
-                gap = -gap;
-            const auto denominator = gap * kShadowFalloffPerUnit + 1.0f;
-            const auto scale =
-                (fidelity::ExactFloat(arithmetic, work.scale) / denominator).rounded();
-            if (context.texture_state && context.texture_state->common)
-                context.rendering.output().select_texture_list(*context.texture_state->common);
-            if (!context.rendering.push_current_matrix())
-                missing("native_knuckles_shadow_matrix_capacity");
-            const auto lifted =
-                (fidelity::ExactFloat(arithmetic, work.bottom_y) + kShadowGroundLift).rounded();
-            context.rendering.translate_current_matrix(body.x, lifted, body.z);
-            if (work.angle_z != 0)
-                context.rendering.rotate_current_z(static_cast<std::uint16_t>(work.angle_z));
-            if (work.angle_x != 0)
-                context.rendering.rotate_current_x(static_cast<std::uint16_t>(work.angle_x));
-            if (body.yaw != 0) {
-                const auto angle =
-                    static_cast<std::uint16_t>(-static_cast<std::uint16_t>(body.yaw));
-                context.rendering.rotate_current_y(angle);
-            }
-            const auto flattened =
-                (fidelity::ExactFloat(arithmetic, scale) * kShadowVerticalSquash).rounded();
-            context.rendering.scale_current_matrix(scale, scale, flattened);
-            draw_late();
-            context.rendering.pop_current_matrix();
-        }
-        void draw_late() {
-            if (context.rendering.late_texture_list_not_ready())
-                return;
-            if (!context.players.gamma_assets)
-                missing("native_knuckles_shadow_asset_owner");
-            const auto shadow_object = context.players.gamma_assets->shadow_object;
-            if (!shadow_object)
-                missing("native_knuckles_shadow_object");
-            if (!context.model_environment)
-                missing("native_knuckles_shadow_environment");
-            const auto model = context.scene.objects.object(*shadow_object).model;
-            const auto environment = *context.model_environment;
-            auto &display = context.rendering;
-            const auto *list = context.texture_state ? context.texture_state->common : nullptr;
-            auto draw_mesh = [&display, environment, model, list] {
-                if (list)
-                    display.output().select_texture_list(*list);
-                object_draw::Context draw{display, environment};
-                object_draw::draw_model(draw, model);
-            };
-            const auto queued = context.rendering.queue_late_model(
-                model, kLateShadowFlags, kShadowSortBias, std::move(draw_mesh));
-            if (!queued)
-                missing("native_knuckles_shadow_model_queue");
-            if (queued.route != LateModelRoute::queued)
-                missing("native_late_model_immediate");
-        }
+        // NOTSA: the source's DrawCharacterShadow tail.
+        void draw_shadow() override { draw_shadow_blob(context, body, work); }
     } services(context, body, work);
     shadow::update(body, work, services, context.rendering.arithmetic());
 }
+// NOTSA: native DrawCharacterShadow used by the display submit; the source
+// entry is declared on the CharacterShadow service seam.
+void draw_character_shadow(Context &context, Primary task, const Player &player) {
+    auto work = shadow_work(context, player);
+    const shadow::Body body{task.position.x, task.position.y, task.position.z, task.rotation[1],
+                            task.player_index};
+    draw_shadow_blob(context, body, work);
+}
+
 void set_event_camera(Context &, std::int16_t, std::int8_t) {
     missing("native_knuckles_camera_event");
 }
@@ -771,7 +818,235 @@ bool check_view(Context &context, Primary view, float radius) {
     return view_check::check_view(view.position, radius, display.view_check_state(), services,
                                   display.arithmetic());
 }
-[[noreturn]] void missing_display_submit(Context &) { missing("native_knuckles_display_submit"); }
+// NOTSA: one render-snapshot view over the display's existing owners.
+render_snapshot::View render_view(Context &context) {
+    return DisplayContext{context}.render_state();
+}
+object_draw::State draw_state(Context &context) { return DisplayContext{context}.draw_state(); }
+void select_body_textures(Context &context) {
+    // Characters_Knuckles holds the effects list first and the body list second;
+    // the source selects texlist_knuckles, the KNUCKLES archive.
+    constexpr std::uint8_t kKnucklesCharacter = 3;
+    const auto &catalog = context.character_textures;
+    if (!catalog.tables || catalog.count <= kKnucklesCharacter)
+        missing("native_knuckles_display_texture_catalog");
+    const auto &table = catalog.tables[kKnucklesCharacter];
+    if (!table.entries)
+        missing("native_knuckles_display_texture_table");
+    for (std::size_t index = 0; index < table.count; ++index) {
+        const auto &entry = table.entries[index];
+        if (!entry.textures)
+            break;
+        if (entry.archive && *entry.archive == "KNUCKLES") {
+            context.rendering.output().select_texture_list(*entry.textures);
+            return;
+        }
+    }
+    missing("native_knuckles_display_knuckles_texture_list");
+}
+void select_palette(Context &context, std::int32_t value) {
+    if (!context.display_palette)
+        missing("native_knuckles_display_palette_binding");
+    context.display_palette(value);
+}
+void save_control(Context &context) { render_snapshot::save_control(render_view(context)); }
+void set_control(Context &context, std::uint32_t value) {
+    render_snapshot::set_control(render_view(context), value);
+}
+void restore_control(Context &context) { render_snapshot::load_control(render_view(context)); }
+void set_white_material(Context &context) { DisplayContext{context}.material(); }
+void reset_material(Context &context) { context.rendering.reset_material(); }
+void push_current_frame(Context &context) {
+    (void)DisplayContext{context}.matrices().push_current_frame();
+}
+void push_unit_frame(Context &context) {
+    (void)DisplayContext{context}.matrices().push_unit_frame();
+}
+void pop_frame(Context &context) { DisplayContext{context}.matrices().end_frame(); }
+void rotate(Context &context, Axis axis, std::int32_t angle) {
+    auto &matrices = DisplayContext{context}.matrices();
+    auto &matrix = matrices.current_matrix();
+    switch (axis) {
+    case Axis::X:
+        matrices.rotate_x(matrix, angle, context.rendering.arithmetic());
+        break;
+    case Axis::Y:
+        matrices.rotate_y(matrix, angle, context.rendering.arithmetic());
+        break;
+    case Axis::Z:
+        matrices.rotate_z(matrix, angle, context.rendering.arithmetic());
+        break;
+    }
+}
+NinjaVector calculate_vector(Context &context, const NinjaVector &input) {
+    auto &matrices = DisplayContext{context}.matrices();
+    NinjaVector result{};
+    if (!matrices.calculate_vector(matrices.current_matrix(), input, result,
+                                   context.rendering.arithmetic()))
+        missing("native_knuckles_display_vector_transform");
+    return result;
+}
+void translate(Context &context, const NinjaVector &value) {
+    auto &matrices = DisplayContext{context}.matrices();
+    matrices.translate_matrix(matrices.current_matrix(), value, context.rendering.arithmetic());
+}
+void scale(Context &context, const NinjaVector &value) {
+    auto &matrices = DisplayContext{context}.matrices();
+    matrices.scale_matrix(matrices.current_matrix(), value.x, value.y, value.z,
+                          context.rendering.arithmetic());
+}
+void set_z_compare(Context &context, std::uint32_t mode) {
+    context.rendering.set_depth_comparison(mode);
+}
+void reset_z_compare(Context &context) { context.rendering.restore_depth_comparison(); }
+void store_collision_center(Context &context, const TaskWorkHandle &primary_work,
+                            const NinjaVector &value) {
+    collision_info(context, primary_work, 0).center = value;
+}
+float player_height(Context &, const Player &player) {
+    if (!player)
+        missing("native_knuckles_display_player_parameters");
+    return player->parameters.height;
+}
+std::int16_t animation_mode(Context &, const Player &player) {
+    auto &value = physics(player).animation_mode;
+    if (!value)
+        missing("native_knuckles_display_animation_mode");
+    return *value;
+}
+float animation_frame(Context &context, const Player &player) {
+    animation::detail::NativeAccess access;
+    auto fields =
+        access.state(animation::View{physics(player), player_allocation(context, player)});
+    if (!fields.frame)
+        missing("native_knuckles_display_animation_frame");
+    return *fields.frame;
+}
+std::uint16_t &display_counter(Context &context, const Player &player) {
+    return extra(context, player).display_counter;
+}
+bool has_event_action(Context &context, const TaskWorkHandle &primary_work) {
+    return event_actions::action_head(arena(context), primary_work) != nullptr;
+}
+bool paused(Context &context) {
+    const auto mode = context.bootstrap.game_mode;
+    return mode == 16 || mode == 25;
+}
+const animation::Table &animation_table(Context &context, const Player &player) {
+    animation::View view{physics(player), player_allocation(context, player)};
+    try {
+        return animation::detail::NativeAccess{}.table(view, animation::Phase::None);
+    } catch (const animation::Stop &) {
+        missing("native_knuckles_display_animation_table");
+    }
+}
+float animation_frame_count(Context &context, const Player &player,
+                            std::uint16_t animation) {
+    const auto &table = animation_table(context, player);
+    const auto &resource = table.records.at(animation).action;
+    if (resource.status == animation::ResourceStatus::Unavailable)
+        missing(std::string("native_knuckles_display_animation_count_") +
+                resource.unavailable_reason);
+    if (resource.status == animation::ResourceStatus::KnownNull)
+        return 0;
+    if (!context.players.knuckles_motion_assets)
+        missing("native_knuckles_display_motion_assets");
+    const auto &resources = context.players.knuckles_motion_assets->resources();
+    const auto &action = resources.actions.at(resource.identity);
+    if (!action.motion.id)
+        return 0;
+    const auto count = resources.motions.at(*action.motion.id).frame_count;
+    auto value = fidelity::ExactFloat(context.rendering.arithmetic(),
+                                      static_cast<float>(static_cast<std::int32_t>(count)));
+    if (static_cast<std::int32_t>(count) < 0)
+        value = value + 4294967296.0f;
+    return value.rounded();
+}
+// NOTSA: imported-action adapter for the animated model owner; the generated
+// branch keeps its own seam.
+class ImportedMotionView final : public animated_model::Motion {
+  public:
+    ImportedMotionView(const animation::Motion &motion, const animation::Resources &resources)
+        : motion_(&motion), resources_(&resources) {}
+    std::uint32_t frame_count() override { return motion_->frame_count; }
+    std::uint16_t type() override { return motion_->type; }
+    std::uint16_t interpolation() override { return motion_->input_function; }
+    bool has_keys(unsigned node, unsigned channel) override {
+        return nodes().at(node).keys.at(channel).id.has_value();
+    }
+    std::uint32_t key_count(unsigned node, unsigned channel) override {
+        return nodes().at(node).counts.at(channel);
+    }
+    std::uint32_t key_word(unsigned node, unsigned channel, unsigned key, unsigned word) override {
+        std::uint32_t result;
+        const auto offset = std::size_t(key) * 16 + word * 4;
+        const auto identity = nodes().at(node).keys.at(channel).id;
+        if (!identity)
+            missing("native_knuckles_display_motion_keys");
+        const auto &keys = resources_->key_arrays.at(*identity);
+        if (!keys.bytes || offset + 4 > keys.byte_extent ||
+            keys.offset + offset + 4 > keys.bytes->size())
+            missing("native_knuckles_display_motion_key_extent");
+        std::memcpy(&result, keys.bytes->data() + keys.offset + offset, 4);
+        return result;
+    }
+
+  private:
+    const animation::Motion *motion_;
+    const animation::Resources *resources_;
+    const std::vector<animation::Node> &nodes() {
+        if (!motion_->data.id)
+            missing("native_knuckles_display_motion_data");
+        return resources_->node_arrays.at(*motion_->data.id);
+    }
+};
+void submit(Context &context, character_pack::ResourceId root, animated_model::Motion *motion,
+            float frame) {
+    if (!context.model_environment)
+        missing("native_knuckles_display_model_environment");
+    object_draw::Context draw{context.rendering, *context.model_environment};
+    animated_model::action_clip_no_scale(root, motion, frame, draw.animated(),
+                                         draw_state(context), draw);
+}
+void draw_table_action(Context &context, const Player &player, std::uint16_t animation,
+                       float frame) {
+    const auto &table = animation_table(context, player);
+    const auto &resource = table.records.at(animation).action;
+    if (!animated_model::drawing_enabled(draw_state(context)))
+        return;
+    if (resource.status == animation::ResourceStatus::Unavailable)
+        missing(std::string("native_knuckles_display_action_") + resource.unavailable_reason);
+    if (resource.status == animation::ResourceStatus::KnownNull) {
+        submit(context, 0, nullptr, frame);
+        return;
+    }
+    if (!context.players.knuckles_motion_assets)
+        missing("native_knuckles_display_motion_assets");
+    const auto &resources = context.players.knuckles_motion_assets->resources();
+    const auto &action = resources.actions.at(resource.identity);
+    if (!action.object.id || !action.motion.id) {
+        submit(context, action.object.id ? static_cast<character_pack::ResourceId>(*action.object.id)
+                                         : 0,
+               nullptr, frame);
+        return;
+    }
+    ImportedMotionView motion(resources.motions.at(*action.motion.id), resources);
+    submit(context, static_cast<character_pack::ResourceId>(*action.object.id), &motion, frame);
+}
+[[noreturn]] void draw_event_model(Context &) { missing("native_knuckles_display_event_model"); }
+[[noreturn]] void draw_generated_action(Context &, const Player &, float) {
+    missing("native_knuckles_display_generated_action");
+}
+[[noreturn]] void dig_offset(Context &, Primary, const Player &, NinjaVector &) {
+    missing("native_knuckles_display_dig_offset");
+}
+[[noreturn]] void kill_orientation(Context &, Primary, const Player &) {
+    missing("native_knuckles_display_kill_orientation");
+}
+[[noreturn]] void cart_orientation(Context &, Primary, const Player &) {
+    missing("native_knuckles_display_cart_orientation");
+}
+
 void destroy(Context &, const TaskHandle &) { missing("native_knuckles_destruct"); }
 void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
     missing("native_knuckles_get_rotation");
