@@ -347,3 +347,18 @@ Receipt: `reference/production-integration-20261102/controller-cache-recovery.js
   transforms and the body draws at 0x4949f2..0x494b38. Disassemble the whole
   span from `tools/lib/pe_image.py` with capstone before trusting a stored
   pseudocode tail.
+
+## Big has two mode dispatch tables, not one
+
+* BigTheCat 0x490a00 calls BigUpdateActionState 0x48e640 first and then reads
+  the task mode again for its own jump table at 0x49143c. BigUpdateActionState
+  owns the action checks (the stand chain, next-action, water and fall
+  triggers); BigTheCat owns the per-mode ground physics. A transition stored by
+  BigUpdateActionState therefore dispatches the new mode's BigTheCat body in the
+  same frame. Mode eight's body at 0x49106b is the PGetRotation,
+  PGetAcceleration, PGetSpeed, PSetPosition and PResetPosition sequence, so the
+  fall body must not be confused with the mode-eight check chain at 0x48ec11.
+* The selection preview reaches Big's first stand frame with warmup one, before
+  any display SetInputP. The next-action bit is therefore clear there and
+  BigCheckFall fires; the recovered sub-mode 0x0c PLON path is only reached
+  after a display pass has run.
