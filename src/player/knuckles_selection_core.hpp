@@ -310,8 +310,9 @@ void start_idle_camera_effect(Context &);
 void reset_idle_camera_effect(Context &);
 // STUB: SONIC 0x4c2210 CameraStartHeldEffect held-path camera task remains open
 void start_held_camera_effect(Context &);
-// The reached prefix of Knuckles_Act1: the Chao branch, the damage gate and
-// MD_KNUCK_STND's transition chain. The chain's first nonzero result stops the
+// The reached prefix of Knuckles_Act1: the Chao branch, the damage gate,
+// MD_KNUCK_STND's transition chain, the fall next-action prefix and the
+// MD_KNUCK_PLON next-action re-check. The chain's first nonzero result stops the
 // frame; every later mode body and every transition callee stays a named seam.
 // FUNCTION: SONIC 0x478020 Knuckles_Act1
 void update_action_state(Context &, Primary, const TaskWorkHandle &, const Player &);
@@ -420,6 +421,6 @@ TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::
 // STUB: SONIC 0x476440 EmeraldRadarHud_Load_Load
 TaskHandle create_radar_task(Context &);
 
-// STUB: SONIC 0x47a770 KnucklesTheEchidna mode 0, mode 1 and common tail recovered; other modes unresolved
+// STUB: SONIC 0x47a770 KnucklesTheEchidna modes 0, 1 and 16 recovered; other modes unresolved
 void run(Context &, const TaskHandle &);
 } // namespace sadx::knuckles_selection

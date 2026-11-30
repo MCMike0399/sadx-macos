@@ -61,6 +61,8 @@ constexpr std::uint16_t kStatusHighClear = 0x7fff;
 constexpr std::uint16_t kItemHighBit = 0x8000;
 constexpr std::uint16_t kItemLowBitsClear = 0xfffc;
 constexpr std::uint16_t kDamageHighByteKeep = 0xc6ff;
+// Knuckles_Act1 case 16's held-object bit, tested before the next-action gate.
+constexpr std::uint16_t kHeldObjectStatus = 0x800;
 constexpr std::uint16_t kWaitTimerKeep = 0x7ff0;
 constexpr std::uint8_t kStagePickupMode = 0x35;   // MD_KNUCK_CNADE_START
 constexpr std::uint16_t kStagePickupAnimation = 0x6f;
@@ -98,6 +100,7 @@ enum class Mode : std::uint8_t { // MD_KNUCK, SADXEnumsNew.h names
     Stop = 10,                   // MD_KNUCK_STOP
     Glide = 11,                  // MD_KNUCK_GLID
     Turn = 12,                   // MD_KNUCK_GTRN
+    Plon = 16,                   // MD_KNUCK_PLON
     Hmg0 = 18,                   // MD_KNUCK_HMG0
     Dig = 19,                    // MD_KNUCK_DIGD
     Punch = 26,                  // MD_KNUCK_PUNC
@@ -482,6 +485,21 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
         }
         // Source case 1 ends here; the idle path has no timer or animation store.
         break;
+    case Mode::Fall:
+        // Source case 9 (shared with MD_KNUCK_DIGT) re-tests the next-action
+        // gate first. The reached preview carries kNextAction, so the action
+        // transition runs and the fall continuation is not entered.
+        if (check_next_action(context, task, motion, player))
+            return;
+        unrecovered_mode(context, task.mode);
+    case Mode::Plon:
+        // Source case 16 tests the held-object bit before the next-action gate;
+        // the reached status is clear, so only KnucklesCheckNextAction runs and
+        // its result is discarded (the case always returns).
+        if ((task.status & kHeldObjectStatus) != 0)
+            unrecovered_mode(context, task.mode);
+        (void)check_next_action(context, task, motion, player);
+        break;
     default:
         unrecovered_mode(context, task.mode);
     }
@@ -550,6 +568,10 @@ void run(Context &context, const TaskHandle &object) {
         break;
     case Mode::Fall:
         fall_mode(context, task, motion, player);
+        break;
+    case Mode::Plon:
+        // The mode dispatch jump table sends MD_KNUCK_PLON straight to the
+        // shared common tail, so it has no ground-sequence body of its own.
         break;
     default:
         unrecovered_mode(context, task.mode);
