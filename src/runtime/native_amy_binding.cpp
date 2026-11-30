@@ -861,9 +861,12 @@ void character_shadow(Context &context, Primary task, const Player &player) {
 // NOTSA: the Amy initialization-effect child reads the imported AMY_OBJECTS
 // rows 30..32 and AMY_MOTIONS row 0. The shared executor owns the rest.
 struct AmyEffectCalls final : character_initialization_effect::Calls {
-    explicit AmyEffectCalls(Context &context) : context(context) {}
+    native::PlayerSystem &players;
+    character_pack::SceneState *scene;
+    explicit AmyEffectCalls(Context &context)
+        : players(context.players), scene(&context.scene) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
-        const auto &objects = assets(context).effect_objects;
+        const auto &objects = actor_assets().effect_objects;
         if (index < 30 || index > 32)
             missing("native_amy_effect_object_slot");
         return objects[index - 30];
@@ -871,14 +874,16 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
     character_initialization_effect::Handle motion_slot(unsigned index) override {
         if (index != 0)
             missing("native_amy_effect_motion_slot");
-        return assets(context).effect_motion;
+        return actor_assets().effect_motion;
     }
     void set_object_sibling(character_initialization_effect::Handle object,
                             character_initialization_effect::Handle sibling) override {
-        context.scene.objects.object(object).sibling = sibling;
+        if (!scene)
+            missing("native_amy_effect_scene");
+        scene->objects.object(object).sibling = sibling;
     }
     bool player_present(unsigned index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
     void update_event_face(unsigned) override {
@@ -886,7 +891,7 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
     }
     void store_player_face(unsigned index,
                            const character_initialization_effect::FaceWork *face) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         if (index >= registry.players.size() || !registry.players[index])
             missing("native_amy_effect_player");
         auto &player = registry.players[index];
@@ -905,36 +910,54 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
                           character_initialization_effect::Handle) override {
         missing("native_amy_effect_face_morph");
     }
-    Context &context;
+
+  private:
+    native::AmyActorAssets &actor_assets() {
+        if (!players.amy_assets)
+            missing("native_amy_actor_assets");
+        return *players.amy_assets;
+    }
 };
 // NOTSA: children B and C read the player's requested action and compare its
 // bound object to the AMY_OBJECTS[0] root before swapping one object's model.
 struct AmyChildCalls final : ChildCalls {
-    explicit AmyChildCalls(Context &context) : context(context) {}
+    native::PlayerSystem &players;
+    character_pack::SceneState *scene;
+    explicit AmyChildCalls(Context &context)
+        : players(context.players), scene(&context.scene) {}
     ChildPlayer player(std::uint8_t index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         if (index >= registry.primary.size())
             missing("native_amy_child_player_index");
         if (!registry.primary[index])
             return {};
         if (index >= registry.players.size() || !registry.players[index])
             missing("native_amy_child_player_allocation");
-        return {true, requested_animation(context, registry.players[index])};
+        return {true, player_initialization::bind_initialized_player(registry.players[index])
+                         .requested_animation};
     }
     character_pack::ResourceId action_object(std::uint16_t action) override {
-        const auto &objects = assets(context).action_objects;
+        const auto &objects = actor_assets().action_objects;
         if (action >= objects.size())
             missing("native_amy_child_action_index");
         if (!objects[action])
             missing("native_amy_child_action_object");
         return objects[action];
     }
-    character_pack::ResourceId root_object() override { return assets(context).root_object; }
+    character_pack::ResourceId root_object() override { return actor_assets().root_object; }
     void set_object_model(character_pack::ResourceId object,
                           character_pack::ResourceId model) override {
-        context.scene.objects.object(object).model = model;
+        if (!scene)
+            missing("native_amy_child_scene");
+        scene->objects.object(object).model = model;
     }
-    Context &context;
+
+  private:
+    native::AmyActorAssets &actor_assets() {
+        if (!players.amy_assets)
+            missing("native_amy_actor_assets");
+        return *players.amy_assets;
+    }
 };
 namespace {
 std::shared_ptr<ChildSwapWork> make_child_swap(Context &context, unsigned object,

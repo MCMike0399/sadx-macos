@@ -772,9 +772,12 @@ void morph_vertices(Context &, unsigned, float) { missing("native_big_morph_vert
 // NOTSA: the Big initialization-effect child reads BIG_OBJECTS rows 26..28 and
 // BIG_MOTIONS row 0. The shared executor owns the rest.
 struct BigEffectCalls final : character_initialization_effect::Calls {
-    explicit BigEffectCalls(Context &context) : context(context) {}
+    native::PlayerSystem &players;
+    character_pack::SceneState *scene;
+    explicit BigEffectCalls(Context &context)
+        : players(context.players), scene(&context.scene) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
-        const auto &objects = assets(context).effect_objects;
+        const auto &objects = actor_assets().effect_objects;
         if (index < 26 || index > 28)
             missing("native_big_effect_object_slot");
         return objects[index - 26];
@@ -782,14 +785,16 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
     character_initialization_effect::Handle motion_slot(unsigned index) override {
         if (index != 0)
             missing("native_big_effect_motion_slot");
-        return assets(context).effect_motion;
+        return actor_assets().effect_motion;
     }
     void set_object_sibling(character_initialization_effect::Handle object,
                             character_initialization_effect::Handle sibling) override {
-        context.scene.objects.object(object).sibling = sibling;
+        if (!scene)
+            missing("native_big_effect_scene");
+        scene->objects.object(object).sibling = sibling;
     }
     bool player_present(unsigned index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
     void update_event_face(unsigned) override {
@@ -797,7 +802,7 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
     }
     void store_player_face(unsigned index,
                            const character_initialization_effect::FaceWork *face) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         if (index >= registry.players.size() || !registry.players[index])
             missing("native_big_effect_player");
         auto &player = registry.players[index];
@@ -816,23 +821,33 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
                           character_initialization_effect::Handle) override {
         missing("native_big_effect_face_morph");
     }
-    Context &context;
+
+  private:
+    native::BigActorAssets &actor_assets() {
+        if (!players.big_assets)
+            missing("native_big_actor_assets");
+        return *players.big_assets;
+    }
 };
 // NOTSA: Big child B reads only the player task presence; its model swap uses
 // BIG_OBJECTS row 27 and BIG_MODELS rows 0/1 from the imported table.
 struct BigChildCalls final : ChildCalls {
-    explicit BigChildCalls(Context &context) : context(context) {}
+    native::PlayerSystem &players;
+    character_pack::SceneState *scene;
+    explicit BigChildCalls(Context &context)
+        : players(context.players), scene(&context.scene) {}
     bool player_present(std::uint8_t index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         if (index >= registry.primary.size())
             missing("native_big_child_player_index");
         return registry.primary[index] != nullptr;
     }
     void set_object_model(character_pack::ResourceId object,
                           character_pack::ResourceId model) override {
-        context.scene.objects.object(object).model = model;
+        if (!scene)
+            missing("native_big_child_scene");
+        scene->objects.object(object).model = model;
     }
-    Context &context;
 };
 namespace {
 std::shared_ptr<ChildSwapWork> make_child_swap(Context &context, unsigned object,
