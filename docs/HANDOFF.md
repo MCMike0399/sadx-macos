@@ -1958,3 +1958,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/cs-frontier-sonic12-before/result.json is sonic_unrecovered_body at frame 1334; build/cs-frontier-sonic12-after2/result.json is native_miles_jiggle_animation_action at frame 1334, semantic state passed. Sonic is mode 20 before and after the next stop.
 * Limits: no full gate, push or judge-manifest edit. Provenance rc 1 with only the inherited missing amy-rose inventory file and the guest 0x3b22dc0/1 overlap. Other next-action sub-modes, the landed chain and the Miles jiggle action row remain named seams.
 * Next: load or recover the Miles jiggle animation action row that now stops the frame.
+
+### 2026-11-30 — Miles prop request import and jiggle tick (J/S/assets, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_miles_jiggle_animation_action to sonic_display_free_word, still exit 1 at frame 1334 with semantic state passing and screenshot c86ac042; no CharacterSelect frame is presented.
+* Cause: the frame-1334 state has Miles at MD_MILES_PROP mode 61 and status 1024, so MilesCheckNextAction sub-mode 49 stored request 0x29 (41). The binding tail_source requires the request row loaded, and recipe 41's declaration 20 was outside the imported closures and explicitly unavailable, so this is the missing-recipe case, not a wrong-owner lookup.
+* Import: append-only Miles recipe 41 closure (declaration 20, marker 0x50000140, source action 0x1048f9f4, object 0x10437c44 which is MILES_OBJECTS row 1, 68 parts, 16 frames); the canonical prefix stays byte-identical (67144379) and every other row keeps its boundary.
+* Changed: tools/import/miles_actor_resources.py records prop_closure and loads declaration 20; no game-tier binding change.
+* Verified: make -j10 build/sadx-native rc 0. native-miles-assets rc 0 at 102 draws and 10557 vertices, now proving request 0x29 resolves to jiggle_source_objects[1] while row 49 stays unavailable; miles-jiggle-deformation rc 0; gamma display 106 draws and 3060 vertices, big 55 and 2947, knuckles assets rc 0.
+* Verified: oracle-miles-jiggle partial identical, values match with 766 FP flag mismatches. Python gamma actor resources passes all 15 tests. Readability, layers and profile patches rc 0; provenance rc 1 with only the inherited amy-rose inventory gap and guest 0x3b22dc0/1 overlap; constexpr tables rc 1 on the pre-existing kStageCharacterSounds drift.
+* Frontier: build/frontier-miles-prop/result.json is exit 1, frame 1334, stop sonic_display_free_word, semantic state passed, screenshot c86ac042; the harness still pins title c7d02f64 so its image assertion fails.
+* Limits: no full gate, push or judge edit. The next stop is Sonic's display free-word write, not the guessed Gamma Act case; the jiggle tick is proved only by the frontier moving past it, not by an observed deformation.
+* Next: recover Sonic's display free-word clear so the frame-1334 presentation continues.
