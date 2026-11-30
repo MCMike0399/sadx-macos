@@ -1,0 +1,24 @@
+{
+ "source_sha256": "6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74",
+ "source_ranges": {
+  "0x4c3780-0x4c386d": "b8c1f18b8b91fa9f99bd1ef970d9cedd1b5d77175aaa25bbd6ea40c294be20d6"
+ },
+ "cases": 532,
+ "mismatches": [],
+ "mismatch_count": 0,
+ "values_match": true,
+ "seed": 4994944,
+ "original_sha256": "bbac2cdf21b2480277d951bd315ece1f89747494672c8f192e733169bcbf4578",
+ "native_sha256": "bbac2cdf21b2480277d951bd315ece1f89747494672c8f192e733169bcbf4578",
+ "limits": [
+  "Complete original body; all history and NormalizedAnalogs words compared.",
+  "No FP arithmetic, so no flag partials.",
+  "Player indices are limited to the eight imported analog slots."
+ ],
+ "tracked_summary": {
+  "full_sha256": "64d86b0243283b89e95be055c012ff3c127bdaa29d8f596a2ccf875fda6b2e52",
+  "full_bytes": 701,
+  "lists_cut_to": 10,
+  "cut_lists": {}
+ }
+}
