@@ -5,6 +5,7 @@ namespace sadx::gamma_selection {
 namespace {
 // GammaProcessAction's entry/damage prefix and stand-chain masks.
 constexpr std::uint16_t kHurtReactionStatus = 0x800; // Status_HoldObject hurt reaction
+constexpr std::uint16_t kHeldObjectStatus = 0x800;   // Status_HoldObject selection bit
 constexpr std::uint16_t kStatusHighBit = 0x8000;
 constexpr std::uint16_t kStatusHighClear = 0x7fff;
 constexpr std::uint16_t kHurtClear = 0xfffb;
@@ -91,6 +92,14 @@ void process_action(Context &context, Primary task, const TaskWorkHandle &motion
     case Mode::Edit:
         // Mode zero decodes as index -1 and mode 0x3c as 59, both out of the
         // source jump table, so the dispatch returns without a store.
+        break;
+    case Mode::Plon:
+        // Source case 14 tests the held-object bit before the next-action gate.
+        // The preview's status is clear, so only the shared next-action check
+        // runs; the case discards its result and returns.
+        if ((task.status & kHeldObjectStatus) != 0)
+            unrecovered_mode(context, task.mode);
+        (void)check_next_action(context, task, motion, player);
         break;
     default:
         unrecovered_mode(context, task.mode);

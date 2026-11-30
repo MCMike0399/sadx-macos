@@ -1970,3 +1970,14 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/frontier-miles-prop/result.json is exit 1, frame 1334, stop sonic_display_free_word, semantic state passed, screenshot c86ac042; the harness still pins title c7d02f64 so its image assertion fails.
 * Limits: no full gate, push or judge edit. The next stop is Sonic's display free-word write, not the guessed Gamma Act case; the jiggle tick is proved only by the frontier moving past it, not by an observed deformation.
 * Next: recover Sonic's display free-word clear so the frame-1334 presentation continues.
+
+### 2026-11-30 — Gamma PLON mode-14 action update (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_gamma_unrecovered_mode to native_amy_unrecovered_mode, still exit 1 at frame 1335 with semantic state passing and screenshot ce1568a4; no CharacterSelect frame is presented.
+* Mapping: GammaMain 0x483430 indexes the signed mode directly through the table at 0x4841d0; mode 14 is 0x48407b, the shared common tail, so MD_E102_PLON has no ground-sequence body. GammaProcessAction 0x481460 dispatches mode minus one through 0x483344; mode 14 is 0x482177, which tests task status 0x800 and otherwise calls GammaCheckNextAction 0x480870 and returns its result.
+* Changed: process_action gains the mode-14 case. The held-object branch stays a named unrecovered seam because it would call the second checker 0x480ba0 with its own sub-mode table; the reached status is clear, so the shared next-action check runs and its result is discarded.
+* Verified: make -j10 build/sadx-native rc 0. native-gamma-binding, native-gamma-effects and native-gamma-display rc 0 (106 draws, 3060 vertices and 108 PLON event draws). oracle-gamma-selection-core stays partial: 1422 cases, zero value failures and 498 FP partials, rc 2; the probe stubs process_action, so its boundary is unchanged and no probe edit was needed.
+* Checks: readability, layers and profile patches rc 0. Provenance rc 1 with only the inherited amy-rose inventory gap and guest 0x3b22dc0/1 overlap.
+* Frontier: build/gamma-plon-frontier/result.json is exit 1, frame 1335, stop native_amy_unrecovered_mode, semantic state passed and screenshot ce1568a4; the harness pins the older title c7d02f64, so its image assertion fails.
+* Limits: no full gate, push or judge-manifest edit. Amy's mode-13 action-update case is the next stop; Gamma's mode-14 next-action check runs again each tick and leaves the mode stable.
+* Next: recover Amy's mode-13 action-update case at the new stop.
