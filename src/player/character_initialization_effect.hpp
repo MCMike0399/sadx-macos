@@ -59,7 +59,7 @@ struct Calls {
     virtual Handle motion_slot(unsigned index) = 0;
     virtual void set_object_sibling(Handle object, Handle sibling) = 0;
     virtual bool player_present(unsigned index) = 0;
-    // STUB: SONIC 0x418860 UpdateEventFace shared eventwk face request update
+    // Recovered as event_face::update; the adapter supplies the event face.
     virtual void update_event_face(unsigned index) = 0;
     // The source stores the face work pointer into playerwk+0x70 (pfp).
     virtual void store_player_face(unsigned index, const FaceWork *face) = 0;
@@ -67,8 +67,8 @@ struct Calls {
     // NOTSA: one source FACETBL row; the table is character source data and is
     // read through this seam.
     virtual FaceTableRow face_table_row(Handle table, std::uint8_t index) = 0;
-    // NOTSA: the face morph tree walk; its per-node blend is BigMorphVertices.
-    // STUB: SONIC 0x4404d0 MorphFaceObjects
+    // NOTSA: the face morph tree walk is face_morph::morph_face_objects; the
+    // adapter supplies its typed object, motion and geometry owners.
     virtual void apply_face_morph(const FaceWork &, Handle object) = 0;
 };
 struct TaskWork {

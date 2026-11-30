@@ -5,6 +5,9 @@
 #include "player/character_initialization_effect.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
+#include "player/event_face.hpp"
+#include "player/face_morph.hpp"
+#include "player/face_table.hpp"
 #include "player/ground_acceleration.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/sonic_player_internal.hpp"
@@ -216,13 +219,14 @@ class JiggleServices final : public sonic_model::JiggleCalls {
     Trig trig_{math_};
 };
 // NOTSA: the imported face-work declarations and the live player/scene owners for
-// the shared CharacterInitializationEffect callbacks. Face request and morph
-// branches remain named seams; the reached Sonic path only swaps object links.
+// the shared CharacterInitializationEffect callbacks.
 class EffectServices final : public character_initialization_effect::Calls {
   public:
     EffectServices(native::PlayerSystem &players, TaskScheduler &scheduler,
-                   native::SonicModelAssets *model, character_pack::SceneState *scene)
-        : players_(players), scheduler_(scheduler), model_(model), scene_(scene) {}
+                   native::SonicModelAssets *model, character_pack::SceneState *scene,
+                   fidelity::Context &arithmetic, std::uint32_t *random_seed)
+        : players_(players), scheduler_(scheduler), model_(model), scene_(scene),
+          arithmetic_(arithmetic), random_seed_(random_seed) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
         if (!model_)
             missing("character_initialization_effect_model");
@@ -247,8 +251,24 @@ class EffectServices final : public character_initialization_effect::Calls {
         auto &registry = players_.registry;
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
-    void update_event_face(unsigned) override {
-        missing("character_initialization_effect_event_face_update");
+    void update_event_face(unsigned index) override {
+        auto &registry = players_.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("character_initialization_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = scheduler_.work_arena();
+        if (!arena || !player->allocation)
+            missing("character_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("character_initialization_effect_event_work");
+        event_face::Work work;
+        if (!arena->read(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("character_initialization_effect_event_face");
+        event_face::PinnedServices services{random_seed_};
+        event_face::update(work, services);
+        if (!arena->write(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("character_initialization_effect_event_face");
     }
     void store_player_face(unsigned index,
                            const character_initialization_effect::FaceWork *face) override {
@@ -284,12 +304,28 @@ class EffectServices final : public character_initialization_effect::Calls {
         return face;
     }
     character_initialization_effect::FaceTableRow
-    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
-        missing("character_initialization_effect_face_table");
+    face_table_row(character_initialization_effect::Handle table, std::uint8_t index) override {
+        if (table == 0)
+            return {};
+        const auto rows = face_table::sequence(static_cast<std::uint16_t>(table - 1));
+        if (index >= rows.count)
+            return {};
+        return {rows.data[index].frames, rows.data[index].next_face};
     }
-    void apply_face_morph(const character_initialization_effect::FaceWork &,
-                          character_initialization_effect::Handle) override {
-        missing("character_initialization_effect_face_morph");
+    void apply_face_morph(const character_initialization_effect::FaceWork &face,
+                          character_initialization_effect::Handle object) override {
+        if (!scene_)
+            missing("character_initialization_effect_scene");
+        if (object == 0)
+            missing("character_initialization_effect_face_morph_object");
+        std::int16_t node_index = 0;
+        try {
+            face_morph::morph_face_objects(object, face, node_index, scene_->objects,
+                                           scene_->geometry, scene_->geometry.pack(),
+                                           arithmetic_);
+        } catch (const std::exception &) {
+            missing("character_initialization_effect_face_morph");
+        }
     }
 
   private:
@@ -299,6 +335,8 @@ class EffectServices final : public character_initialization_effect::Calls {
     TaskScheduler &scheduler_;
     native::SonicModelAssets *model_;
     character_pack::SceneState *scene_;
+    fidelity::Context &arithmetic_;
+    std::uint32_t *random_seed_;
 };
 struct Binding {
     using Result = Reply;
@@ -978,7 +1016,8 @@ struct Binding {
                 auto work = std::make_shared<character_initialization_effect::TaskWork>();
                 work->calls = std::make_shared<EffectServices>(
                     binding.context.players, binding.scheduler(), binding.context.model,
-                    binding.context.scene);
+                    binding.context.scene, binding.context.arithmetic,
+                    binding.context.random_seed);
                 task->auxiliary_native_work = std::move(work);
             } else {
                 auto work = std::make_shared<sonic_model::JiggleTaskWork>();

@@ -92,6 +92,8 @@ struct Context {
     native::SonicModelAssets *model = nullptr;
     const std::int16_t *act = nullptr;
     character_pack::SceneState *scene = nullptr;
+    // NOTSA: the shared CRT rand state the source face fallback consumes.
+    std::uint32_t *random_seed = nullptr;
     // Borrowed source InstanceMatrices for CalcMMMatrix output and the display's
     // shared Ninja matrix stack for the active weld's transforms.
     model_matrices::State *model_matrices = nullptr;

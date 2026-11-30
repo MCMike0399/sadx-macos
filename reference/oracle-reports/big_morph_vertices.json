@@ -1,0 +1,91 @@
+{
+ "profile": "BigMorphVertices binary32 (1 - amount) * old + amount * new blend",
+ "source_sha256": "6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74",
+ "native_library_sha256": "24d3a2701fb355644a594aa065120ee1f5c7d162a7423493d28ba1be70e3044b",
+ "source_function": {
+  "entry": "0x4385b0",
+  "end": "0x4387b0",
+  "bytes_sha256": "ad22028202ba3510b5c37f12dfcca7b7257f9b3bcc74b5a1b438f1de5dc919ed"
+ },
+ "seed": "0x4d4f5250",
+ "development": {
+  "cases": 715,
+  "value_mismatches": 0,
+  "flag_mismatches": 445,
+  "examples": [],
+  "flag_examples": [
+   {
+    "case": 90,
+    "original": "0x0",
+    "native": "0x1"
+   },
+   {
+    "case": 91,
+    "original": "0x0",
+    "native": "0x1"
+   },
+   {
+    "case": 92,
+    "original": "0x0",
+    "native": "0x1"
+   },
+   {
+    "case": 96,
+    "original": "0x0",
+    "native": "0x1"
+   },
+   {
+    "case": 97,
+    "original": "0x0",
+    "native": "0x1"
+   }
+  ]
+ },
+ "holdout": {
+  "cases": 200,
+  "value_mismatches": 0,
+  "flag_mismatches": 193,
+  "examples": [],
+  "flag_examples": [
+   {
+    "case": 0,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 1,
+    "original": "0x0",
+    "native": "0x22"
+   },
+   {
+    "case": 2,
+    "original": "0x0",
+    "native": "0x22"
+   },
+   {
+    "case": 3,
+    "original": "0x0",
+    "native": "0x22"
+   },
+   {
+    "case": 4,
+    "original": "0x0",
+    "native": "0x20"
+   }
+  ]
+ },
+ "values_match": true,
+ "flag_mismatches": 638,
+ "passed": false,
+ "limits": [
+  "Unicorn 2.1.4 x87 flag behaviour is emulator-specific; values are the strict claim.",
+  "The source unrolled four-vertex loop and the scalar tail share the same per-component expression; this oracle compares values and sticky flags, not instruction scheduling.",
+  "Only the standalone blend is run; the object walk and the table frame are separate."
+ ],
+ "tracked_summary": {
+  "full_sha256": "038ebd366ccc8914eb7975469017d312d775311ac7e9ad13921679560ace03ce",
+  "full_bytes": 2068,
+  "lists_cut_to": 10,
+  "cut_lists": {}
+ }
+}

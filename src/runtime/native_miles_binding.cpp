@@ -7,6 +7,9 @@
 #include "player/animation/animation_native_access.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
+#include "player/event_face.hpp"
+#include "player/face_morph.hpp"
+#include "player/face_table.hpp"
 #include "player/selection_player_queries.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "runtime/native_character_shadow_draw.hpp"
@@ -1254,8 +1257,9 @@ class InitializationEffectServices final
   public:
     InitializationEffectServices(native::PlayerSystem &players, TaskScheduler &scheduler,
                                  character_pack::SceneState *scene,
-                                 bootstrap::State &bootstrap)
-        : players_(players), scheduler_(scheduler), scene_(scene), bootstrap_(bootstrap) {}
+                                 bootstrap::State &bootstrap, fidelity::Context &arithmetic)
+        : players_(players), scheduler_(scheduler), scene_(scene), bootstrap_(bootstrap),
+          arithmetic_(arithmetic) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
         auto &assets = miles_assets();
         if (index < kFirstEffectRow || index > kLastEffectRow)
@@ -1277,8 +1281,24 @@ class InitializationEffectServices final
         auto &registry = players_.registry;
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
-    void update_event_face(unsigned) override {
-        missing("native_miles_initialization_effect_event_face");
+    void update_event_face(unsigned index) override {
+        auto &registry = players_.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_miles_initialization_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = scheduler_.work_arena();
+        if (!arena || !player->allocation)
+            missing("native_miles_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("native_miles_initialization_effect_event_work");
+        event_face::Work work;
+        if (!arena->read(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("native_miles_initialization_effect_event_face");
+        event_face::PinnedServices services{&bootstrap_.random_seed};
+        event_face::update(work, services);
+        if (!arena->write(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("native_miles_initialization_effect_event_face");
     }
     void store_player_face(unsigned index,
                            const character_initialization_effect::FaceWork *face) override {
@@ -1314,12 +1334,28 @@ class InitializationEffectServices final
         return face;
     }
     character_initialization_effect::FaceTableRow
-    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
-        missing("native_miles_initialization_effect_face_table");
+    face_table_row(character_initialization_effect::Handle table, std::uint8_t index) override {
+        if (table == 0)
+            return {};
+        const auto rows = face_table::sequence(static_cast<std::uint16_t>(table - 1));
+        if (index >= rows.count)
+            return {};
+        return {rows.data[index].frames, rows.data[index].next_face};
     }
-    void apply_face_morph(const character_initialization_effect::FaceWork &,
-                          character_initialization_effect::Handle) override {
-        missing("native_miles_initialization_effect_face_morph");
+    void apply_face_morph(const character_initialization_effect::FaceWork &face,
+                          character_initialization_effect::Handle object) override {
+        if (!scene_)
+            missing("native_miles_initialization_effect_scene");
+        if (object == 0)
+            missing("native_miles_initialization_effect_face_morph_object");
+        std::int16_t node_index = 0;
+        try {
+            face_morph::morph_face_objects(object, face, node_index, scene_->objects,
+                                           scene_->geometry, scene_->geometry.pack(),
+                                           arithmetic_);
+        } catch (const std::exception &) {
+            missing("native_miles_initialization_effect_face_morph");
+        }
     }
     bool event_cancel() override {
         return selection_player_queries::event_cancel(bootstrap_.cutscene_task);
@@ -1337,6 +1373,7 @@ class InitializationEffectServices final
     TaskScheduler &scheduler_;
     character_pack::SceneState *scene_;
     bootstrap::State &bootstrap_;
+    fidelity::Context &arithmetic_;
 };
 TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level,
                              std::uint8_t index) {
@@ -1363,7 +1400,8 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
     if (kind == 0) {
         auto work = std::make_shared<character_initialization_effect::TaskWork>();
         work->calls = std::make_shared<InitializationEffectServices>(
-            context.players, context.scheduler, &context.scene, context.bootstrap);
+            context.players, context.scheduler, &context.scene, context.bootstrap,
+            context.rendering.arithmetic());
         created.task->auxiliary_native_work = std::move(work);
     } else {
         auto work = std::make_shared<miles_selection::JiggleTaskWork>();

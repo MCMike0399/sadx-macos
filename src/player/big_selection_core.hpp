@@ -181,7 +181,7 @@ character_pack::ResourceId equipment_model(Context &, unsigned table_index);
 float &morph_amount(Context &, const Player &);
 // STUB: SONIC 0x48c0c0 BigCheckMorph
 bool check_morph(Context &, const TaskWorkHandle &);
-// STUB: SONIC 0x4385b0 BigMorphVertices
+// NOTSA: Big's check-morph path; the shared blend is face_morph::big_morph_vertices.
 void morph_vertices(Context &, unsigned target, float amount);
 TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::uint8_t index);
 

@@ -8,6 +8,9 @@
 #include "math/ninja_sine_table.hpp"
 #include "player/animation/animation_native_access.hpp"
 #include "player/character_initialization_effect.hpp"
+#include "player/event_face.hpp"
+#include "player/face_morph.hpp"
+#include "player/face_table.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
@@ -707,9 +710,12 @@ struct KnucklesEffectCalls final : character_initialization_effect::Calls {
     TaskScheduler &scheduler;
     native::KnucklesActorAssets *model;
     character_pack::SceneState *scene;
+    bootstrap::State &bootstrap;
+    fidelity::Context &arithmetic;
     explicit KnucklesEffectCalls(Context &context)
         : players(context.players), scheduler(context.scheduler),
-          model(context.players.knuckles_assets.get()), scene(&context.scene) {}
+          model(context.players.knuckles_assets.get()), scene(&context.scene),
+          bootstrap(context.bootstrap), arithmetic(context.rendering.arithmetic()) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
         if (!model)
             missing("knuckles_initialization_effect_model");
@@ -734,8 +740,24 @@ struct KnucklesEffectCalls final : character_initialization_effect::Calls {
         auto &registry = players.registry;
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
-    void update_event_face(unsigned) override {
-        missing("knuckles_initialization_effect_event_face_update");
+    void update_event_face(unsigned index) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("knuckles_initialization_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = scheduler.work_arena();
+        if (!arena || !player->allocation)
+            missing("knuckles_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("knuckles_initialization_effect_event_work");
+        event_face::Work work;
+        if (!arena->read(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("knuckles_initialization_effect_event_face");
+        event_face::PinnedServices services{&bootstrap.random_seed};
+        event_face::update(work, services);
+        if (!arena->write(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("knuckles_initialization_effect_event_face");
     }
     void store_player_face(unsigned index,
                            const character_initialization_effect::FaceWork *face) override {
@@ -771,12 +793,27 @@ struct KnucklesEffectCalls final : character_initialization_effect::Calls {
         return face;
     }
     character_initialization_effect::FaceTableRow
-    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
-        missing("knuckles_initialization_effect_face_table");
+    face_table_row(character_initialization_effect::Handle table, std::uint8_t index) override {
+        if (table == 0)
+            return {};
+        const auto rows = face_table::sequence(static_cast<std::uint16_t>(table - 1));
+        if (index >= rows.count)
+            return {};
+        return {rows.data[index].frames, rows.data[index].next_face};
     }
-    void apply_face_morph(const character_initialization_effect::FaceWork &,
-                          character_initialization_effect::Handle) override {
-        missing("knuckles_initialization_effect_face_morph");
+    void apply_face_morph(const character_initialization_effect::FaceWork &face,
+                          character_initialization_effect::Handle object) override {
+        if (!scene)
+            missing("knuckles_initialization_effect_scene");
+        if (object == 0)
+            missing("knuckles_initialization_effect_face_morph_object");
+        std::int16_t node_index = 0;
+        try {
+            face_morph::morph_face_objects(object, face, node_index, scene->objects,
+                                           scene->geometry, scene->geometry.pack(), arithmetic);
+        } catch (const std::exception &) {
+            missing("knuckles_initialization_effect_face_morph");
+        }
     }
 
   private:

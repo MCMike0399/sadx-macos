@@ -8,6 +8,9 @@
 #include "engine/render_state_snapshot.hpp"
 #include "player/animation/animation_native_access.hpp"
 #include "player/character_initialization_effect.hpp"
+#include "player/event_face.hpp"
+#include "player/face_morph.hpp"
+#include "player/face_table.hpp"
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/character_shadow.hpp"
@@ -797,8 +800,24 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
         auto &registry = players.registry;
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
-    void update_event_face(unsigned) override {
-        missing("character_initialization_effect_event_face_update");
+    void update_event_face(unsigned index) override {
+        auto &registry = context.players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_big_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = context.scheduler.work_arena();
+        if (!arena || !player->allocation)
+            missing("native_big_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("native_big_effect_event_work");
+        event_face::Work work;
+        if (!arena->read(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("native_big_effect_event_face");
+        event_face::PinnedServices services{&context.bootstrap.random_seed};
+        event_face::update(work, services);
+        if (!arena->write(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("native_big_effect_event_face");
     }
     void store_player_face(unsigned index,
                            const character_initialization_effect::FaceWork *face) override {
@@ -810,17 +829,46 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
             missing("native_big_effect_player_physics");
         player->physics->face_work = face;
     }
-    character_initialization_effect::EventFace event_face(unsigned) override {
-        missing("native_big_effect_event_face");
+    character_initialization_effect::EventFace event_face(unsigned index) override {
+        auto &registry = context.players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_big_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = context.scheduler.work_arena();
+        if (!arena || !player->allocation)
+            missing("native_big_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("native_big_effect_event_work");
+        event_face::Work work;
+        if (!arena->read(event, kEventFaceOffset, &work, sizeof(work)))
+            missing("native_big_effect_event_face");
+        return {work.last_face, work.face, work.frame_count, work.frame};
     }
     character_initialization_effect::FaceTableRow
-    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
-        missing("native_big_effect_face_table");
+    face_table_row(character_initialization_effect::Handle table, std::uint8_t index) override {
+        if (table == 0)
+            return {};
+        const auto rows = face_table::sequence(static_cast<std::uint16_t>(table - 1));
+        if (index >= rows.count)
+            return {};
+        return {rows.data[index].frames, rows.data[index].next_face};
     }
-    void apply_face_morph(const character_initialization_effect::FaceWork &,
-                          character_initialization_effect::Handle) override {
-        missing("native_big_effect_face_morph");
+    void apply_face_morph(const character_initialization_effect::FaceWork &face,
+                          character_initialization_effect::Handle object) override {
+        if (object == 0)
+            missing("native_big_effect_face_morph_object");
+        std::int16_t node_index = 0;
+        try {
+            face_morph::morph_face_objects(object, face, node_index, context.scene.objects,
+                                           context.scene.geometry,
+                                           context.scene.geometry.pack(),
+                                           context.rendering.arithmetic());
+        } catch (const std::exception &) {
+            missing("native_big_effect_face_morph");
+        }
     }
+<<<<<<< HEAD
 
   private:
     native::BigActorAssets &actor_assets() {
@@ -828,6 +876,10 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
             missing("native_big_actor_assets");
         return *players.big_assets;
     }
+=======
+    static constexpr std::uint32_t kEventFaceOffset = 0x5c;
+    Context &context;
+>>>>>>> cbf2d9f3 (feat(player): recover the shared face morph chain)
 };
 // NOTSA: Big child B reads only the player task presence; its model swap uses
 // BIG_OBJECTS row 27 and BIG_MODELS rows 0/1 from the imported table.

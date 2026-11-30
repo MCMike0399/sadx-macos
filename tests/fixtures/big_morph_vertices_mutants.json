@@ -1,0 +1,7 @@
+[
+  ["component count 3 -> 2", "constexpr std::size_t kComponents = 3;", "constexpr std::size_t kComponents = 2;"],
+  ["remaining 1 - amount -> 1 + amount", "fidelity::ExactFloat(arithmetic, 1.0f) - amount", "fidelity::ExactFloat(arithmetic, 1.0f) + amount"],
+  ["swap old and new vertex arrays", "                fidelity::ExactFloat(arithmetic, amount) * float_word(new_points[offset]);\n            const auto scaled_old =\n                fidelity::ExactFloat(arithmetic, remaining) * float_word(old_points[offset]);", "                fidelity::ExactFloat(arithmetic, amount) * float_word(old_points[offset]);\n            const auto scaled_old =\n                fidelity::ExactFloat(arithmetic, remaining) * float_word(new_points[offset]);"],
+  ["sum -> difference", "(scaled_new + scaled_old)", "(scaled_new - scaled_old)"],
+  ["remaining constant 1.0 -> 0.5", "fidelity::ExactFloat(arithmetic, 1.0f) - amount", "fidelity::ExactFloat(arithmetic, 0.5f) - amount"]
+]

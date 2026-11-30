@@ -190,6 +190,7 @@ void TitleScene::exec_selection_sonic(TaskScheduler &scheduler, const TaskHandle
     scene.register_callback(display_selection_sonic);
     scene.register_callback(initialize_player_auxiliary);
     sonic::Context context{scene.session_.players_, scheduler, task, scene.display_.arithmetic()};
+    context.random_seed = &scene.session_.bootstrap_.random_seed;
     context.model_matrices = &scene.session_.model_matrices_;
     context.matrix_primitives = &scene.display_.matrix_primitives();
     context.rendering = &scene.display_;
@@ -244,6 +245,7 @@ void TitleScene::exec_selection_sonic(TaskScheduler &scheduler, const TaskHandle
 void TitleScene::display_selection_sonic(TaskScheduler &scheduler, const TaskHandle &task) {
     auto &scene = callback_scene(scheduler, display_selection_sonic);
     sonic::Context context{scene.session_.players_, scheduler, task, scene.display_.arithmetic()};
+    context.random_seed = &scene.session_.bootstrap_.random_seed;
     context.model_matrices = &scene.session_.model_matrices_;
     context.matrix_primitives = &scene.display_.matrix_primitives();
     context.rendering = &scene.display_;
