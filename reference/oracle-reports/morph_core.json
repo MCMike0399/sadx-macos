@@ -1,0 +1,41 @@
+{
+ "profile": "MorphPoints 0x439f20 and CalculateVertexNormals 0x4390f0; explicit fixtures, no overlays",
+ "source_sha256": "6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74",
+ "native_library_sha256": "af9656b80d32fdcbe1314a33ed013a597c07768ae28b8a07d91626a684b0c458",
+ "control_word": 127,
+ "by_entry": [
+  {
+   "entry": "morph_points",
+   "address": "0x439f20",
+   "cases": 143,
+   "value_mismatches": 0,
+   "flag_mismatches": 0,
+   "examples": []
+  },
+  {
+   "entry": "calculate_vertex_normals",
+   "address": "0x4390f0",
+   "cases": 143,
+   "value_mismatches": 0,
+   "flag_mismatches": 0,
+   "examples": []
+  }
+ ],
+ "limits": [
+  "Explicit model fixtures, not imported or startup execution",
+  "Unicorn 2.1.4 raises no SSE exception flags; FP status is not compared",
+  "Meshset face-normal arrays are sized to the source per-cap write width"
+ ],
+ "values_match": true,
+ "passed": true,
+ "holdout": {
+  "cases": 162,
+  "value_mismatches": 0
+ },
+ "tracked_summary": {
+  "full_sha256": "8623a89da275b760f0e6dc52bca66ff7570317b965d71f1f4f116b13852dff3d",
+  "full_bytes": 1033,
+  "lists_cut_to": 10,
+  "cut_lists": {}
+ }
+}
