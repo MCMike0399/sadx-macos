@@ -2,9 +2,11 @@
 
 #include "cpu/fidelity_float.hpp"
 #include "engine/character_pack.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/player_initialization.hpp"
 #include "player/player_join_vertices.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 
@@ -344,4 +346,78 @@ struct AuxiliaryCalls {
 void auxiliary_a_task(TaskScheduler &, const TaskHandle &);
 // FUNCTION: SONIC 0x45de20 MilesAuxiliaryTaskB
 void auxiliary_b_task(TaskScheduler &, const TaskHandle &);
+
+// NOTSA: the source's zeroed 64-byte task motion work allocated for the jiggle
+// child (CreateElementalTask image 3). Tails_Jiggle_Main reads and writes the
+// spring displacement at +0x08 and the phase accumulator at +0x30 only.
+struct JiggleWorkState {
+    std::array<std::uint8_t, 8> reserved_00{};  // +0x00..+0x07
+    float vertical_speed = 0;                   // +0x08 motionwk spd.y
+    std::array<std::uint8_t, 36> reserved_0c{}; // +0x0c..+0x2f
+    std::int32_t phase = 0;                     // +0x30 accumulated njCos angle
+    std::array<std::uint8_t, 12> reserved_34{}; // +0x34..+0x3f
+};
+static_assert(sizeof(JiggleWorkState) == 64);
+static_assert(offsetof(JiggleWorkState, vertical_speed) == 8);
+static_assert(offsetof(JiggleWorkState, phase) == 48);
+// NOTSA: playermwp +0x04, the player's speed the spring magnitude reads.
+struct JiggleSpeed {
+    float x = 0, y = 0, z = 0;
+};
+// NOTSA: the source njCos callee; the oracle scripts it and records its angle.
+struct JiggleTrig {
+    virtual ~JiggleTrig() = default;
+    virtual float cosine(std::int32_t angle) = 0;
+};
+struct JiggleCoreResult {
+    std::int32_t angle = 0;
+    float vertical_speed = 0;
+    std::int32_t phase = 0;
+    std::int32_t cosine_angle = 0;
+};
+// NOTSA: Tails_Jiggle_Main's arithmetic core: vertical-speed clamp, spring
+// dead zone, phase advance and the tail rotation angle.
+JiggleCoreResult advance_jiggle(JiggleWorkState &, const JiggleSpeed &, JiggleTrig &,
+                                fidelity::Context &);
+// NOTSA: the source compares the requested action's object with MILES_OBJECTS
+// rows 0 and 1 to choose the vertex source model; any other object returns
+// before the mode switch.
+enum class JiggleSource { none, first, second };
+struct JigglePlayer {
+    bool present = false;
+    JiggleSpeed speed{};
+    JiggleSource source = JiggleSource::none;
+};
+// NOTSA: callees and unrecovered steps of Tails_Jiggle_Main. The model swap is
+// the objects-4/5 epilogue; the tail vertex deformation stays a named seam.
+struct JiggleCalls {
+    virtual ~JiggleCalls() = default;
+    virtual JigglePlayer player(std::uint8_t index) = 0;
+    // NOTSA: the source's inline tail vertex deformation loop in Tails_Jiggle_Main.
+    virtual void deform(JiggleSource source, std::int32_t angle) = 0;
+    virtual void set_tail_models_deformed() = 0;
+    virtual void set_tail_models_original() = 0;
+    virtual JiggleTrig &trig() = 0;
+    virtual fidelity::Context &arithmetic() = 0;
+};
+struct JiggleTaskWork {
+    TaskWorkHandle allocation;
+    JiggleWorkState state{};
+    std::shared_ptr<JiggleCalls> calls;
+};
+// FUNCTION: SONIC 0x45b840 Tails_Jiggle_Main
+void jiggle_main(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x45b810 Tails_Jiggle_Delete
+void jiggle_delete(TaskScheduler &, const TaskHandle &);
+
+// NOTSA: MilesInitializationEffect installs the shared face effect and its main
+// selects the sibling/original object pair from the task flag and EV_CheckCansel.
+struct InitializationEffectCalls : character_initialization_effect::Calls {
+    // NOTSA: the shared EV_CheckCansel leaf declared by the Gamma core.
+    virtual bool event_cancel() = 0;
+};
+// FUNCTION: SONIC 0x45e470 MilesInitializationEffect
+void initialization_effect_start(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x45bb80 MilesInitializationEffectMain
+void initialization_effect_main(TaskScheduler &, const TaskHandle &);
 } // namespace sadx::miles_selection

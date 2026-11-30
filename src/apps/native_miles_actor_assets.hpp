@@ -194,6 +194,7 @@ inline MilesActorAssets load_miles_actor_assets(const std::filesystem::path &dir
         result.morph_models[index] = model;
     }
     const auto load_direct_ahead = [&](NSArray *rows, auto &target, const char *label) {
+    const auto load_objects = [&](NSArray *rows, auto &target, const char *label) {
         for (std::size_t index = 0; index < target.size(); ++index) {
             const auto object = static_cast<character_pack::ResourceId>(
                 integer(rows[index], 1, pack.record_count(), label));
@@ -201,11 +202,69 @@ inline MilesActorAssets load_miles_actor_assets(const std::filesystem::path &dir
             target[index] = object;
         }
     };
-    load_direct_ahead(array(metadata[@"direct_ahead_objects"], 3, "Miles direct-ahead objects"),
-                      result.direct_ahead_objects, "Miles direct-ahead object identity");
-    load_direct_ahead(
+    load_objects(array(metadata[@"direct_ahead_objects"], 3, "Miles direct-ahead objects"),
+                 result.direct_ahead_objects, "Miles direct-ahead object identity");
+    load_objects(
         array(metadata[@"direct_ahead_objects_b"], 3, "Miles second direct-ahead objects"),
         result.direct_ahead_objects_b, "Miles second direct-ahead object identity");
+    // The initialization effect stores MILES_OBJECTS row 70 and MILES_MOTIONS[0]
+    // in its face work and selects the 66/67 or 68/69 sibling pair each tick.
+    constexpr std::array<unsigned, 5> kEffectObjectRows = {66, 67, 68, 69, 70};
+    const auto effect_objects = array(metadata[@"effect_objects"], 5, "Miles effect objects");
+    NSMutableArray *effect_identities = [NSMutableArray arrayWithCapacity:5];
+    for (std::size_t index = 0; index < result.effect_objects.size(); ++index) {
+        const auto row = dictionary(effect_objects[index], "Miles effect object");
+        (void)integer(row[@"index"], kEffectObjectRows[index], kEffectObjectRows[index],
+                      "Miles effect object row");
+        [effect_identities addObject:row[@"object"]];
+    }
+    load_objects(effect_identities, result.effect_objects, "Miles effect object identity");
+    const auto effect_motions = array(metadata[@"effect_motions"], 1, "Miles effect motions");
+    {
+        const auto row = dictionary(effect_motions[0], "Miles effect motion");
+        (void)integer(row[@"index"], 0, 0, "Miles effect motion row");
+        const auto motion = static_cast<character_pack::ResourceId>(
+            integer(row[@"motion"], 1, pack.record_count(), "Miles effect motion identity"));
+        if (pack.record(motion).kind != character_pack::ResourceKind::Motion)
+            throw std::runtime_error("Miles effect motion kind mismatch");
+        const auto resource = pack.motion(motion);
+        if (resource.channels != 48 || resource.part_count == 0)
+            throw std::runtime_error("Miles effect motion shape layout differs");
+        result.effect_motion = motion;
+    }
+    constexpr std::array<unsigned, 2> kJiggleObjectRows = {4, 5};
+    const auto jiggle_objects = array(metadata[@"jiggle_objects"], 2, "Miles jiggle objects");
+    NSMutableArray *jiggle_identities = [NSMutableArray arrayWithCapacity:2];
+    for (std::size_t index = 0; index < result.jiggle_objects.size(); ++index) {
+        const auto row = dictionary(jiggle_objects[index], "Miles jiggle object");
+        (void)integer(row[@"index"], kJiggleObjectRows[index], kJiggleObjectRows[index],
+                      "Miles jiggle object row");
+        [jiggle_identities addObject:row[@"object"]];
+    }
+    load_objects(jiggle_identities, result.jiggle_objects, "Miles jiggle object identity");
+    constexpr std::array<unsigned, 3> kJiggleModelRows = {2, 3, 4};
+    const auto jiggle_models = array(metadata[@"jiggle_models"], 3, "Miles jiggle models");
+    for (std::size_t index = 0; index < result.jiggle_models.size(); ++index) {
+        const auto row = dictionary(jiggle_models[index], "Miles jiggle model");
+        (void)integer(row[@"index"], kJiggleModelRows[index], kJiggleModelRows[index],
+                      "Miles jiggle model row");
+        const auto model = static_cast<character_pack::ResourceId>(
+            integer(row[@"model"], 1, pack.record_count(), "Miles jiggle model identity"));
+        (void)pack.model(model);
+        result.jiggle_models[index] = model;
+    }
+    constexpr std::array<unsigned, 2> kJiggleSourceRows = {0, 1};
+    const auto jiggle_source_objects =
+        array(metadata[@"jiggle_source_objects"], 2, "Miles jiggle source objects");
+    NSMutableArray *jiggle_source_identities = [NSMutableArray arrayWithCapacity:2];
+    for (std::size_t index = 0; index < jiggle_source_objects.count; ++index) {
+        const auto row = dictionary(jiggle_source_objects[index], "Miles jiggle source object");
+        (void)integer(row[@"index"], kJiggleSourceRows[index], kJiggleSourceRows[index],
+                      "Miles jiggle source object row");
+        [jiggle_source_identities addObject:row[@"object"]];
+    }
+    load_objects(jiggle_source_identities, result.jiggle_source_objects,
+                 "Miles jiggle source object identity");
     const auto collision = array(metadata[@"collision_words"], 60, "Miles collision records");
     std::array<std::uint32_t, 60> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

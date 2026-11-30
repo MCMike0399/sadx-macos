@@ -38,6 +38,16 @@ struct MilesActorAssets {
     std::array<character_pack::ResourceId, 2> fade_branch_objects{};
     // The fade tail morphs MILES_MODELS rows 7..13.
     std::array<character_pack::ResourceId, 7> morph_models{};
+    // MilesInitializationEffect: rows 66..70 and MILES_MOTIONS[0]. The installer
+    // stores row 70 and the motion; each tick selects the 66/67 or 68/69 pair.
+    std::array<character_pack::ResourceId, 5> effect_objects{};
+    character_pack::ResourceId effect_motion = 0;
+    // Tails_Jiggle_Main: rows 4/5 draw the deformed model 4 and the destructor
+    // restores models 2 and 3; source vertices come from model 2 or 3 according
+    // to the requested action's object row 0 or 1.
+    std::array<character_pack::ResourceId, 2> jiggle_objects{};
+    std::array<character_pack::ResourceId, 3> jiggle_models{};
+    std::array<character_pack::ResourceId, 2> jiggle_source_objects{};
     // MILES_OBJECTS rows 6/9/8 and 7/10/11, the two auxiliary sensor trees.
     std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
     std::array<character_pack::ResourceId, 3> direct_ahead_objects_b{};

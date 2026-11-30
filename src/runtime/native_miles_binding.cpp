@@ -6,6 +6,7 @@
 #include "player/animation/animation_native_access.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
+#include "player/selection_player_queries.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "runtime/native_character_shadow_draw.hpp"
 #include "runtime/native_player_system.hpp"
@@ -99,10 +100,6 @@ std::uint32_t grab_buttons(Context &context) {
 }
 // MilesDisplay task timer byte gate at taskwk+0xf, bit 2.
 constexpr std::uint16_t kTailTimerFlag = 0x0400;
-// STUB: SONIC 0x45e470 MilesChildTaskA
-void unrecovered_child_a(TaskScheduler &, const TaskHandle &) { missing("native_miles_child_a"); }
-// STUB: SONIC 0x45b840 Tails_Jiggle_Main
-void unrecovered_child_b(TaskScheduler &, const TaskHandle &) { missing("native_miles_child_b"); }
 // NOTSA: store the source player-index byte into a created child's primary.
 void store_child_index(Context &context, const TaskHandle &child, std::uint8_t index) {
     player_initialization::establish_zeroed_primary(context.scheduler, child);
@@ -1050,6 +1047,197 @@ void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &) 
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t) {
     missing("native_miles_unrecovered_mode");
 }
+// NOTSA: live owners for Tails_Jiggle_Main. They are copied from the creation
+// callback so later frames keep working; the stack Context is never captured.
+// The tail vertex deformation remains a named seam.
+class JiggleServices final : public miles_selection::JiggleCalls {
+  public:
+    JiggleServices(native::PlayerSystem &players, character_pack::SceneState *scene,
+                   const NinjaMatrixPrimitives *primitives, fidelity::Context &arithmetic)
+        : players_(players), scene_(scene), arithmetic_(arithmetic) {
+        if (primitives)
+            math_ = std::make_unique<NinjaMath>(primitives->source_math(arithmetic));
+    }
+    miles_selection::JigglePlayer player(std::uint8_t index) override {
+        auto &registry = players_.registry;
+        if (index >= registry.primary.size())
+            missing("native_miles_jiggle_player_index");
+        if (!registry.primary[index])
+            return {};
+        if (!registry.motion[index])
+            missing("native_miles_jiggle_player_motion");
+        miles_selection::JigglePlayer result;
+        result.present = true;
+        result.speed = {registry.motion[index]->motion.speed.x,
+                        registry.motion[index]->motion.speed.y,
+                        registry.motion[index]->motion.speed.z};
+        result.source = tail_source(index);
+        return result;
+    }
+    void deform(miles_selection::JiggleSource, std::int32_t) override {
+        missing("native_miles_jiggle_deformation");
+    }
+    void set_tail_models_deformed() override {
+        auto &assets = miles_assets();
+        scene().objects.object(assets.jiggle_objects[0]).model = assets.jiggle_models[2];
+        scene().objects.object(assets.jiggle_objects[1]).model = assets.jiggle_models[2];
+    }
+    void set_tail_models_original() override {
+        auto &assets = miles_assets();
+        scene().objects.object(assets.jiggle_objects[0]).model = assets.jiggle_models[0];
+        scene().objects.object(assets.jiggle_objects[1]).model = assets.jiggle_models[1];
+    }
+    miles_selection::JiggleTrig &trig() override { return trig_; }
+    fidelity::Context &arithmetic() override { return arithmetic_; }
+
+  private:
+    native::MilesActorAssets &miles_assets() {
+        if (!players_.miles_assets)
+            missing("native_miles_jiggle_actor_assets");
+        return *players_.miles_assets;
+    }
+    character_pack::SceneState &scene() {
+        if (!scene_)
+            missing("native_miles_jiggle_scene");
+        return *scene_;
+    }
+    // The source compares the requested action's object with MILES_OBJECTS rows
+    // 0 and 1 before any mode work; any other object skips the tick.
+    miles_selection::JiggleSource tail_source(std::uint8_t index) {
+        auto &registry = players_.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_miles_jiggle_player_physics");
+        const auto &player = registry.players[index];
+        if (!player->physics)
+            missing("native_miles_jiggle_player_physics");
+        const auto &initialized = player_initialization::bind_initialized_player(player);
+        if (!players_.miles_assets || !players_.miles_motion_assets)
+            missing("native_miles_jiggle_animation_assets");
+        const auto &table = players_.miles_assets->animation_table;
+        const auto animation = initialized.requested_animation;
+        if (!table || table->records.find(animation) == table->records.end())
+            missing("native_miles_jiggle_animation_row");
+        const auto &record = table->records.at(animation);
+        if (record.action.status != animation::ResourceStatus::Loaded)
+            missing("native_miles_jiggle_animation_action");
+        const auto &resources = players_.miles_motion_assets->resources();
+        const auto found = resources.actions.find(record.action.identity);
+        if (found == resources.actions.end() || !found->second.object.id)
+            missing("native_miles_jiggle_action_object");
+        const auto object = static_cast<character_pack::ResourceId>(*found->second.object.id);
+        const auto &assets = *players_.miles_assets;
+        if (object == assets.jiggle_source_objects[0])
+            return miles_selection::JiggleSource::first;
+        if (object == assets.jiggle_source_objects[1])
+            return miles_selection::JiggleSource::second;
+        return miles_selection::JiggleSource::none;
+    }
+    struct Trig final : miles_selection::JiggleTrig {
+        explicit Trig(const std::unique_ptr<NinjaMath> &math) : math(math) {}
+        const std::unique_ptr<NinjaMath> &math;
+        float cosine(std::int32_t angle) override {
+            if (!math)
+                missing("native_miles_jiggle_trig");
+            return math->cos(angle);
+        }
+    };
+    native::PlayerSystem &players_;
+    character_pack::SceneState *scene_ = nullptr;
+    fidelity::Context &arithmetic_;
+    std::unique_ptr<NinjaMath> math_;
+    Trig trig_{math_};
+};
+// NOTSA: the live player/scene owners and source identities for the shared
+// CharacterInitializationEffect installer, main and executor.
+class InitializationEffectServices final
+    : public miles_selection::InitializationEffectCalls {
+  public:
+    InitializationEffectServices(native::PlayerSystem &players, TaskScheduler &scheduler,
+                                 character_pack::SceneState *scene,
+                                 bootstrap::State &bootstrap)
+        : players_(players), scheduler_(scheduler), scene_(scene), bootstrap_(bootstrap) {}
+    character_initialization_effect::Handle object_slot(unsigned index) override {
+        auto &assets = miles_assets();
+        if (index < kFirstEffectRow || index > kLastEffectRow)
+            missing("native_miles_initialization_effect_object_slot");
+        return assets.effect_objects[index - kFirstEffectRow];
+    }
+    character_initialization_effect::Handle motion_slot(unsigned index) override {
+        if (index != 0)
+            missing("native_miles_initialization_effect_motion_slot");
+        return miles_assets().effect_motion;
+    }
+    void set_object_sibling(character_initialization_effect::Handle object,
+                            character_initialization_effect::Handle sibling) override {
+        if (!scene_)
+            missing("native_miles_initialization_effect_scene");
+        scene_->objects.object(object).sibling = sibling;
+    }
+    bool player_present(unsigned index) override {
+        auto &registry = players_.registry;
+        return index < registry.primary.size() && registry.primary[index] != nullptr;
+    }
+    void update_event_face(unsigned) override {
+        missing("native_miles_initialization_effect_event_face");
+    }
+    void store_player_face(unsigned index,
+                           const character_initialization_effect::FaceWork *face) override {
+        auto &registry = players_.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_miles_initialization_effect_player");
+        auto &player = registry.players[index];
+        if (!player->physics)
+            missing("native_miles_initialization_effect_player_physics");
+        player->physics->face_work = face;
+    }
+    character_initialization_effect::EventFace event_face(unsigned index) override {
+        auto &registry = players_.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_miles_initialization_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = scheduler_.work_arena();
+        if (!arena || !player->allocation)
+            missing("native_miles_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("native_miles_initialization_effect_event_work");
+        std::array<std::uint8_t, 6> bytes{};
+        if (!arena->read(event, kEventFaceOffset, bytes.data(), bytes.size()))
+            missing("native_miles_initialization_effect_event_face");
+        character_initialization_effect::EventFace face;
+        face.last_face = bytes[0];
+        face.face = bytes[1];
+        face.frame_count = static_cast<std::int16_t>(
+            static_cast<std::uint16_t>(bytes[2] | (bytes[3] << 8)));
+        face.frame = static_cast<std::int16_t>(
+            static_cast<std::uint16_t>(bytes[4] | (bytes[5] << 8)));
+        return face;
+    }
+    character_initialization_effect::FaceTableRow
+    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
+        missing("native_miles_initialization_effect_face_table");
+    }
+    void apply_face_morph(const character_initialization_effect::FaceWork &,
+                          character_initialization_effect::Handle) override {
+        missing("native_miles_initialization_effect_face_morph");
+    }
+    bool event_cancel() override {
+        return selection_player_queries::event_cancel(bootstrap_.cutscene_task);
+    }
+
+  private:
+    native::MilesActorAssets &miles_assets() {
+        if (!players_.miles_assets)
+            missing("native_miles_initialization_effect_assets");
+        return *players_.miles_assets;
+    }
+    static constexpr unsigned kFirstEffectRow = 66, kLastEffectRow = 70;
+    static constexpr std::uint32_t kEventFaceOffset = 0x5c;
+    native::PlayerSystem &players_;
+    TaskScheduler &scheduler_;
+    character_pack::SceneState *scene_;
+    bootstrap::State &bootstrap_;
+};
 TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level,
                              std::uint8_t index) {
     TaskCallback callback = nullptr;
@@ -1057,19 +1245,34 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
     switch (kind) {
     case 0:
         flags = 2;
-        callback = unrecovered_child_a;
+        callback = miles_selection::initialization_effect_start;
         break;
     case 1:
         flags = 3;
-        callback = unrecovered_child_b;
+        callback = miles_selection::jiggle_main;
         break;
     default:
+        // The source creates only the two level-3 children; this guard is not
+        // reached by the recovered mode-zero path.
         missing("native_miles_child_task_kind");
     }
     const auto created = context.scheduler.create_element(flags, level, callback);
     if (!created || !created.task)
         return {};
     store_child_index(context, created.task, index);
+    if (kind == 0) {
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
+        work->calls = std::make_shared<InitializationEffectServices>(
+            context.players, context.scheduler, &context.scene, context.bootstrap);
+        created.task->auxiliary_native_work = std::move(work);
+    } else {
+        auto work = std::make_shared<miles_selection::JiggleTaskWork>();
+        work->allocation = created.task->motion_work;
+        work->calls = std::make_shared<JiggleServices>(
+            context.players, &context.scene, &context.rendering.matrix_primitives(),
+            context.rendering.arithmetic());
+        created.task->auxiliary_native_work = std::move(work);
+    }
     return created.task;
 }
 } // namespace sadx::miles_selection

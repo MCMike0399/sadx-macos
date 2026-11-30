@@ -1,5 +1,7 @@
 #include "player/miles_selection_core.hpp"
 
+#include "engine/sprite_registry.hpp"
+
 #include <array>
 #include <cstddef>
 
@@ -894,5 +896,195 @@ void auxiliary_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
         (void)scheduler.free_task(task);
         break;
     }
+}
+
+namespace {
+// Tails_Jiggle_Main's source literals, in source order. The two 0.2 values are
+// distinct roles: the dead-zone threshold and the speed-to-angle scale.
+constexpr float kJiggleDeadZone = 0.2f;
+constexpr float kJiggleSpeedScale = 512.0f;
+constexpr float kJiggleMaxMagnitude = 4.0f;
+constexpr float kJiggleDamping = 0.99f;
+constexpr float kJiggleAngleScaleFactor = 0.2f;
+constexpr float kJiggleAngleUnits = 4096.0f;
+constexpr std::int32_t kJigglePhaseBias = 0x800;
+constexpr std::int32_t kJigglePhaseLimit = 0xc00;
+// MilesInitializationEffectMain selects the alternate pair when taskwk flag bit
+// 5 is set and EV_CheckCansel reports the cutscene task is live.
+constexpr std::uint16_t kEffectPairSwitchFlag = 0x20;
+// The effect row layout the installer and main share.
+constexpr unsigned kEffectMorphedRow = 70;
+constexpr unsigned kEffectFirstSiblingRow = 66, kEffectFirstOriginalRow = 67;
+constexpr unsigned kEffectSecondSiblingRow = 68, kEffectSecondOriginalRow = 69;
+
+std::shared_ptr<JiggleTaskWork> jiggle_work(const TaskHandle &task) {
+    if (!task || !task->auxiliary_native_work)
+        return {};
+    return std::static_pointer_cast<JiggleTaskWork>(task->auxiliary_native_work);
+}
+
+std::shared_ptr<InitializationEffectCalls>
+initialization_effect_calls(const character_initialization_effect::TaskWork &work) {
+    return std::static_pointer_cast<InitializationEffectCalls>(work.calls);
+}
+} // namespace
+
+JiggleCoreResult advance_jiggle(JiggleWorkState &state, const JiggleSpeed &speed, JiggleTrig &trig,
+                                fidelity::Context &arithmetic) {
+    // The source loads and squares each component in x, y, z order, adds the
+    // x/y pair and then z, stores the sum to binary32 and takes njSqrt, whose
+    // negative-argument branch preserves the sign.
+    const fidelity::ExactFloat x(arithmetic, speed.x);
+    const fidelity::ExactFloat y(arithmetic, speed.y);
+    const fidelity::ExactFloat z(arithmetic, speed.z);
+    const auto squared_xy = x * x + y * y;
+    const auto squared = squared_xy + z * z;
+    const auto magnitude =
+        fidelity::ExactFloat::signed_square_root(arithmetic, squared.rounded());
+    const auto two_magnitude = magnitude + magnitude;
+    // The vertical-speed clamp compares |spd.y| with twice the speed magnitude
+    // and, when below, replaces it with the magnitude capped at 4.
+    const fidelity::ExactFloat absolute_speed(
+        arithmetic, fidelity::absolute_float(state.vertical_speed));
+    if (absolute_speed.compare(two_magnitude) == X87Comparison::less) {
+        state.vertical_speed = two_magnitude.compare(kJiggleMaxMagnitude) == X87Comparison::greater
+                                   ? kJiggleMaxMagnitude
+                                   : two_magnitude.rounded();
+    }
+    // Dead zone: values at or beyond plus/minus 0.2 decay by 0.99, values inside
+    // snap to zero. The source reloads the stored float for each comparison.
+    const auto upper = fidelity::ExactFloat(arithmetic, state.vertical_speed)
+                           .compare(kJiggleDeadZone);
+    bool decay = upper == X87Comparison::greater || upper == X87Comparison::equal;
+    if (!decay) {
+        const auto lower = fidelity::ExactFloat(arithmetic, state.vertical_speed)
+                               .compare(-kJiggleDeadZone);
+        decay = lower == X87Comparison::less || lower == X87Comparison::equal;
+        if (!decay)
+            state.vertical_speed = 0.0f;
+    }
+    if (decay)
+        state.vertical_speed =
+            (fidelity::ExactFloat(arithmetic, state.vertical_speed) * kJiggleDamping).rounded();
+    // The phase advances by the clamped |spd.y| * 512 plus 0x800; the source
+    // masks nothing and wraps as a 32-bit integer add.
+    const auto scaled =
+        fidelity::ExactFloat(arithmetic, state.vertical_speed) * kJiggleSpeedScale;
+    const auto magnitude_scaled = scaled.is_negative() ? -scaled : scaled;
+    auto increment = static_cast<std::int32_t>(magnitude_scaled.truncated_integer()) +
+                     kJigglePhaseBias;
+    if (increment > kJigglePhaseLimit)
+        increment = kJigglePhaseLimit;
+    state.phase = static_cast<std::int32_t>(static_cast<std::uint32_t>(state.phase) +
+                                            static_cast<std::uint32_t>(increment));
+    const auto cosine = trig.cosine(state.phase);
+    auto angle = (fidelity::ExactFloat(arithmetic, state.vertical_speed) * kJiggleAngleScaleFactor) *
+                 fidelity::ExactFloat(arithmetic, cosine);
+    angle = angle * kJiggleAngleUnits;
+    JiggleCoreResult result;
+    result.cosine_angle = state.phase;
+    result.angle =
+        static_cast<std::int32_t>(static_cast<std::uint32_t>(angle.truncated_integer()));
+    result.vertical_speed = state.vertical_speed;
+    result.phase = state.phase;
+    return result;
+}
+
+void jiggle_main(TaskScheduler &scheduler, const TaskHandle &task) {
+    const auto work = jiggle_work(task);
+    if (!work || !work->calls)
+        throw std::runtime_error("miles_jiggle_work");
+    auto &calls = *work->calls;
+    const auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    // A null playertwp defers deletion through FreeTask; a requested action that
+    // names neither source object returns before any mode work or epilogue.
+    if (!player.present) {
+        (void)scheduler.free_task(task);
+        return;
+    }
+    if (player.source == JiggleSource::none)
+        return;
+    if (view.mode == 0) {
+        player_initialization::bind_primary_view(task).mode = 1;
+        task->destructor = jiggle_delete;
+    } else if (view.mode == 1) {
+        const auto result =
+            advance_jiggle(work->state, player.speed, calls.trig(), calls.arithmetic());
+        player_initialization::bind_primary_view(task).rotation[2] = result.angle;
+        calls.deform(player.source, result.angle);
+    } else {
+        // The source DestroyTask runs the model restore before the epilogue
+        // re-applies the deformed models; keep the service alive across it.
+        const auto services = work->calls;
+        (void)scheduler.destroy_task(task);
+        services->set_tail_models_deformed();
+        return;
+    }
+    calls.set_tail_models_deformed();
+}
+
+void jiggle_delete(TaskScheduler &, const TaskHandle &task) {
+    const auto work = jiggle_work(task);
+    if (!work || !work->calls)
+        return;
+    work->calls->set_tail_models_original();
+}
+
+void initialization_effect_start(TaskScheduler &scheduler, const TaskHandle &task) {
+    const auto work = character_initialization_effect::task_work(task);
+    if (!work || !work->calls)
+        throw std::runtime_error("miles_initialization_effect_work");
+    const auto calls = initialization_effect_calls(*work);
+    if (!calls)
+        throw std::runtime_error("miles_initialization_effect_calls");
+    const auto arena = scheduler.work_arena();
+    if (!arena)
+        throw std::runtime_error("miles_initialization_effect_arena");
+    // The source CAlloc(1, 0x20) block becomes the task motion work; a null
+    // result returns without installing the executor callbacks.
+    const auto allocation = sprite_registry::allocate_zeroed(
+        *arena, 1, sizeof(character_initialization_effect::FaceWork));
+    if (!allocation) {
+        if (allocation.failure != TaskWorkFailure::Exhausted)
+            throw std::runtime_error("miles_initialization_effect_allocation");
+        return;
+    }
+    task->motion_work = allocation.work;
+    work->allocation = allocation.work;
+    work->face = {};
+    work->face.morphed_object = calls->object_slot(kEffectMorphedRow);
+    work->face.motion = calls->motion_slot(0);
+    task->exec = initialization_effect_main;
+    task->destructor = character_initialization_effect::destroy;
+}
+
+void initialization_effect_main(TaskScheduler &scheduler, const TaskHandle &task) {
+    const auto work = character_initialization_effect::task_work(task);
+    if (!work || !work->calls)
+        throw std::runtime_error("miles_initialization_effect_work");
+    const auto calls = initialization_effect_calls(*work);
+    if (!calls)
+        throw std::runtime_error("miles_initialization_effect_calls");
+    const auto view = player_initialization::bind_primary_view(task);
+    if (!calls->player_present(view.player_index)) {
+        (void)scheduler.free_task(task);
+        return;
+    }
+    // The source links the pair named by the task flag and EV_CheckCansel, then
+    // publishes that pair as the work's sibling/original objects. The shared
+    // executor restores the sibling link through those fields.
+    if ((view.status & kEffectPairSwitchFlag) != 0 && calls->event_cancel()) {
+        calls->set_object_sibling(calls->object_slot(kEffectFirstSiblingRow),
+                                  calls->object_slot(kEffectFirstOriginalRow));
+        work->face.sibling_object = calls->object_slot(kEffectSecondSiblingRow);
+        work->face.original_object = calls->object_slot(kEffectSecondOriginalRow);
+    } else {
+        calls->set_object_sibling(calls->object_slot(kEffectSecondSiblingRow),
+                                  calls->object_slot(kEffectSecondOriginalRow));
+        work->face.sibling_object = calls->object_slot(kEffectFirstSiblingRow);
+        work->face.original_object = calls->object_slot(kEffectFirstOriginalRow);
+    }
+    character_initialization_effect::run(scheduler, task);
 }
 } // namespace sadx::miles_selection
