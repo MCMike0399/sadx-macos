@@ -1,6 +1,7 @@
 #include "player/miles_selection_core.hpp"
 
 #include "engine/sprite_registry.hpp"
+#include "player/animation/animation_engine.hpp"
 #include "player/player_heading.hpp"
 
 #include <array>
@@ -798,10 +799,10 @@ void auxiliary_a_task(TaskScheduler &scheduler, const TaskHandle &task) {
         task->destructor = restore_auxiliary_objects;
         break;
     case 1:
-        // The source calls SubAngle with the body yaw first and the motion aim
-        // second and negates it; this negated-difference helper keeps that
-        // body-first operand order.
-        work->state.target_yaw = sub_angle(player.facing_y, player.aim_y);
+        // The source pushes the body yaw first and the motion aim second, calls
+        // the shared SubAngle helper and negates the sign-extended result.
+        work->state.target_yaw =
+            -sadx::animation::detail::animation_angle_delta(player.facing_y, player.aim_y);
         work->state.target_pitch = 0;
         work->state.second_target_yaw = 0;
         work->state.second_target_pitch = 0;

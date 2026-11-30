@@ -7,6 +7,18 @@
 #include <memory>
 #include <vector>
 namespace sadx::animation::detail {
+// NOTSA: the header-visible owner of the shared source helper, callable by game
+// code without an Engine binding. SubAngle(first, second) is the sign-extended
+// low sixteen bits of second - first, with the subtraction done as uint32 so
+// the operand wrap matches the source and never overflows the signed range.
+// FUNCTION: SONIC 0x4383a0 SubAngle
+inline std::int32_t animation_angle_delta(std::int32_t first, std::int32_t second) noexcept {
+    const auto raw = static_cast<std::uint16_t>(static_cast<std::uint32_t>(second) -
+                                                static_cast<std::uint32_t>(first));
+    std::int16_t value;
+    std::memcpy(&value, &raw, sizeof(value));
+    return value;
+}
 // NOTSA: shared algorithms use lazy access bindings for native values and reference facts.
 template <class Access> class Engine {
     using ExactFloat = fidelity::ExactFloat;
@@ -782,12 +794,9 @@ template <class Access> class Engine {
                 write(arena, output, 20 + axis * 4, values[axis], at);
         }
     }
-    // FUNCTION: SONIC 0x4383a0 SubAngle
+    // NOTSA: forward to the shared SubAngle owner at namespace scope.
     std::int32_t animation_angle_delta(std::int32_t first, std::int32_t second) noexcept {
-        auto raw = static_cast<std::uint16_t>(word(second) - word(first));
-        std::int16_t value;
-        std::memcpy(&value, &raw, 2);
-        return value;
+        return ::sadx::animation::detail::animation_angle_delta(first, second);
     }
     // FUNCTION: SONIC 0x4383d0 CreateNinjaAngle
     std::int32_t animation_unwrap_angle(std::int32_t first, std::int32_t second) noexcept {

@@ -1,6 +1,7 @@
 #include "player/sonic_model.hpp"
 #include "engine/sprite_registry.hpp"
 #include "player/character_initialization_effect.hpp"
+#include "player/animation/animation_engine.hpp"
 #include "player/player_heading.hpp"
 #include "player/player_initialization.hpp"
 #include "player/sonic_player.hpp"
@@ -236,7 +237,7 @@ void collision_task(TaskScheduler &scheduler, const TaskHandle &task) {
         break;
     }
     case 1:
-        work.state.target_yaw = -sub_angle(player.facing_y, player.aim_y);
+        work.state.target_yaw = -sadx::animation::detail::animation_angle_delta(player.facing_y, player.aim_y);
         work.state.target_pitch = 0;
         work.state.second_target_yaw = 0;
         work.state.second_target_pitch = 0;
