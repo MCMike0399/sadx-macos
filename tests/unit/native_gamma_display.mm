@@ -297,6 +297,16 @@ int main(int argc, char **argv) {
             ++event_draws;
     assert(event_draws > 0);
     std::cout << "PLON event draws: " << event_draws << std::endl;
+    // The source loop guard suppresses both the event draw and its timer advance.
+    timing.pending_logic_ticks = 1;
+    const auto suppressed_commands = display.output().frame().commands.size();
+    gamma_selection::display(context, task);
+    float event_frame_suppressed = -1;
+    assert(arena->read(event_work, 60, &event_frame_suppressed, sizeof(event_frame_suppressed)));
+    assert(display.output().frame().commands.size() == suppressed_commands);
+    assert(event_frame_suppressed == event_frame_after);
+    timing.pending_logic_ticks = 0;
+    std::cout << "PLON suppression delta: 0 draws" << std::endl;
     assert(players.current.player == foreign);
     assert(objects.object(row(22)).sibling == row(16));
     assert(objects.object(row(23)).sibling == row(20));
