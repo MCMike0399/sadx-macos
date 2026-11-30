@@ -1926,3 +1926,13 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Checks: readability, layers and profile patches exit 0. Provenance exits 1 with only the inherited amy-rose counterpart path and the guest 0x3b22dc0/1 overlap.
 * Limits: no full gate, push or judge edit. EPJoinVertexes welding and the queued late_ActionEx entry are not recovered; the reached pose uses the immediate animated-model renderer, as Gamma did. gu32loop_count has no native owner, so the session logic increment supplies the advance factor. The harness still pins the older outgoing title, so only stop, frame, exit and semantic state are observed.
 * Next: recover Knuckles' frame-1334 mode stop.
+
+### 2026-11-30 — Knuckles mode-16 dispatch and action update (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_knuckles_unrecovered_mode to native_miles_unrecovered_mode, still exit 1 at frame 1334 with semantic state passing and screenshot c86ac042; Knuckles is mode 16 and no CharacterSelect frame is presented.
+* Mapping: KnucklesTheEchidna 0x47a770 indexes the signed mode through the table at 0x47b508 after the 0x39 cap; entry 16 is 0x47b350, the shared common tail, so MD_KNUCK_PLON has no ground body. Knuckles_Act1 0x478020 case 16 tests status 0x800 and otherwise calls KnucklesCheckNextAction; case 9 re-tests the next-action gate first.
+* Changed: the action update gains the mode-9 next-action prefix and the mode-16 re-check; run gains the mode-16 common-tail route. The held-object 0x800 branch stays a named seam.
+* Verified: make -j10 build/sadx-native rc 0. native-knuckles-assets (90 declarations), knuckles-child-b, knuckles-heat-attack and knuckles-initialization-effect rc 0. Readability, layers and profile patches rc 0. Provenance rc 1 with only the inherited amy-rose inventory gap and guest 0x3b22dc0/1 overlap. Constexpr tables keeps the same 16 pre-existing drifts as main after refreshing the four Knuckles model-table file hashes.
+* Frontier: build/cs-frontier-knuckles-mode16-rebuilt/result.json is exit 1, frame 1334, stop native_miles_unrecovered_mode, screenshot c86ac042 and semantic state passing. The harness pins the older title c7d02f64, so its image assertion fails.
+* Limits: no full gate, push or judge-manifest edit. The mode-16 case is not exercised in this frontier because the stop follows Miles first; request zero reuses the Stand action, so no recipe import. The Miles fall next-action prefix is the next item.
+* Next: recover the Miles fall next-action prefix so the stop reaches native_miles_check_next_action_submode.
