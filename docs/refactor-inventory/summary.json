@@ -1,6 +1,6 @@
 {
-  "accounted_open_entries": 2057,
-  "accounted_scope": 4984,
+  "accounted_open_entries": 2073,
+  "accounted_scope": 5004,
   "base_commit": "f6c4e538af463a2eaf4c1fe961f04e8443d51878",
   "baseline_removed_paths": [
     "src/player/player_animation_decode.cpp",
@@ -9,7 +9,7 @@
     "src/player/sonic_animation_operations.hpp",
     "tests/unit/player_auxiliary_effect.cpp"
   ],
-  "boundary_entries": 2823,
+  "boundary_entries": 2827,
   "checks_not_run": [
     "builds",
     "gate",
@@ -19,12 +19,12 @@
     "providers"
   ],
   "coverage": "exact tracked path equality; no semantic completeness or behavior verdict",
-  "current_open_entries": 2052,
-  "current_tracked_denominator": 4979,
+  "current_open_entries": 2068,
+  "current_tracked_denominator": 4999,
   "dispositions": {
     "already_conforming": 104,
     "needs_migration": 22,
-    "open_review": 2023,
+    "open_review": 2039,
     "reference_infrastructure": 7
   },
   "historical_baseline_members": 5,
@@ -46,46 +46,46 @@
       "sha256": "5672002256b918e49bf290cee4f908762cebf6138db4a83c5d19f765013f5288"
     }
   ],
-  "maintained_and_script_entries": 2156,
+  "maintained_and_script_entries": 2172,
   "module_dispositions": {
     "already_conforming": 60,
     "needs_migration": 6,
-    "open_review": 1327
+    "open_review": 1338
   },
   "module_shards": [
     {
       "path": "modules.jsonl",
-      "records": 589,
-      "sha256": "5ef53bec68d6576de0d00bdff48fc0efd85a415dd8e7ee093aa18fe1edcc6ed9"
+      "records": 586,
+      "sha256": "c83ec904888210046ba270744393356d6fb343adfb80f717a5d9d72fb0ed93af"
     },
     {
       "path": "modules-002.jsonl",
-      "records": 804,
-      "sha256": "dcd55f10dcf80f7b91b7c5c5a9e8448781ff2eee2203fcead4849ae6cbd1d5a1"
+      "records": 818,
+      "sha256": "8f17ff2a22988e8d52c0ad653bed590cc35520f1dc6f65b514f2589bb5c8f1bf"
     }
   ],
-  "modules": 1393,
-  "native_translation_units_listed": 208,
-  "native_translation_units_not_listed": 184,
+  "modules": 1404,
+  "native_translation_units_listed": 218,
+  "native_translation_units_not_listed": 179,
   "other_stub_mentions": 12,
   "production_recipe_membership": {
     "native_platform_object": 10,
-    "native_source_list": 208,
+    "native_source_list": 218,
     "native_source_wildcard": 43,
-    "not_a_production_translation_unit": 419,
-    "not_in_observed_production_recipes": 130,
+    "not_a_production_translation_unit": 424,
+    "not_in_observed_production_recipes": 125,
     "production_entrypoint": 1
   },
   "reviewed_stub_bindings": 2,
   "roots": {
-    "reference": 2803,
-    "src": 811,
-    "tests": 732,
+    "reference": 2807,
+    "src": 821,
+    "tests": 738,
     "third_party": 156,
     "tools": 477
   },
   "schema_version": 3,
-  "stub_annotations": 184,
+  "stub_annotations": 168,
   "systems": {
     "asset-boundaries": 31,
     "game-flow-ui": 109,
@@ -93,8 +93,8 @@
     "native-composition": 59,
     "numeric-foundations": 37,
     "platform-app": 66,
-    "player-animation-actors": 68,
-    "player-common": 130,
+    "player-animation-actors": 70,
+    "player-common": 138,
     "reference-runtime": 61,
     "render-math-device": 89,
     "render-queue-draw": 44,
@@ -102,7 +102,7 @@
     "sound-movie": 27,
     "task-ownership": 6,
     "texture-lifetime": 23,
-    "tooling-judges": 1345
+    "tooling-judges": 1351
   },
-  "tracked_scope": 4979
+  "tracked_scope": 4999
 }
