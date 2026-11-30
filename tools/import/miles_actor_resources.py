@@ -143,6 +143,20 @@ def append_miles(dll, exe, importer, actions):
         {'index': index,
          'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
         for index in INTERPOLATION_OBJECT_ROWS]
+    # The two auxiliary sensor initializers copy MILES_OBJECTS rows 6/9/8 and
+    # 7/10/11 into the 0x3c49d78 and 0x3c49d84 tables their children read.
+    direct_code_a = bytes.fromhex(
+        'a124d1aa038b4818890d789dc4038b502489157c9dc4038b4020a3809dc403c3')
+    direct_code_b = bytes.fromhex(
+        'a124d1aa038b481c890d849dc4038b50288915889dc4038b402ca38c9dc403c3')
+    if exe.read(0x7c6d40, len(direct_code_a)) != direct_code_a:
+        raise ValueError('Miles first direct-ahead declaration bytes changed')
+    if exe.read(0x7c6d60, len(direct_code_b)) != direct_code_b:
+        raise ValueError('Miles second direct-ahead declaration bytes changed')
+    direct_ahead_objects = [importer.object(object_declarations[index])
+                            for index in (6, 9, 8)]
+    direct_ahead_objects_b = [importer.object(object_declarations[index])
+                              for index in (7, 10, 11)]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -157,6 +171,8 @@ def append_miles(dll, exe, importer, actions):
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
         'sibling_objects': sibling_objects, 'tail_models': tail_models,
         'interpolation_objects': interpolation_objects,
+        'direct_ahead_objects': direct_ahead_objects,
+        'direct_ahead_objects_b': direct_ahead_objects_b,
         'collision_words': list(struct.unpack('<%dI' % (COLLISION_BYTES // 4), collision)),
         'texture_character': 2}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -171,7 +187,13 @@ def append_miles(dll, exe, importer, actions):
         'constructed_action': construction,
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
-             'sha256': digest(collision), 'bytes': collision.hex()}],
+             'sha256': digest(collision), 'bytes': collision.hex()},
+            {'name': 'MilesDirectAheadModelsA', 'source_address': '0x7c6d40',
+             'rows': [6, 9, 8], 'objects': direct_ahead_objects,
+             'bytes': direct_code_a.hex()},
+            {'name': 'MilesDirectAheadModelsB', 'source_address': '0x7c6d60',
+             'rows': [7, 10, 11], 'objects': direct_ahead_objects_b,
+             'bytes': direct_code_b.hex()}],
         'limits': ['Only reached request0 action payload is appended; complete136 recipes retain explicit unavailable boundaries.',
                    'Recipe89 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',

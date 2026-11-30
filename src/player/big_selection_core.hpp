@@ -248,7 +248,7 @@ struct DirectAheadWork {
 };
 // FUNCTION: SONIC 0x48e2e0 BigDirectAhead
 void direct_ahead_task(TaskScheduler &, const TaskHandle &);
-// FUNCTION: SONIC 0x48c9f0 RestoreBigDirectAheadAngles
+// FUNCTION: SONIC 0x48c9f0 RestoreDirectAheadObjects
 void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
 
 // STUB: SONIC 0x490a00 BigTheCat mode 0, mode 1 and common tail recovered; other modes unresolved

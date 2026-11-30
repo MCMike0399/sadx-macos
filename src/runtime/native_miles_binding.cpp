@@ -14,6 +14,7 @@
 #include "runtime/object_draw_context.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 
@@ -531,19 +532,121 @@ float slide_speed(Context &, const Player &player) {
         missing("native_miles_player_parameters");
     return player->parameters.slide_speed;
 }
-void unrecovered_miles_auxiliary_a_task(TaskScheduler &, const TaskHandle &) {
-    missing("native_miles_auxiliary_a_task");
-}
-void unrecovered_miles_auxiliary_b_task(TaskScheduler &, const TaskHandle &) {
-    missing("native_miles_auxiliary_b_task");
-}
+// NOTSA: live player, event, scene and matrix owners for the two auxiliary
+// children. The children run after the parent callback returns, so this borrows
+// the session owners directly, never the transient step Context.
+struct MilesAuxiliaryCalls final : AuxiliaryCalls {
+    native::PlayerSystem &players;
+    TaskScheduler &scheduler;
+    native::Display &rendering;
+    character_pack::SceneState &scene;
+    explicit MilesAuxiliaryCalls(Context &context)
+        : players(context.players), scheduler(context.scheduler),
+          rendering(context.rendering), scene(context.scene) {}
+    AuxiliaryPlayer player(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.primary.size())
+            missing("native_miles_auxiliary_player_index");
+        const auto &primary = registry.primary[index];
+        if (!primary)
+            return {};
+        const auto &motion = registry.motion[index];
+        if (!motion)
+            missing("native_miles_auxiliary_player_motion");
+        return {true, primary->orientation.angles[1], motion->target_yaw,
+                motion->motion.speed.y};
+    }
+    std::uint8_t event_flag(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size())
+            missing("native_miles_auxiliary_player_index");
+        const auto &record = registry.players[index];
+        if (!record)
+            missing("native_miles_auxiliary_player_allocation");
+        const auto arena = scheduler.work_arena();
+        if (!arena)
+            missing("native_miles_auxiliary_task_arena");
+        const auto event = event_actions::event_work(*arena, record->allocation);
+        std::uint8_t flag = 0;
+        if (!arena->read(event, 4, &flag, sizeof(flag)))
+            missing("native_miles_auxiliary_event_flag");
+        return flag;
+    }
+    std::array<std::int32_t, 3> &rotation(character_pack::ResourceId id) override {
+        return scene.objects.object(id).rotation;
+    }
+    std::array<float, 3> &position(character_pack::ResourceId id) override {
+        return scene.objects.object(id).position;
+    }
+    NinjaMatrixPrimitives &matrices() { return rendering.matrix_primitives(); }
+    void push_unit_matrix() override {
+        if (!matrices().push_unit_frame())
+            missing("native_miles_auxiliary_matrix_capacity");
+    }
+    void set_unit_matrix() override { matrices().set_current_unit_matrix(); }
+    void pop_matrix() override { matrices().end_frame(); }
+    void rotate_z(std::int32_t angle) override {
+        matrices().rotate_z(matrices().current_matrix(), angle, rendering.arithmetic());
+    }
+    void rotate_y(std::int32_t angle) override {
+        matrices().rotate_y(matrices().current_matrix(), angle, rendering.arithmetic());
+    }
+    NinjaVector calculate_vector(const NinjaVector &input) override {
+        NinjaVector result{};
+        if (!matrices().calculate_vector(matrices().current_matrix(), input, result,
+                                         rendering.arithmetic()))
+            missing("native_miles_auxiliary_vector_transform");
+        return result;
+    }
+    fidelity::ExactFloat vector_length(const NinjaVector &value) override {
+        auto &arithmetic = rendering.arithmetic();
+        return fidelity::ExactFloat::retained(
+            arithmetic,
+            fidelity::ExactFloat::vector_length_return(arithmetic, value.x, value.y, value.z));
+    }
+    void normalize(NinjaVector &value) override {
+        (void)sadx::normalize_vector_extended(value, {0.0f, 1.0f}, rendering.arithmetic());
+    }
+    NinjaVector line_plane(const NinjaVector &line_point, const NinjaVector &line_direction,
+                           const NinjaVector &plane_point,
+                           const NinjaVector &plane_normal) override {
+        const auto dot = [](const NinjaVector &a, const NinjaVector &b) {
+            return a.x * b.x + a.y * b.y + a.z * b.z;
+        };
+        const auto direction_length = std::sqrt(dot(line_direction, line_direction));
+        const auto normal_length = std::sqrt(dot(plane_normal, plane_normal));
+        const auto cosine =
+            dot(line_direction, plane_normal) / (direction_length * normal_length);
+        if (std::fabs(cosine) < 0.025f) {
+            const auto normal_squared = dot(plane_normal, plane_normal);
+            const NinjaVector delta{line_point.x - plane_point.x, line_point.y - plane_point.y,
+                                    line_point.z - plane_point.z};
+            const auto step = dot(plane_normal, delta) / normal_squared;
+            return {line_point.x + step * plane_normal.x,
+                    line_point.y + step * plane_normal.y,
+                    line_point.z + step * plane_normal.z};
+        }
+        const auto step =
+            dot(plane_normal, {plane_point.x - line_point.x, plane_point.y - line_point.y,
+                               plane_point.z - line_point.z}) /
+            dot(line_direction, plane_normal);
+        return {line_point.x + step * line_direction.x,
+                line_point.y + step * line_direction.y,
+                line_point.z + step * line_direction.z};
+    }
+    [[noreturn]] void unrecovered(std::uint8_t mode) override {
+        throw flow::UnrecoveredGameFlowCall(mode == 2 ? "native_miles_auxiliary_mode_2"
+                                                      : "native_miles_auxiliary_mode_3");
+    }
+};
 // NOTSA: the shared elemental-child setup both Miles auxiliaries perform.
-void create_auxiliary(Context &context, TaskCallback callback, std::uint8_t index) {
+void create_auxiliary(Context &context, TaskCallback callback,
+                      const std::array<character_pack::ResourceId, 3> &objects,
+                      std::uint8_t index, bool sensor) {
     const auto created = context.scheduler.create_element(2, 2, callback);
     if (!created || !created.task)
         return;
     constexpr unsigned kDirectMotionBytes = 0x88;
-    constexpr unsigned kCopiedWordsOffset = 0x58;
     auto allocation = arena(context).allocate(kDirectMotionBytes);
     if (!allocation) {
         (void)context.scheduler.destroy_task(created.task);
@@ -551,27 +654,28 @@ void create_auxiliary(Context &context, TaskCallback callback, std::uint8_t inde
     }
     created.task->motion_work = allocation.work;
     store_child_index(context, created.task, index);
-    const auto parent_motion = player_initialization::bind_existing_motion(context.task);
-    const auto word_of = [](float value) {
-        std::uint32_t word = 0;
-        std::memcpy(&word, &value, sizeof(word));
-        return word;
-    };
-    // The player pointer word has no native identity yet; the typed speed
-    // words copy exactly, as in the Amy/Big setups.
-    const std::array<std::uint32_t, 3> words{0, word_of(parent_motion->motion.speed.x),
-                                             word_of(parent_motion->motion.speed.y)};
-    for (unsigned word = 0; word < words.size(); ++word) {
-        if (!arena(context).write(allocation.work, kCopiedWordsOffset + word * 4, &words[word],
-                                  sizeof(words[word])))
-            missing("native_miles_auxiliary_motion_copy");
+    auto calls = std::make_shared<MilesAuxiliaryCalls>(context);
+    std::shared_ptr<AuxiliaryWorkBase> work;
+    if (sensor) {
+        auto sensor_work = std::make_shared<AuxiliarySensorWork>();
+        sensor_work->saved.objects = objects;
+        work = sensor_work;
+    } else {
+        auto tail_work = std::make_shared<AuxiliaryTailWork>();
+        tail_work->saved.objects = objects;
+        work = tail_work;
     }
+    work->allocation = allocation.work;
+    work->calls = std::move(calls);
+    created.task->auxiliary_native_work = work;
 }
 void initialize_auxiliary_a(Context &context, std::uint8_t index) {
-    create_auxiliary(context, unrecovered_miles_auxiliary_a_task, index);
+    create_auxiliary(context, auxiliary_a_task, assets(context).direct_ahead_objects, index,
+                     true);
 }
 void initialize_auxiliary_b(Context &context, std::uint8_t index) {
-    create_auxiliary(context, unrecovered_miles_auxiliary_b_task, index);
+    create_auxiliary(context, auxiliary_b_task, assets(context).direct_ahead_objects_b, index,
+                     false);
 }
 void stand_tail(Context &, const TaskWorkHandle &) { missing("native_miles_stand_tail"); }
 void update_collision_center(Context &context) {

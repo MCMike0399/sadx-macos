@@ -32,6 +32,9 @@ struct MilesActorAssets {
     std::array<character_pack::ResourceId, 3> tail_models{};
     // MilesDisplay's tails interpolation rotates MILES_OBJECTS rows 14/15.
     std::array<character_pack::ResourceId, 2> interpolation_objects{};
+    // MILES_OBJECTS rows 6/9/8 and 7/10/11, the two auxiliary sensor trees.
+    std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
+    std::array<character_pack::ResourceId, 3> direct_ahead_objects_b{};
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native

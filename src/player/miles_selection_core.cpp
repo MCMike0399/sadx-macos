@@ -458,4 +458,288 @@ void run(Context &context, const TaskHandle &object) {
     }
     common_tail(context, object, task, motion, player);
 }
+
+namespace {
+// MilesAuxiliaryTaskA's sensor limit and adjustment literals in source order.
+constexpr std::int32_t kAuxiliaryYawStep = 0x1000;
+constexpr std::int32_t kAuxiliaryOtherStep = 0x800;
+constexpr std::int32_t kAuxiliaryYawMax = 0x1800;
+constexpr std::int32_t kAuxiliaryYawMin = -0x1800;
+constexpr std::int32_t kAuxiliaryPitchMax = 0x400;
+constexpr std::int32_t kAuxiliaryPitchMin = -0x1800;
+constexpr std::int32_t kAuxiliaryFirstYawMax = 0x200;
+constexpr std::int32_t kAuxiliaryFirstYawMin = -0x1000;
+constexpr std::int32_t kAuxiliarySpareMax = 0x400;
+constexpr std::int32_t kAuxiliarySpareMin = -0x800;
+constexpr std::int32_t kAuxiliarySecondYawMax = 0x1000;
+constexpr std::int32_t kAuxiliarySecondYawMin = -0x200;
+constexpr std::int32_t kAuxiliarySharedPitchMax = 0x400;
+constexpr std::int32_t kAuxiliarySharedPitchMin = -0x800;
+constexpr std::int32_t kAuxiliaryAngleMask = 0xffff;
+constexpr std::int32_t kAuxiliarySignBit = 0x8000;
+constexpr std::uint32_t kAuxiliarySignExtension = 0xffff0000U;
+// MilesAuxiliaryTaskB's tail target steps.
+constexpr std::int32_t kTailRootStep = 0x400;
+constexpr std::int32_t kTailOtherStep = 0x800;
+constexpr std::int32_t kTailRisingPitch = 0x400;
+constexpr std::int32_t kTailFallingPitch = -0x1000;
+// MilesAuxiliaryTailUpdate's two segment offsets (source float words).
+constexpr float kTailDirectionX = 0.9322850108146667f;
+constexpr float kTailDirectionY = 0.061792999505996704f;
+constexpr float kTailDirectionZ = 0.3564069867134094f;
+constexpr float kTailLengthEpsilon = 1e-6f;
+
+// Source SubAngle: signed 16-bit difference.
+std::int32_t auxiliary_sub_angle(std::int32_t a, std::int32_t b) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(a - b));
+}
+// Source AdjustAngle: step the low 16-bit angle toward the target by at most
+// step, returning the target when already within range.
+std::int32_t auxiliary_adjust_angle(std::int32_t current, std::int32_t target,
+                                    std::int32_t step) {
+    const auto from = static_cast<std::uint16_t>(current);
+    const auto to = static_cast<std::uint16_t>(target);
+    const auto difference = static_cast<std::int16_t>(static_cast<std::uint16_t>(to - from));
+    if (difference > step)
+        return static_cast<std::uint16_t>(from + step);
+    if (difference < -step)
+        return static_cast<std::uint16_t>(from - step);
+    return to;
+}
+// The first-sensor adjust sign-extends only a value strictly above 0x8000.
+std::int32_t auxiliary_extend_above(std::int32_t value) {
+    if (value > kAuxiliarySignBit)
+        value |= static_cast<std::int32_t>(kAuxiliarySignExtension);
+    return value;
+}
+// The other-sensor adjust and the task B clamps sign-extend any value with bit 15 set.
+std::int32_t auxiliary_extend_bit15(std::int32_t value) {
+    if ((value & kAuxiliarySignBit) != 0)
+        value |= static_cast<std::int32_t>(kAuxiliarySignExtension);
+    return value;
+}
+std::int32_t auxiliary_clamp(std::int32_t value, std::int32_t minimum, std::int32_t maximum) {
+    if (value > maximum)
+        return maximum;
+    if (value < minimum)
+        return minimum;
+    return value;
+}
+void auxiliary_adjust_first(AuxiliarySensorState &state, const AuxiliarySavedObjects &saved,
+                            AuxiliaryCalls &calls) {
+    auto &root = calls.rotation(saved.objects[0]);
+    state.yaw = auxiliary_extend_above(
+                    auxiliary_adjust_angle(state.yaw, state.target_yaw, kAuxiliaryYawStep));
+    state.yaw = auxiliary_clamp(state.yaw, state.yaw_min, state.yaw_max) & kAuxiliaryAngleMask;
+    root[1] = state.yaw;
+    state.pitch = auxiliary_extend_above(
+                      auxiliary_adjust_angle(state.pitch, state.target_pitch, kAuxiliaryYawStep));
+    state.pitch =
+        auxiliary_clamp(state.pitch, state.pitch_min, state.pitch_max) & kAuxiliaryAngleMask;
+    root[2] = state.pitch;
+}
+void auxiliary_adjust_others(AuxiliarySensorState &state, const AuxiliarySavedObjects &saved,
+                             AuxiliaryCalls &calls) {
+    auto &first = calls.rotation(saved.objects[1]);
+    auto &second = calls.rotation(saved.objects[2]);
+    state.first_yaw = auxiliary_extend_bit15(auxiliary_adjust_angle(
+        state.first_yaw, state.second_target_yaw, kAuxiliaryOtherStep));
+    state.first_yaw = auxiliary_clamp(state.first_yaw, state.first_yaw_min,
+                                      state.first_yaw_max);
+    first[1] = state.first_yaw;
+    state.second_yaw = auxiliary_extend_bit15(auxiliary_adjust_angle(
+        state.second_yaw, state.second_target_yaw, kAuxiliaryOtherStep));
+    state.second_yaw = auxiliary_clamp(state.second_yaw, state.second_yaw_min,
+                                       state.second_yaw_max);
+    second[1] = state.second_yaw;
+    state.first_pitch = auxiliary_extend_bit15(auxiliary_adjust_angle(
+        state.first_pitch, state.second_target_pitch, kAuxiliaryOtherStep));
+    state.first_pitch = auxiliary_clamp(state.first_pitch, state.shared_pitch_min,
+                                        state.shared_pitch_max);
+    state.second_pitch = state.first_pitch;
+    first[2] = state.first_pitch;
+    second[2] = state.first_pitch;
+}
+void auxiliary_initialize_limits(AuxiliarySensorState &state) {
+    state.yaw_max = kAuxiliaryYawMax;
+    state.yaw_min = kAuxiliaryYawMin;
+    state.pitch_max = kAuxiliaryPitchMax;
+    state.pitch_min = kAuxiliaryPitchMin;
+    state.first_yaw_max = kAuxiliaryFirstYawMax;
+    state.first_yaw_min = kAuxiliaryFirstYawMin;
+    state.spare_max = kAuxiliarySpareMax;
+    state.spare_min = kAuxiliarySpareMin;
+    state.second_yaw_max = kAuxiliarySecondYawMax;
+    state.second_yaw_min = kAuxiliarySecondYawMin;
+    state.shared_pitch_max = kAuxiliarySharedPitchMax;
+    state.shared_pitch_min = kAuxiliarySharedPitchMin;
+}
+void auxiliary_normalize(AuxiliaryCalls &calls, NinjaVector &value) {
+    const auto length = calls.vector_length(value);
+    if (length.compare(kTailLengthEpsilon) == X87Comparison::less)
+        value = {0.0f, 1.0f, 0.0f};
+    calls.normalize(value);
+}
+NinjaVector auxiliary_vector(const std::array<float, 3> &value) {
+    return {value[0], value[1], value[2]};
+}
+std::array<float, 3> auxiliary_array(const NinjaVector &value) {
+    return {value.x, value.y, value.z};
+}
+// FUNCTION: SONIC 0x45afe0 MilesAuxiliaryTailUpdate
+void update_tail_positions(AuxiliaryCalls &calls, const AuxiliarySavedObjects &saved,
+                           std::int32_t first_pitch, std::int32_t first_yaw,
+                           std::int32_t second_pitch, std::int32_t second_yaw) {
+    const NinjaVector origin{0.0f, 0.0f, 0.0f};
+    const auto first_saved = auxiliary_vector(saved.first_position);
+    const auto second_saved = auxiliary_vector(saved.second_position);
+    calls.push_unit_matrix();
+    if (first_pitch != 0)
+        calls.rotate_z(first_pitch);
+    if (first_yaw != 0)
+        calls.rotate_y(first_yaw);
+    auto first = calls.calculate_vector(first_saved);
+    auxiliary_normalize(calls, first);
+    calls.position(saved.objects[1]) = auxiliary_array(calls.line_plane(
+        origin, first, first_saved,
+        {kTailDirectionX, kTailDirectionY, kTailDirectionZ}));
+    calls.set_unit_matrix();
+    if (second_pitch != 0)
+        calls.rotate_z(second_pitch);
+    if (second_yaw != 0)
+        calls.rotate_y(second_yaw);
+    auto second = calls.calculate_vector(second_saved);
+    auxiliary_normalize(calls, second);
+    calls.position(saved.objects[2]) = auxiliary_array(calls.line_plane(
+        origin, second, second_saved,
+        {kTailDirectionX, kTailDirectionY, -kTailDirectionZ}));
+    calls.pop_matrix();
+}
+void auxiliary_save(AuxiliarySavedObjects &saved, AuxiliaryCalls &calls,
+                    const std::array<character_pack::ResourceId, 3> &objects) {
+    saved.objects = objects;
+    saved.root_rotation = calls.rotation(objects[0]);
+    saved.first_position = calls.position(objects[1]);
+    saved.second_position = calls.position(objects[2]);
+}
+std::shared_ptr<AuxiliaryWorkBase> auxiliary_work(const TaskHandle &task) {
+    return task ? std::static_pointer_cast<AuxiliaryWorkBase>(task->auxiliary_native_work)
+                : nullptr;
+}
+} // namespace
+
+void restore_auxiliary_objects(TaskScheduler &, const TaskHandle &task) {
+    auto base = auxiliary_work(task);
+    if (!base || !base->calls)
+        return;
+    base->calls->rotation(base->saved.objects[0]) = base->saved.root_rotation;
+    base->calls->position(base->saved.objects[1]) = base->saved.first_position;
+    base->calls->position(base->saved.objects[2]) = base->saved.second_position;
+}
+void auxiliary_a_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto work = task ? std::static_pointer_cast<AuxiliarySensorWork>(task->auxiliary_native_work)
+                     : nullptr;
+    if (!work || !work->calls)
+        throw std::runtime_error("miles_auxiliary_a_work");
+    auto &calls = *work->calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    std::int8_t mode = static_cast<std::int8_t>(view.mode);
+    if (!player.present) {
+        mode = 4;
+        view.mode = 4;
+    } else if (mode != 0) {
+        mode = calls.event_flag(view.player_index) != 0 ? 3 : 1;
+        view.mode = static_cast<std::uint8_t>(mode);
+    }
+    switch (mode) {
+    case 0:
+        view.mode = 1;
+        auxiliary_save(work->saved, calls, work->saved.objects);
+        auxiliary_initialize_limits(work->state);
+        task->destructor = restore_auxiliary_objects;
+        break;
+    case 1:
+        // SubAngle receives the motion aim first and the body yaw second; the
+        // source negates that result, so the target is body minus aim.
+        work->state.target_yaw =
+            auxiliary_sub_angle(player.facing_y, player.aim_y);
+        work->state.target_pitch = 0;
+        work->state.second_target_yaw = 0;
+        work->state.second_target_pitch = 0;
+        auxiliary_adjust_first(work->state, work->saved, calls);
+        auxiliary_adjust_others(work->state, work->saved, calls);
+        update_tail_positions(calls, work->saved, work->state.first_pitch,
+                              work->state.first_yaw, work->state.second_pitch,
+                              work->state.second_yaw);
+        break;
+    case 2:
+    case 3:
+        // The preview never sets the camera or event modes.
+        calls.unrecovered(static_cast<std::uint8_t>(mode));
+        break;
+    default:
+        // Source CheckThingButThenDeleteObject: defer deletion to the next tick.
+        (void)scheduler.free_task(task);
+        break;
+    }
+}
+void auxiliary_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto work = task ? std::static_pointer_cast<AuxiliaryTailWork>(task->auxiliary_native_work)
+                     : nullptr;
+    if (!work || !work->calls)
+        throw std::runtime_error("miles_auxiliary_b_work");
+    auto &calls = *work->calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    if (!player.present) {
+        (void)scheduler.free_task(task);
+        return;
+    }
+    switch (view.mode) {
+    case 0:
+        view.mode = 1;
+        auxiliary_save(work->saved, calls, work->saved.objects);
+        task->destructor = restore_auxiliary_objects;
+        break;
+    case 1: {
+        std::int32_t target;
+        if (player.vertical_speed > 0.0f)
+            target = kTailFallingPitch;
+        else if (player.vertical_speed == 0.0f)
+            target = 0;
+        else
+            target = kTailRisingPitch;
+        work->state.root_pitch = auxiliary_adjust_angle(
+            work->state.root_pitch, static_cast<std::uint16_t>(target), kTailRootStep);
+        calls.rotation(work->saved.objects[0])[2] = work->state.root_pitch;
+        work->state.target_yaw = 0;
+        work->state.target_pitch = 0;
+        work->state.first_yaw = auxiliary_clamp(
+            auxiliary_extend_bit15(auxiliary_adjust_angle(
+                work->state.first_yaw, 0, kTailOtherStep)),
+            kAuxiliaryFirstYawMin, kAuxiliaryFirstYawMax);
+        work->state.second_yaw = auxiliary_clamp(
+            auxiliary_extend_bit15(auxiliary_adjust_angle(
+                work->state.second_yaw, work->state.target_yaw, kTailOtherStep)),
+            kAuxiliarySecondYawMin, kAuxiliarySecondYawMax);
+        std::int32_t shared = auxiliary_extend_bit15(auxiliary_adjust_angle(
+            work->state.root_pitch, work->state.target_pitch, kTailOtherStep));
+        shared >>= 1;
+        work->state.root_pitch =
+            auxiliary_clamp(shared, kAuxiliarySharedPitchMin, kAuxiliarySharedPitchMax);
+        work->state.shared_pitch = work->state.root_pitch;
+        update_tail_positions(calls, work->saved, work->state.root_pitch,
+                              work->state.first_yaw, work->state.shared_pitch,
+                              work->state.second_yaw);
+        break;
+    }
+    case 2:
+        calls.unrecovered(2);
+        break;
+    default:
+        (void)scheduler.free_task(task);
+        break;
+    }
+}
 } // namespace sadx::miles_selection

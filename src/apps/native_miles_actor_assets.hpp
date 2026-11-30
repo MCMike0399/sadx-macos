@@ -164,6 +164,19 @@ inline MilesActorAssets load_miles_actor_assets(const std::filesystem::path &dir
         (void)pack.object(object);
         result.interpolation_objects[index] = object;
     }
+    const auto load_direct_ahead = [&](NSArray *rows, auto &target, const char *label) {
+        for (std::size_t index = 0; index < target.size(); ++index) {
+            const auto object = static_cast<character_pack::ResourceId>(
+                integer(rows[index], 1, pack.record_count(), label));
+            (void)pack.object(object);
+            target[index] = object;
+        }
+    };
+    load_direct_ahead(array(metadata[@"direct_ahead_objects"], 3, "Miles direct-ahead objects"),
+                      result.direct_ahead_objects, "Miles direct-ahead object identity");
+    load_direct_ahead(
+        array(metadata[@"direct_ahead_objects_b"], 3, "Miles second direct-ahead objects"),
+        result.direct_ahead_objects_b, "Miles second direct-ahead object identity");
     const auto collision = array(metadata[@"collision_words"], 60, "Miles collision records");
     std::array<std::uint32_t, 60> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

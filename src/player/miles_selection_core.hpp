@@ -6,6 +6,7 @@
 #include "player/player_join_vertices.hpp"
 
 #include <cstdint>
+#include <memory>
 
 namespace sadx::miles_selection {
 struct Context;
@@ -189,9 +190,9 @@ std::uint16_t &item_word(Context &, const Player &);
 std::uint16_t &wait_timer(Context &);
 // NOTSA: native stage owner consumed by the Chao branch and stage seams.
 std::int16_t stage(Context &);
-// STUB: SONIC 0x461450 FUN_00461450
+// FUNCTION: SONIC 0x461450 MilesInitializeAuxiliaryA
 void initialize_auxiliary_a(Context &, std::uint8_t index);
-// STUB: SONIC 0x4614b0 FUN_004614b0
+// FUNCTION: SONIC 0x4614b0 MilesInitializeAuxiliaryB
 void initialize_auxiliary_b(Context &, std::uint8_t index);
 // STUB: SONIC 0x459bf0 FUN_00459bf0
 void stand_tail(Context &, const TaskWorkHandle &);
@@ -217,4 +218,103 @@ TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::
 
 // STUB: SONIC 0x461700 MilesTalesPrower mode 0, mode 1 and common tail recovered; other modes unresolved
 void run(Context &, const TaskHandle &);
+
+// NOTSA: both auxiliary children allocate the same 0x88 source work block. The
+// three imported MILES_OBJECTS rows are the source pointer words at +0x58,
+// +0x5c and +0x60; mode zero saves object zero's rotation and objects one and
+// two's positions, and the shared destructor restores them.
+struct AuxiliarySavedObjects {
+    std::array<character_pack::ResourceId, 3> objects{}; // +0x58 source order
+    std::array<std::int32_t, 3> root_rotation{};         // +0x64 object zero
+    std::array<float, 3> first_position{};                // +0x70 object one
+    std::array<float, 3> second_position{};               // +0x7c object two
+};
+struct AuxiliaryCalls;
+// FUNCTION: SONIC 0x48c9f0 RestoreDirectAheadObjects
+void restore_auxiliary_objects(TaskScheduler &, const TaskHandle &);
+
+// NOTSA: MilesAuxiliaryTaskA's sensor work, source offsets +0x00..+0x54.
+struct AuxiliarySensorState {
+    std::int32_t target_yaw = 0;          // +0x00
+    std::int32_t target_pitch = 0;        // +0x04
+    std::int32_t yaw = 0;                 // +0x08
+    std::int32_t pitch = 0;               // +0x0c
+    std::int32_t second_target_yaw = 0;   // +0x10
+    std::int32_t second_target_pitch = 0; // +0x14
+    std::int32_t first_yaw = 0;           // +0x18
+    std::int32_t first_pitch = 0;         // +0x1c
+    std::int32_t second_yaw = 0;          // +0x20
+    std::int32_t second_pitch = 0;        // +0x24
+    std::int32_t yaw_max = 0;             // +0x28
+    std::int32_t yaw_min = 0;             // +0x2c
+    std::int32_t pitch_max = 0;           // +0x30
+    std::int32_t pitch_min = 0;           // +0x34
+    std::int32_t first_yaw_max = 0;       // +0x38
+    std::int32_t first_yaw_min = 0;       // +0x3c
+    std::int32_t spare_max = 0;           // +0x40 source stores; no recovered reader
+    std::int32_t spare_min = 0;           // +0x44
+    std::int32_t second_yaw_max = 0;      // +0x48
+    std::int32_t second_yaw_min = 0;      // +0x4c
+    std::int32_t shared_pitch_max = 0;    // +0x50
+    std::int32_t shared_pitch_min = 0;    // +0x54
+};
+struct AuxiliaryWorkBase {
+    TaskWorkHandle allocation;
+    AuxiliarySavedObjects saved{};
+    std::shared_ptr<AuxiliaryCalls> calls;
+};
+struct AuxiliarySensorWork : AuxiliaryWorkBase {
+    AuxiliarySensorState state{};
+};
+
+// NOTSA: MilesAuxiliaryTaskB's tail work, source offsets +0x10..+0x24.
+struct AuxiliaryTailState {
+    std::int32_t target_yaw = 0;    // +0x10
+    std::int32_t target_pitch = 0;  // +0x14
+    std::int32_t first_yaw = 0;     // +0x18
+    std::int32_t root_pitch = 0;    // +0x1c, also object zero rotation two
+    std::int32_t second_yaw = 0;    // +0x20
+    std::int32_t shared_pitch = 0;  // +0x24
+};
+struct AuxiliaryTailWork : AuxiliaryWorkBase {
+    AuxiliaryTailState state{};
+};
+
+// NOTSA: live player facts both callbacks read; absent means playertwp is null.
+struct AuxiliaryPlayer {
+    bool present = false;
+    std::int32_t facing_y = 0;   // taskwk +0x18
+    std::int32_t aim_y = 0;      // motionwk +0x20
+    float vertical_speed = 0;    // motionwk +0x08
+};
+
+// NOTSA: per-consumption native bindings the auxiliary children need. Matrix,
+// normalization and line-plane operations stay service calls into existing
+// engine owners; the source order and constants stay in this module.
+struct AuxiliaryCalls {
+    virtual ~AuxiliaryCalls() = default;
+    virtual AuxiliaryPlayer player(std::uint8_t index) = 0;
+    // eventwk +0x04, read only when a live player already has a nonzero mode.
+    virtual std::uint8_t event_flag(std::uint8_t index) = 0;
+    virtual std::array<std::int32_t, 3> &rotation(character_pack::ResourceId) = 0;
+    virtual std::array<float, 3> &position(character_pack::ResourceId) = 0;
+    virtual void push_unit_matrix() = 0;
+    virtual void set_unit_matrix() = 0;
+    virtual void pop_matrix() = 0;
+    virtual void rotate_z(std::int32_t angle) = 0;
+    virtual void rotate_y(std::int32_t angle) = 0;
+    virtual NinjaVector calculate_vector(const NinjaVector &) = 0;
+    virtual fidelity::ExactFloat vector_length(const NinjaVector &) = 0;
+    virtual void normalize(NinjaVector &) = 0;
+    virtual NinjaVector line_plane(const NinjaVector &line_point, const NinjaVector &line_direction,
+                                   const NinjaVector &plane_point,
+                                   const NinjaVector &plane_normal) = 0;
+    // The camera and event branches read owners the preview does not have.
+    [[noreturn]] virtual void unrecovered(std::uint8_t mode) = 0;
+};
+
+// FUNCTION: SONIC 0x45dad0 MilesAuxiliaryTaskA
+void auxiliary_a_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x45de20 MilesAuxiliaryTaskB
+void auxiliary_b_task(TaskScheduler &, const TaskHandle &);
 } // namespace sadx::miles_selection

@@ -106,6 +106,15 @@ int main(int argc, char **argv) {
                 require(model != 0 &&
                             pack.record(model).kind == character_pack::ResourceKind::Model,
                         "tail model identities bind");
+            for (const auto *objects : {&assets.direct_ahead_objects,
+                                        &assets.direct_ahead_objects_b})
+                for (const auto object : *objects)
+                    require(object != 0 &&
+                                pack.record(object).kind ==
+                                    character_pack::ResourceKind::Object,
+                            "auxiliary sensor object identities bind");
+            require(assets.direct_ahead_objects[0] != assets.direct_ahead_objects_b[0],
+                    "the two auxiliary sensor trees are distinct");
             require(assets.collision_info.size() == 5, "five collision records");
             const auto stand = pack.resolve(assets.stand);
             const auto motion = pack.motion(stand.motion);
