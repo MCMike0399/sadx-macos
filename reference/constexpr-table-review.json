@@ -898,7 +898,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 456,
-          "sha256": "a5187115c09cb80005809753a38fde8a20e7d527b2e63cbe0e0382ecf4ac2359"
+          "sha256": "aafd44c171d3f6edf1678e0390b998abf6b638772848d80a931de48ea1ec48a8"
         }
       ],
       "verification": [
@@ -914,7 +914,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 461,
-          "sha256": "a5187115c09cb80005809753a38fde8a20e7d527b2e63cbe0e0382ecf4ac2359"
+          "sha256": "aafd44c171d3f6edf1678e0390b998abf6b638772848d80a931de48ea1ec48a8"
         }
       ],
       "verification": [
@@ -930,13 +930,29 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 466,
-          "sha256": "a5187115c09cb80005809753a38fde8a20e7d527b2e63cbe0e0382ecf4ac2359"
+          "sha256": "aafd44c171d3f6edf1678e0390b998abf6b638772848d80a931de48ea1ec48a8"
         }
       ],
       "verification": [
         "tests/unit/native_miles_assets.mm"
       ],
       "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
+    },
+    "src/runtime/native_amy_binding.cpp::kSubmodeEntry": {
+      "sha256": "932e8c0132aa60c228d5b430d1c50ddae1b448173528b30fea11bf6cfe1641ee",
+      "classification": "numeric_encoding",
+      "purpose": "AmyCheckNextAction 0x487810 sub-mode index bytes (SONIC 0x487c34, 50 entries for sub-modes 1..50) selecting the 24-entry jump table at 0x487bd4; entry 7 is the reached sub-mode 12 PLON store and entry 23 the shared return-zero target.",
+      "evidence": [
+        {
+          "path": "src/runtime/native_amy_binding.cpp",
+          "line": 410,
+          "sha256": "a9d9636c6fc29b8f9741318d64b73db36898f8834cd23f006cd7ed587e72bf77"
+        }
+      ],
+      "verification": [
+        "tests/unit/native_amy_assets.mm"
+      ],
+      "verification_limit": "Only sub-mode 12 and the shared return-zero entry are recovered; other entries stay named seams."
     },
     "src/runtime/native_amy_binding.cpp::kStageWords": {
       "sha256": "c1fa7929a222f7b921c6f249cd74809ab8109723addcf13a1062757392bad8a7",
@@ -945,8 +961,8 @@
       "evidence": [
         {
           "path": "src/runtime/native_amy_binding.cpp",
-          "line": 593,
-          "sha256": "6331b8c80683bf08a898d34496fbd2c0dcda5aef0817e502dd7a0ea29a30ddbc"
+          "line": 642,
+          "sha256": "a9d9636c6fc29b8f9741318d64b73db36898f8834cd23f006cd7ed587e72bf77"
         }
       ],
       "verification": [
@@ -961,8 +977,8 @@
       "evidence": [
         {
           "path": "src/player/miles_selection_core.cpp",
-          "line": 97,
-          "sha256": "1e668fa3f25bd4fb3bdb6ba3adbac9d35b03c79702c168676fbb4f98c4f309a0"
+          "line": 100,
+          "sha256": "4da6d85a83ddf36755d6b3a82dc11747542643f57f12a39d6fdcacede7b7d61a"
         }
       ],
       "verification": [
@@ -1046,7 +1062,7 @@
         {
           "path": "src/runtime/native_knuckles_binding.cpp",
           "line": 152,
-          "sha256": "6aea1d7a1ecda765defe652900c8ef0fb4bfba1934227ff7edc25f7bfc200711"
+          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
         }
       ],
       "verification": [
@@ -1062,7 +1078,7 @@
         {
           "path": "src/runtime/native_knuckles_binding.cpp",
           "line": 154,
-          "sha256": "6aea1d7a1ecda765defe652900c8ef0fb4bfba1934227ff7edc25f7bfc200711"
+          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
         }
       ],
       "verification": [
@@ -1078,7 +1094,7 @@
         {
           "path": "src/runtime/native_knuckles_binding.cpp",
           "line": 156,
-          "sha256": "6aea1d7a1ecda765defe652900c8ef0fb4bfba1934227ff7edc25f7bfc200711"
+          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
         }
       ],
       "verification": [
@@ -1094,7 +1110,7 @@
         {
           "path": "src/runtime/native_knuckles_binding.cpp",
           "line": 162,
-          "sha256": "6aea1d7a1ecda765defe652900c8ef0fb4bfba1934227ff7edc25f7bfc200711"
+          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
         }
       ],
       "verification": [
@@ -1111,7 +1127,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 471,
-          "sha256": "a5187115c09cb80005809753a38fde8a20e7d527b2e63cbe0e0382ecf4ac2359"
+          "sha256": "aafd44c171d3f6edf1678e0390b998abf6b638772848d80a931de48ea1ec48a8"
         }
       ],
       "verification": [
@@ -1126,8 +1142,8 @@
       "evidence": [
         {
           "path": "src/player/miles_selection_core.cpp",
-          "line": 74,
-          "sha256": "1e668fa3f25bd4fb3bdb6ba3adbac9d35b03c79702c168676fbb4f98c4f309a0"
+          "line": 77,
+          "sha256": "4da6d85a83ddf36755d6b3a82dc11747542643f57f12a39d6fdcacede7b7d61a"
         }
       ],
       "verification": [
@@ -1143,7 +1159,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 477,
-          "sha256": "a5187115c09cb80005809753a38fde8a20e7d527b2e63cbe0e0382ecf4ac2359"
+          "sha256": "aafd44c171d3f6edf1678e0390b998abf6b638772848d80a931de48ea1ec48a8"
         }
       ],
       "verification": [
@@ -1159,7 +1175,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 482,
-          "sha256": "a5187115c09cb80005809753a38fde8a20e7d527b2e63cbe0e0382ecf4ac2359"
+          "sha256": "aafd44c171d3f6edf1678e0390b998abf6b638772848d80a931de48ea1ec48a8"
         }
       ],
       "verification": [
@@ -1175,7 +1191,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 488,
-          "sha256": "a5187115c09cb80005809753a38fde8a20e7d527b2e63cbe0e0382ecf4ac2359"
+          "sha256": "aafd44c171d3f6edf1678e0390b998abf6b638772848d80a931de48ea1ec48a8"
         }
       ],
       "verification": [
@@ -1458,7 +1474,7 @@
         {
           "path": "src/player/player_scene_position_composition.cpp",
           "line": 14,
-          "sha256": "8bf3f56516925d595e8eea9eed68fa30d3a306b91ac176d9042806fd246d4201"
+          "sha256": "22581dbb2b6ec286c15004aec0af9b83ce211ff15a2afed64beeaddfbf6ce039"
         },
         {
           "path": "src/player/player_scene_position_internal.hpp",
