@@ -683,6 +683,9 @@ build/native-gamma-input-buffer-probe.dylib: tests/probes/native_gamma_input_buf
 build/native-gamma-laser-mode-probe.dylib: tests/probes/native_gamma_laser_mode_probe.cpp src/player/gamma_laser_mode.cpp src/player/gamma_laser_mode.hpp
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -shared -fPIC $< src/player/gamma_laser_mode.cpp -o $@
 
+build/native-gamma-action-state-probe.dylib: tests/probes/native_gamma_action_state_probe.cpp src/player/gamma_action_state.cpp src/player/gamma_action_state.hpp
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -shared -fPIC $< src/player/gamma_action_state.cpp -o $@
+
 # Sonic inline model prefix; independent new original judge.
 build/native-sonic-model-probe.dylib: tests/probes/native_sonic_model_probe.mm src/apps/native_sonic_model_assets.hpp build/libsadx-native.a
 	$(CXX) $(CXXFLAGS) $(MACFLAGS) $(INCLUDES) -dynamiclib $< build/libsadx-native.a -framework Foundation -o $@

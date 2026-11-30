@@ -121,7 +121,8 @@ void update_laser_mode(Context &, const TaskWorkHandle &, std::uint8_t index, bo
 std::int32_t check_edit_mode(Context &);
 // STUB: SONIC 0x481460 GammaProcessAction
 void process_action(Context &, const TaskHandle &, const TaskWorkHandle &, const Player &);
-// STUB: SONIC 0x47fb90 GammaUpdateActionState
+// NOTSA: binds the recovered gamma_action_state time-over core to the task,
+// E102WK and player request fields.
 void update_action_state(Context &, Primary, const Player &);
 // NOTSA: native binding to canonical collision_component::initialize.
 void initialize_collision(Context &, const TaskHandle &, unsigned records, std::uint8_t id);

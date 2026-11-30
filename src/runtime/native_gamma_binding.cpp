@@ -7,6 +7,7 @@
 #include "player/player_vertex_weld.hpp"
 #include "player/gamma_input_buffer.hpp"
 #include "player/gamma_laser_mode.hpp"
+#include "player/gamma_action_state.hpp"
 #include "player/gamma_fan.hpp"
 #include "player/gamma_target_effects.hpp"
 #include "player/gamma_gun_effects.hpp"
@@ -259,8 +260,44 @@ void process_action(Context &, const TaskHandle &, const TaskWorkHandle &, const
     missing("native_gamma_process_action");
 }
 // NOTSA: native boundary for GammaUpdateActionState; source seam declared in the Gamma core.
-void update_action_state(Context &, Primary, const Player &) {
-    missing("native_gamma_update_action_state");
+void update_action_state(Context &context, Primary task, const Player &player) {
+    if (!player || !player->physics)
+        missing("native_gamma_action_state_player");
+    const auto work = extra_work(context, player);
+    auto typed = extra(context, work);
+    auto &memory = arena(context);
+    std::int8_t beam_num = 0;
+    if (!memory.read(work, 5, &beam_num, sizeof(beam_num)))
+        missing("native_gamma_action_state_beam_read");
+    auto &requested_action =
+        player_initialization::bind_initialized_player(player).requested_animation;
+    gamma_action_state::SourceState source{
+        typed.laser_mode, beam_num, static_cast<std::int16_t>(typed.general_timer)};
+    gamma_action_state::TaskState action{task.mode, task.id, task.player_index};
+    const auto &globals = state(context);
+    gamma_action_state::Flags flags{globals.time_hud_enabled != 0, globals.time_zero != 0,
+                                    globals.event_enabled != 0};
+    struct Product final : gamma_action_state::Services {
+        Context &context;
+        explicit Product(Context &context) : context(context) {}
+        std::int32_t event_cancel() override { return gamma_selection::event_cancel(context); }
+        void kill_player(std::uint8_t) override {
+            missing("native_gamma_action_state_kill_player");
+        }
+        void stop_task_sounds() override {
+            missing("native_gamma_action_state_stop_task_sounds");
+        }
+        void play_time_over_sound(std::int32_t tone) override {
+            if (!context.play_effect)
+                missing("native_gamma_action_state_time_over_sound");
+            context.play_effect(tone);
+        }
+    } services(context);
+    (void)gamma_action_state::update(action, source, requested_action, flags, services);
+    // The source stores E102WK+0; keep the arena byte equal to the typed mirror.
+    const std::uint8_t laser_mode = typed.laser_mode;
+    if (!memory.write(work, 0, &laser_mode, sizeof(laser_mode)))
+        missing("native_gamma_action_state_laser_mode_store");
 }
 // NOTSA: native boundary for LoadCharTextures; source seam declared in the Gamma core.
 void load_character_textures(Context &context, std::uint8_t character) {
