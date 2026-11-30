@@ -1,0 +1,10 @@
+[
+  ["dead zone 0.2 -> 0.25", "constexpr float kJiggleDeadZone = 0.2f;", "constexpr float kJiggleDeadZone = 0.25f;"],
+  ["speed scale 512 -> 256", "constexpr float kJiggleSpeedScale = 512.0f;", "constexpr float kJiggleSpeedScale = 256.0f;"],
+  ["max magnitude 4 -> 5", "constexpr float kJiggleMaxMagnitude = 4.0f;", "constexpr float kJiggleMaxMagnitude = 5.0f;"],
+  ["damping 0.99 -> 0.98", "constexpr float kJiggleDamping = 0.99f;", "constexpr float kJiggleDamping = 0.98f;"],
+  ["angle scale factor 0.2 -> 0.3", "constexpr float kJiggleAngleScaleFactor = 0.2f;", "constexpr float kJiggleAngleScaleFactor = 0.3f;"],
+  ["angle units 4096 -> 2048", "constexpr float kJiggleAngleUnits = 4096.0f;", "constexpr float kJiggleAngleUnits = 2048.0f;"],
+  ["phase bias 0x800 -> 0x400", "constexpr std::int32_t kJigglePhaseBias = 0x800;", "constexpr std::int32_t kJigglePhaseBias = 0x400;"],
+  ["phase limit 0xc00 -> 0x800", "constexpr std::int32_t kJigglePhaseLimit = 0xc00;", "constexpr std::int32_t kJigglePhaseLimit = 0x800;"]
+]
