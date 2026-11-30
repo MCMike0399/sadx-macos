@@ -210,6 +210,9 @@ struct Context {
     std::function<std::uint32_t()> jump_buttons = {};
     std::function<std::uint32_t()> attack_buttons = {};
     std::function<std::uint32_t()> grab_buttons = {};
+    // NOTSA: borrowed GetAnalog view over the same session input, stage and
+    // player-number owners; no second normalized-input state.
+    const PlayerInputRuntime *input_runtime = nullptr;
 };
 } // namespace sadx::big_selection
 

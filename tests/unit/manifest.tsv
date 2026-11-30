@@ -34,6 +34,7 @@ collision-shapes	build/assets/ninja-trig.f32 build/assets/ninja-unit.f32
 collision-normal	build/assets/ninja-trig.f32 build/assets/ninja-unit.f32 build/assets/coordinate-axis-constants.bin
 player-path	build/assets/ninja-trig.f32 build/assets/player-path-constants.bin
 player-direction-reset	build/assets/ninja-trig.f32 build/assets/ninja-unit.f32 build/assets/player-direction-reset-constants.bin build/assets/ground-acceleration-constants.bin
+player-reset-angle	
 player-scene	"$(GAME_EXE)" build/assets/ninja-trig.f32 build/assets/ninja-unit.f32 build/assets/player-scene-constants.bin
 crt-sqrt	
 crt-fabs	

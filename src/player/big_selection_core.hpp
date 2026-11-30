@@ -100,8 +100,11 @@ bool check_jump(Context &, Primary, const Player &);
 bool check_grab(Context &, Primary, const Player &);
 // FUNCTION: SONIC 0x48d380 BigCheckAttack
 bool check_attack(Context &, Primary, const Player &);
-// NOTSA: BigTheCat's mode-eight ground body; its physics leaves stay a seam.
-[[noreturn]] void fall_mode(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+// NOTSA: BigTheCat's mode-eight body, shared by the fall modes (4, 8, 23). It
+// runs PResetAngle, the conditional PResetAccelerationAir / PGetAccelerationAir
+// pair, PGetSpeed, PSetPosition and PResetPosition in source order. The air
+// acceleration and reset bodies stay named seams.
+void fall_mode(Context &, Primary, const TaskWorkHandle &motion, const Player &);
 // NOTSA: native/reference bindings to the canonical stage pickup/action owners.
 bool stage_pickup(Context &, Primary, const TaskWorkHandle &, const Player &);
 bool stage_action(Context &, Primary, const Player &);
@@ -121,12 +124,18 @@ void setup_for_player(Context &, std::uint8_t index);
 void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: native/reference binding to the canonical PGetAcceleration owner.
 void get_acceleration(Context &, Primary, const TaskWorkHandle &, const Player &);
-// STUB: SONIC 0x443f50 PGetSpeed
+// NOTSA: native/reference binding to the canonical PGetSpeed owner.
 void get_speed(Context &, Primary, const TaskWorkHandle &, const Player &);
-// STUB: SONIC 0x44cdf0 PSetPosition
+// NOTSA: native/reference binding to the canonical PSetPosition owner.
 std::int32_t set_position(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: native/reference binding to the canonical PResetPosition owner.
 void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: native/reference binding to the canonical PResetAngle owner.
+void reset_angle(Context &, Primary, const TaskWorkHandle &, const Player &);
+// STUB: SONIC 0x44bd70 PResetAccelerationAir
+std::int32_t reset_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: native/reference binding to the canonical PGetAccelerationAir owner.
+void get_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: native/reference binding to the canonical PSetMotion owner.
 void set_motion(Context &, const Player &);
 // NOTSA: native/reference binding to the canonical PJoinVertexes owner.

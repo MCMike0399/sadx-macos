@@ -14,6 +14,13 @@
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/character_shadow.hpp"
+#include "player/player_movement.hpp"
+#include "player/player_acceleration_air.hpp"
+#include "player/player_physics_constants.hpp"
+#include "player/player_position.hpp"
+#include "player/player_scene_position_composition.hpp"
+#include "player/player_reset_angle.hpp"
+#include "player/sonic_player_internal.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
 #include "runtime/native_sonic_fields.hpp"
@@ -320,12 +327,19 @@ void underwater(Context &context, Primary primary, const TaskWorkHandle &motion_
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t) {
     missing("native_big_unrecovered_mode");
 }
-// NOTSA: BigTheCat's mode-eight ground-physics body after the fall transition.
-// Its PGetRotation/PGetAcceleration/PGetSpeed/PSetPosition/PResetPosition
-// leaves stay a named seam so a later step composes them over the shared
-// player_ground_physics owners instead of duplicating them.
-[[noreturn]] void fall_mode(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_big_fall_body");
+// NOTSA: BigTheCat's mode-eight body, shared with the fall modes 4 and 23.
+// The six callees run in exact source order: PResetAngle, the conditional
+// PResetAccelerationAir / PGetAccelerationAir pair, PGetSpeed, PSetPosition and
+// PResetPosition. The angle, air-reset and position bodies keep their own named
+// boundaries so an incomplete leaf names the exact fact it is missing.
+void fall_mode(Context &context, Primary task, const TaskWorkHandle &motion,
+               const Player &player) {
+    reset_angle(context, task, motion, player);
+    if (reset_acceleration_air(context, task, motion, player) == 0)
+        get_acceleration_air(context, task, motion, player);
+    get_speed(context, task, motion, player);
+    (void)set_position(context, task, motion, player);
+    reset_position(context, task, motion, player);
 }
 // NOTSA: the recovered guards are the source early-outs and the
 // player/attribute gate; the damage transition body stays a named seam.
@@ -615,14 +629,306 @@ void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
 void get_acceleration(Context &, Primary, const TaskWorkHandle &, const Player &) {
     missing("native_big_get_acceleration");
 }
-void get_speed(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_big_get_speed");
+// NOTSA: PResetAngle over the shared reset-angle owner. The source
+// orientation is the task rotation; the transform callees are the canonical
+// PConvertVector pair and the gravity-angle targets are the bootstrap owner.
+void reset_angle(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !context.task || !context.task->primary_state)
+        missing("native_big_fall_reset_angle_owner");
+    ResetAngleCallees callees;
+    callees.player_to_world = [&context](const PlayerOrientation *orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().task_to_world(orientation, vector, fp);
+    };
+    callees.world_to_player = [&context](const PlayerOrientation &orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().world_to_player(orientation, vector, fp);
+    };
+    auto &orientation = context.task->primary_state->orientation;
+    switch (reset_player_angle(physics(player), player->parameters, orientation,
+                               context.bootstrap.gravity_angle_x, context.bootstrap.gravity_angle_z,
+                               callees, context.rendering.arithmetic())) {
+    case ResetAngleResult::skipped:
+    case ResetAngleResult::reset:
+        return;
+    case ResetAngleResult::unavailable_speed:
+        missing("native_big_fall_reset_angle_speed");
+    case ResetAngleResult::unavailable_equipment:
+        missing("native_big_fall_reset_angle_equipment");
+    case ResetAngleResult::unavailable_transform:
+        missing("native_big_fall_reset_angle_transform");
+    }
 }
-std::int32_t set_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_big_set_position");
+// NOTSA: PResetAccelerationAir. The source declines while the signed
+// player island number (playerwk +0x12) is not positive; the reached preview is
+// zero, so it returns zero and PGetAccelerationAir runs. The positive-island
+// body stays a named seam.
+std::int32_t reset_acceleration_air(Context &, Primary, const TaskWorkHandle &,
+                                    const Player &player) {
+    if (!player || !player->physics)
+        missing("native_big_fall_reset_acceleration_air_owner");
+    const auto island = player_initialization::bind_underwater_player(player).island_number;
+    if (static_cast<std::int16_t>(island) <= 0)
+        return 0;
+    missing("native_big_fall_reset_acceleration_air_body");
 }
-void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_big_reset_position");
+// NOTSA: PGetAccelerationAir through the shared air-acceleration owner.
+// The reached preview has clear 0x4000 and inactive input, so only the gravity
+// term, world transform and inactive-input store are consumed; event and yaw
+// callees stay named seams of the owner.
+void get_acceleration_air(Context &context, Primary, const TaskWorkHandle &,
+                          const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime ||
+        !context.task || !context.task->primary_state)
+        missing("native_big_fall_acceleration_air_owner");
+    PlayerAccelerationRuntime runtime;
+    const auto &gravity = context.bootstrap.gravity;
+    runtime.world_gravity = NinjaVector{gravity[0], gravity[1], gravity[2]};
+    runtime.input = *context.input_runtime;
+    AirAccelerationCallees callees;
+    callees.world_to_player = [&context](const PlayerOrientation &orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().world_to_player(orientation, vector, fp);
+    };
+    const AirAccelerationConstants constants{0.0f}; // observed source zero word
+    const auto result =
+        get_player_acceleration_air(*context.task->primary_state, *player->motion, *player->physics,
+                                    player->parameters, constants, runtime, callees,
+                                    context.rendering.arithmetic());
+    if (!result)
+        missing("native_big_fall_acceleration_air");
+}
+// NOTSA: PGetSpeed through the shared movement owner.
+void get_speed(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime ||
+        !context.task || !context.task->primary_state)
+        missing("native_big_fall_speed_owner");
+    const auto result = run_player_movement(
+        *context.task->primary_state, *context.input_runtime, player->motion->motion,
+        *player->physics, player->parameters, context.rendering.player_coordinates(),
+        player_floor_angle_constants(), player_inverse_math(), context.rendering.arithmetic());
+    if (!result)
+        missing("native_big_fall_speed");
+}
+// NOTSA: PSetPosition over the shared set_player_position and
+// position_player_in_scene owners. The collision work borrows the canonical
+// primary allocation; the CharacterSelect preview has no loaded stage land
+// table, so the empty landscape path runs the recovered initial/early exit.
+std::int32_t set_position(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.task ||
+        !context.task->primary_state)
+        missing("native_big_fall_set_position_owner");
+    PlayerTaskState &task = *context.task->primary_state;
+    PlayerPhysicsState &body = *player->physics;
+    PlayerMotionState &world = *player->motion;
+
+    auto component = collision(context, context.task->primary_work);
+    PlayerPositionCollisionScene scene;
+    scene.task_collision = PositionResourceRef{std::size_t{0}};
+    PositionCollisionWork own;
+    own.flags = component->flags;
+    own.hit_count = component->hit_count;
+    own.my_info_index = component->own_number;
+    own.info_count = component->info_count;
+    own.info = PositionResourceRef{std::size_t{0}};
+    if (component->other.lock()) {
+        own.hit_work = PositionResourceRef{std::size_t{1}};
+        auto &other = *component->other.lock();
+        PositionCollisionWork hit;
+        hit.flags = other.flags;
+        hit.hit_count = other.hit_count;
+        hit.my_info_index = other.own_number;
+        hit.info_count = other.info_count;
+        scene.works[1] = hit;
+    }
+    scene.works[0] = own;
+    PositionInfoTable table;
+    for (std::size_t index = 0; index < component->info.size(); ++index) {
+        const auto &source = component->info[index];
+        PositionCollisionInfo info;
+        info.form = static_cast<std::uint8_t>(source.form);
+        info.push = source.push;
+        info.damage = source.damage;
+        info.attributes = source.attributes;
+        info.a = source.a;
+        info.center = source.center;
+        info.c = source.c;
+        info.angle_y = source.angles[1];
+        table.records[static_cast<std::int16_t>(index)] = info;
+    }
+    scene.info_tables[0] = std::move(table);
+
+    PlayerSceneLandscape landscape;
+    landscape.dynamic_count = 0;
+    landscape.static_enabled = 0;
+    landscape.mesh_groups = SceneResourceReference{};
+    landscape.candidate_count = 0;
+
+    auto &coordinates = context.rendering.player_coordinates();
+    auto &fp = context.rendering.arithmetic();
+    NativeScenePositionOwners owners;
+    owners.task = &task;
+    owners.world = &world;
+    owners.player = &body;
+    owners.parameters = &player->parameters;
+    owners.landscape = &landscape;
+    owners.coordinates = &coordinates;
+    owners.fp = &fp;
+    owners.special_surface = &context.bootstrap.special_surface;
+    owners.gravity = NinjaVector{context.bootstrap.gravity[0], context.bootstrap.gravity[1],
+                                 context.bootstrap.gravity[2]};
+    owners.initializer = &player_contact_initializer_constants();
+    owners.rotation = &player_rotation_constants();
+    owners.parameter_defaults = &player_contact_parameter_defaults();
+    owners.attribute_constants = &player_contact_attribute_constants();
+    owners.broadphase_constants = &player_scene_broadphase_constants();
+
+    const char *seam = nullptr;
+    const auto collide = [&owners, &seam](bool alternate, PlayerTaskState &caller_task,
+                                          PlayerMotionState *caller_world,
+                                          PlayerPhysicsState &caller_player,
+                                          PlayerParameters &caller_parameters,
+                                          PlayerCoordinates *caller_coordinates, auto &caller_fp) {
+        NativeScenePositionOwners live = owners;
+        live.task = &caller_task;
+        live.world = caller_world;
+        live.player = &caller_player;
+        live.parameters = &caller_parameters;
+        live.coordinates = caller_coordinates;
+        live.fp = &caller_fp;
+        const auto result = alternate ? position_player_in_scene_alternate(live)
+                                      : position_player_in_scene(live);
+        if (!result) {
+            seam = result.seam;
+            return PositionCollisionResult{PlayerPositionFailure::collision_owner_failed, {}, 0, {}};
+        }
+        return PositionCollisionResult{PlayerPositionFailure::none, result.outcome, 0, {}};
+    };
+    PlayerPositionCallees callees;
+    callees.ordinary_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                            PlayerPhysicsState &p, PlayerParameters &params,
+                                            PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                            auto &f) {
+        return collide(false, t, m, p, params, c, f);
+    };
+    callees.alternate_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                             PlayerPhysicsState &p, PlayerParameters &params,
+                                             PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                             auto &f) {
+        return collide(true, t, m, p, params, c, f);
+    };
+
+    const PlayerPositionRuntime runtime{context.stage, context.act, player_inverse_math()};
+    const auto result = set_player_position(task, &world, body, player->parameters, scene,
+                                            player_position_constants(), player_rotation_constants(),
+                                            runtime, callees, &coordinates, fp);
+    if (!result)
+        missing(seam ? seam : "native_big_fall_set_position");
+    if (!result.outcome)
+        missing("native_big_fall_set_position_outcome");
+    return *result.outcome;
+}
+// NOTSA: PResetPosition over the shared copy-local-speed template. The
+// adapter borrows the live Big task/player/motion/coordinate owners; a missing
+// fact names the exact boundary instead of supplying a copy.
+namespace {
+class BigGroundAdapter {
+  public:
+    using Site = sonic::Site;
+    struct Scope {
+        ~Scope() {}
+    };
+    struct Result {};
+    BigGroundAdapter(Context &context, Primary, const TaskWorkHandle &, const Player &player)
+        : context(context), record(player) {
+        if (!context.task || !context.task->primary_state) missing("native_big_fall_reset_position_primary");
+        if (!record || !record->physics) missing("native_big_fall_reset_position_player");
+        if (!record->motion) missing("native_big_fall_reset_position_motion");
+        if (!context.input_runtime) missing("native_big_fall_reset_position_input");
+        const auto &gravity = context.bootstrap.gravity;
+        gravity_value = NinjaVector{gravity[0], gravity[1], gravity[2]};
+    }
+    Scope capture_motion() { return {}; }
+    Result done(std::optional<std::uint32_t> = {}) { return {}; }
+    PlayerTaskState &task() { return *context.task->primary_state; }
+    PlayerMotionState &world() { return *record->motion; }
+    PlayerOrientation &orientation() { return task().orientation; }
+    Player require_player(Site) {
+        if (!record || !record->physics) missing("native_big_fall_reset_position_player");
+        return record;
+    }
+    Player player_unchecked() { return record; }
+    void require_speed_frame(Site site) {
+        (void)task();
+        (void)world();
+        (void)site;
+    }
+    NinjaVector &speed(const Player &value) {
+        if (!value || !value->physics) missing("native_big_fall_reset_position_player");
+        return value->physics->motion.speed;
+    }
+    NinjaVector &world_speed() { return world().motion.speed; }
+    std::uint32_t attributes(const Player &value) {
+        if (!value || !value->physics) missing("native_big_fall_reset_position_player");
+        return value->physics->attributes;
+    }
+    std::uint32_t attributes(const Player &value, Site) { return attributes(value); }
+    std::uint32_t prior_attributes(const Player &value, Site) {
+        if (!value || !value->physics || !value->physics->prior_attributes)
+            missing("native_big_fall_reset_position_prior_attributes");
+        return *value->physics->prior_attributes;
+    }
+    const NinjaVector &floor_normal(const Player &value, Site) {
+        if (!value || !value->physics || !value->physics->floor_normal)
+            missing("native_big_fall_reset_position_floor_normal");
+        return *value->physics->floor_normal;
+    }
+    const NinjaVector &world_gravity(Site) { return gravity_value; }
+    std::int32_t &target_yaw() { return world().target_yaw; }
+    std::int32_t world_angle(unsigned axis, Site) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle) missing("native_big_fall_reset_position_world_angle");
+        return *angle;
+    }
+    void world_angle(unsigned axis, std::int32_t value) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle) missing("native_big_fall_reset_position_world_angle");
+        *angle = value;
+    }
+    void alignment(const Player &value, float alignment) {
+        if (!value || !value->physics) missing("native_big_fall_reset_position_player");
+        value->physics->dotp = alignment;
+    }
+    PlayerParameters &parameters(const Player &value, Site) {
+        if (!value) missing("native_big_fall_reset_position_parameters");
+        return value->parameters;
+    }
+    PlayerCoordinates &coordinates() { return context.rendering.player_coordinates(); }
+    auto &fp() { return context.rendering.arithmetic(); }
+    void coordinate_result(const CoordinateResult &result, Site) {
+        if (!result) missing("native_big_fall_reset_position_coordinate");
+    }
+    void world_to_player(NinjaVector &vector, Site site) {
+        coordinate_result(coordinates().world_to_player(orientation(), vector, fp()), site);
+    }
+    NormalAngles floor_angles(const NinjaVector &normal, Site) {
+        const auto result = floor_normal_angles(normal, player_floor_angle_constants(),
+                                                player_inverse_math(), fp());
+        if (!result.angles || result.failure != CrtAsinFailure::none)
+            missing("native_big_fall_reset_position_floor_angles");
+        return *result.angles;
+    }
+
+  private:
+    Context &context;
+    Player record;
+    NinjaVector gravity_value{};
+};
+} // namespace
+void reset_position(Context &context, Primary primary, const TaskWorkHandle &motion,
+                    const Player &player) {
+    BigGroundAdapter adapter(context, primary, motion, player);
+    (void)sonic::detail::copy_local_speed(adapter);
 }
 void set_motion(Context &context, const Player &player) {
     if (!context.players.big_motion_assets)
