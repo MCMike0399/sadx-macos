@@ -92,7 +92,8 @@ struct Services {
     // STUB: SONIC 0x4407c0 PSetRippleEffect
     virtual void ripple(std::uint8_t player_number, const NinjaVector &position,
                         const std::array<std::int32_t, 3> &angles) = 0;
-    // STUB: SONIC 0x49f0b0 DrawCharacterShadow
+    // NOTSA: the source DrawCharacterShadow body is shared by the native
+    // player bindings in runtime/native_character_shadow_draw.hpp.
     virtual void draw_shadow() = 0;
 };
 

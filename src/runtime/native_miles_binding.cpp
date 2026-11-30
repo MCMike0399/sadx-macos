@@ -7,6 +7,7 @@
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
+#include "runtime/native_character_shadow_draw.hpp"
 #include "runtime/native_player_system.hpp"
 #include "runtime/native_sonic_fields.hpp"
 #include "runtime/native_underwater_binding.hpp"
@@ -95,13 +96,6 @@ std::uint32_t grab_buttons(Context &context) {
         missing("native_miles_grab_buttons");
     return context.grab_buttons();
 }
-// DrawCharacterShadow's source literals and late queue facts.
-constexpr float kShadowDepthCull = 20000.0f;
-constexpr float kShadowFalloffPerUnit = 0.03f;
-constexpr float kShadowGroundLift = 0.3f;
-constexpr float kShadowVerticalSquash = 0.8f;
-constexpr std::uint8_t kLateShadowFlags = 6;
-constexpr float kShadowSortBias = -27952.0f;
 // MilesDisplay task timer byte gate at taskwk+0xf, bit 2.
 constexpr std::uint16_t kTailTimerFlag = 0x0400;
 // STUB: SONIC 0x45e470 MilesChildTaskA
@@ -412,71 +406,19 @@ void character_shadow(Context &context, Primary task, const Player &player) {
                     const std::array<std::int32_t, 3> &) override {
             missing("native_miles_shadow_ripple");
         }
-        // NOTSA: native boundary for DrawCharacterShadow; the source draws the
-        // common shadow blob through the late queue.
+        // NOTSA: the shared native DrawCharacterShadow body; MilesActorAssets has
+        // no shadow object of its own, so the common import is borrowed from the
+        // Gamma actor content.
         void draw_shadow() override {
-            if (context.rendering.pending_logic_ticks() != 0)
-                return;
-            auto &arithmetic = context.rendering.arithmetic();
-            const auto vertical = fidelity::ExactFloat(arithmetic, body.y) - kShadowDepthCull;
-            if (vertical.compare(work.bottom_y) != X87Comparison::less)
-                return;
-            const auto difference = fidelity::ExactFloat(arithmetic, body.y) - work.bottom_y;
-            auto gap = difference + 1.0f;
-            // FABS clears the sign without quieting a signaling NaN.
-            if (gap.is_negative())
-                gap = -gap;
-            const auto denominator = gap * kShadowFalloffPerUnit + 1.0f;
-            const auto scale =
-                (fidelity::ExactFloat(arithmetic, work.scale) / denominator).rounded();
-            if (context.texture_state && context.texture_state->common)
-                context.rendering.output().select_texture_list(*context.texture_state->common);
-            if (!context.rendering.push_current_matrix())
-                missing("native_miles_shadow_matrix_capacity");
-            const auto lifted =
-                (fidelity::ExactFloat(arithmetic, work.bottom_y) + kShadowGroundLift).rounded();
-            context.rendering.translate_current_matrix(body.x, lifted, body.z);
-            if (work.angle_z != 0)
-                context.rendering.rotate_current_z(static_cast<std::uint16_t>(work.angle_z));
-            if (work.angle_x != 0)
-                context.rendering.rotate_current_x(static_cast<std::uint16_t>(work.angle_x));
-            if (body.yaw != 0) {
-                const auto angle =
-                    static_cast<std::uint16_t>(-static_cast<std::uint16_t>(body.yaw));
-                context.rendering.rotate_current_y(angle);
-            }
-            const auto flattened =
-                (fidelity::ExactFloat(arithmetic, scale) * kShadowVerticalSquash).rounded();
-            context.rendering.scale_current_matrix(scale, scale, flattened);
-            draw_late();
-            context.rendering.pop_current_matrix();
-        }
-        void draw_late() {
-            if (context.rendering.late_texture_list_not_ready())
-                return;
-            if (!context.players.gamma_assets)
-                missing("native_miles_shadow_asset_owner");
-            const auto shadow_object = context.players.gamma_assets->shadow_object;
-            if (!shadow_object)
-                missing("native_miles_shadow_object");
-            if (!context.model_environment)
-                missing("native_miles_shadow_environment");
-            const auto model = context.scene.objects.object(*shadow_object).model;
-            const auto environment = *context.model_environment;
-            auto &display = context.rendering;
-            const auto *list = context.texture_state ? context.texture_state->common : nullptr;
-            auto draw_mesh = [&display, environment, model, list] {
-                if (list)
-                    display.output().select_texture_list(*list);
-                object_draw::Context draw{display, environment};
-                object_draw::draw_model(draw, model);
-            };
-            const auto queued = context.rendering.queue_late_model(
-                model, kLateShadowFlags, kShadowSortBias, std::move(draw_mesh));
-            if (!queued)
-                missing("native_miles_shadow_model_queue");
-            if (queued.route != LateModelRoute::queued)
-                missing("native_late_model_immediate");
+            const native::CharacterShadowDraw draw{
+                context.rendering,
+                context.texture_state,
+                context.scene.objects,
+                context.model_environment,
+                context.players.gamma_assets
+                    ? context.players.gamma_assets->shadow_object
+                    : std::optional<character_pack::ResourceId>{}};
+            native::draw_character_shadow(draw, body, work);
         }
     } services(context, body, work);
     shadow::update(body, work, services, context.rendering.arithmetic());
