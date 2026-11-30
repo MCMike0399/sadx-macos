@@ -29,6 +29,9 @@ enum class Mode : std::uint8_t { // MD_AMY, New.h names not established
 constexpr std::uint16_t kItemHighBit = 0x8000;
 constexpr std::uint16_t kStatusHighBit = 0x8000;
 constexpr std::uint16_t kHurtReactionStatus = 0x800;
+// Source mode 13 tests the held-object bit before the next-action gate; it is
+// the same taskwk word as the hurt-reaction test, named for its dispatch role.
+constexpr std::uint16_t kHeldObjectStatus = 0x800;
 constexpr std::uint16_t kStatusHighClear = 0x7fff;
 constexpr std::uint16_t kHurtClear = 0xfffb;
 constexpr std::uint16_t kDamageHighByteKeep = 0xc6ff;
@@ -399,9 +402,10 @@ void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &task) {
         work.calls->object_angles(work.objects[index]) = work.state.saved_angles[index];
 }
 
-// The reached prefix of AmyUpdateActionState: the Chao branch, the damage gate
-// and MD_AMY_STND's transition chain. The chain's first nonzero result stops
-// the frame; every later mode body stays unrecovered and fails loudly.
+// The reached prefix of AmyUpdateActionState: the Chao branch, the damage gate,
+// MD_AMY_STND's transition chain and MD_AMY_PLON's next-action re-check. The
+// stand chain's first nonzero result stops the frame; every later mode body
+// stays unrecovered and fails loudly.
 void update_action_state(Context &context, Primary task, const TaskWorkHandle &motion,
                          const Player &player) {
     const auto current_stage = stage(context);
@@ -468,6 +472,14 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
         if (check_next_action(context, task, player, motion))
             return;
         unrecovered_mode(context, task.mode);
+    case Mode::Plon:
+        // Source case 13 tests the held-object bit before the next-action gate.
+        // The reached status is clear, so only the next-action check runs; the
+        // case discards its result and returns without the shared exit.
+        if ((task.status & kHeldObjectStatus) != 0)
+            unrecovered_mode(context, task.mode);
+        (void)check_next_action(context, task, player, motion);
+        return;
     default:
         unrecovered_mode(context, task.mode);
     }

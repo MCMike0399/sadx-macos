@@ -1981,3 +1981,14 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/gamma-plon-frontier/result.json is exit 1, frame 1335, stop native_amy_unrecovered_mode, semantic state passed and screenshot ce1568a4; the harness pins the older title c7d02f64, so its image assertion fails.
 * Limits: no full gate, push or judge-manifest edit. Amy's mode-13 action-update case is the next stop; Gamma's mode-14 next-action check runs again each tick and leaves the mode stable.
 * Next: recover Amy's mode-13 action-update case at the new stop.
+
+### 2026-11-30 — Amy PLON mode-13 action update (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_amy_unrecovered_mode to sonic_unrecovered_body, still exit 1 at frame 1335 with semantic state passing and screenshot ce1568a4; Amy's frame-1335 action update now completes and no CharacterSelect frame is presented.
+* Mapping: AmyUpdateActionState 0x488880 dispatches mode minus one through the table at 0x48aafc after the 0x34 cap; mode 13 is 0x489210, which tests task status 0x800 and either calls the held checker 0x487c70 or falls to AmyCheckNextAction 0x487810 and returns its result. The reached status is 0x1000, so only the next-action check runs and clears it.
+* Dispatch: AmyRose 0x48abf0 indexes the table at 0x48b5b8 by mode; entry 13 is the shared common tail 0x48b4f0, already routed, so the Act side was not missing.
+* Changed: update_action_state gains the mode-13 case with the held-object branch a named seam; the reached clear path runs the shared next-action check and returns without the shared exit. A new kHeldObjectStatus names the 0x800 bit.
+* Verified: make -j10 build/sadx-native rc 0. native-amy-assets (80 declarations), player-underwater and character-shadow rc 0. Readability, layers and profile patches rc 0; provenance rc 1 with only the inherited amy-rose inventory gap and guest 0x3b22dc0/1 overlap.
+* Frontier: build/amy-mode13-frontier-before/result.json is native_amy_unrecovered_mode at frame 1335; build/amy-mode13-frontier-after2/result.json is sonic_unrecovered_body at frame 1335. Both exit 1 with semantic state passing; Amy is mode 13 status 4096 before and mode 13 status 0 after.
+* Limits: no full gate, push or judge-manifest edit. The harness still pins the older title c7d02f64, so its image assertion fails. The held checker 0x487c70, the other action-update modes and Sonic's mode-20 body stay named seams.
+* Next: recover Sonic's frame-1335 mode-20 action-update body, the new stop.
