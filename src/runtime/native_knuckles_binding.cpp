@@ -3,7 +3,10 @@
 #include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
+#include "math/ninja_math.hpp"
+#include "math/ninja_sine_table.hpp"
 #include "player/animation/animation_native_access.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
@@ -200,16 +203,10 @@ fidelity::ExactFloat wrapped_offset_distance(Context &context, Primary view,
     return fidelity::ExactFloat(arithmetic, squared).square_root();
 }
 
-// STUB: SONIC 0x475660 Knuckles_ChildTaskA
-void unrecovered_child_a(TaskScheduler &, const TaskHandle &) { missing("native_knuckles_child_a"); }
 // STUB: SONIC 0x473ce0 Knuckles_ChildTaskB
 void unrecovered_child_b(TaskScheduler &, const TaskHandle &) { missing("native_knuckles_child_b"); }
 // The seam declaration in the Knuckles core owns this source entry.
 void unrecovered_radar(TaskScheduler &, const TaskHandle &) { missing("native_knuckles_radar"); }
-// STUB: SONIC 0x474070 InitKnucklesMaximumHeatAttack
-void unrecovered_heat_attack(TaskScheduler &, const TaskHandle &) {
-    missing("native_knuckles_heat_attack");
-}
 // NOTSA: store the source player-index byte into a created child's primary.
 void store_child_index(Context &context, const TaskHandle &child, std::uint8_t index) {
     player_initialization::establish_zeroed_primary(context.scheduler, child);
@@ -652,6 +649,140 @@ struct KnucklesDirectAheadCalls final : DirectAheadCalls {
         missing("native_knuckles_direct_ahead_mode_" + std::to_string(mode));
     }
 };
+// NOTSA: the heat-attack child borrows the same session owners. The source
+// stores a pointer to playerwk+0x86; the calls object instead resolves the
+// live idle timer and the player's first collision center by player identity.
+struct KnucklesHeatAttackCalls final : HeatAttackCalls {
+    native::PlayerSystem &players;
+    TaskScheduler &scheduler;
+    native::Display &rendering;
+    explicit KnucklesHeatAttackCalls(Context &context)
+        : players(context.players), scheduler(context.scheduler),
+          rendering(context.rendering) {}
+    HeatAttackPlayer player(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.primary.size())
+            missing("native_knuckles_heat_attack_player_index");
+        if (!registry.primary[index])
+            return {};
+        auto &task = registry.tasks[index];
+        if (!task)
+            missing("native_knuckles_heat_attack_player_task");
+        const auto arena = scheduler.work_arena();
+        if (!arena)
+            missing("native_knuckles_heat_attack_task_arena");
+        auto component = collision_component::component(*arena, task->primary_work);
+        if (!component || component->info.empty())
+            missing("native_knuckles_heat_attack_collision");
+        return {true, component->info[0].center};
+    }
+    std::uint16_t &idle_timer(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size())
+            missing("native_knuckles_heat_attack_player_index");
+        const auto &player = registry.players[index];
+        if (!player)
+            missing("native_knuckles_heat_attack_player_allocation");
+        for (auto &work : players.knuckles_work)
+            if (work.allocation == player->allocation)
+                return work.idle_timer;
+        missing("native_knuckles_heat_attack_idle_timer");
+    }
+    float sin(std::int32_t angle) override {
+        const NinjaMath math(ninja_sine_table(), rendering.arithmetic());
+        return math.sin(angle);
+    }
+    [[noreturn]] void particles_display(float) override {
+        missing("native_knuckles_heat_attack_particles");
+    }
+    [[noreturn]] void aura_display(const NinjaVector &, float) override {
+        missing("native_knuckles_heat_attack_aura");
+    }
+};
+// NOTSA: Knuckles_ChildTaskA's imported face work and live owners for the
+// shared CharacterInitializationEffect executor. The event-face request update
+// and the morph tail stay named seams; the reaching preview only reaches the
+// mode-zero original-object restore.
+struct KnucklesEffectCalls final : character_initialization_effect::Calls {
+    native::PlayerSystem &players;
+    TaskScheduler &scheduler;
+    native::KnucklesActorAssets *model;
+    character_pack::SceneState *scene;
+    explicit KnucklesEffectCalls(Context &context)
+        : players(context.players), scheduler(context.scheduler),
+          model(context.players.knuckles_assets.get()), scene(&context.scene) {}
+    character_initialization_effect::Handle object_slot(unsigned index) override {
+        if (!model)
+            missing("knuckles_initialization_effect_model");
+        if (index < 54 || index > 56)
+            missing("knuckles_initialization_effect_object_slot");
+        return model->effect_objects[index - 54];
+    }
+    character_initialization_effect::Handle motion_slot(unsigned index) override {
+        if (!model)
+            missing("knuckles_initialization_effect_model");
+        if (index != 0)
+            missing("knuckles_initialization_effect_motion_slot");
+        return model->effect_motion;
+    }
+    void set_object_sibling(character_initialization_effect::Handle object,
+                            character_initialization_effect::Handle sibling) override {
+        if (!scene)
+            missing("knuckles_initialization_effect_scene");
+        scene->objects.object(object).sibling = sibling;
+    }
+    bool player_present(unsigned index) override {
+        auto &registry = players.registry;
+        return index < registry.primary.size() && registry.primary[index] != nullptr;
+    }
+    void update_event_face(unsigned) override {
+        missing("knuckles_initialization_effect_event_face_update");
+    }
+    void store_player_face(unsigned index,
+                           const character_initialization_effect::FaceWork *face) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("knuckles_initialization_effect_player");
+        auto &player = registry.players[index];
+        if (!player->physics)
+            missing("knuckles_initialization_effect_player_physics");
+        player->physics->face_work = face;
+    }
+    character_initialization_effect::EventFace event_face(unsigned index) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("knuckles_initialization_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = scheduler.work_arena();
+        if (!arena || !player->allocation)
+            missing("knuckles_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("knuckles_initialization_effect_event_work");
+        std::array<std::uint8_t, 6> bytes{};
+        if (!arena->read(event, kEventFaceOffset, bytes.data(), bytes.size()))
+            missing("knuckles_initialization_effect_event_face");
+        character_initialization_effect::EventFace face;
+        face.last_face = bytes[0];
+        face.face = bytes[1];
+        face.frame_count = static_cast<std::int16_t>(
+            static_cast<std::uint16_t>(bytes[2] | (bytes[3] << 8)));
+        face.frame = static_cast<std::int16_t>(
+            static_cast<std::uint16_t>(bytes[4] | (bytes[5] << 8)));
+        return face;
+    }
+    character_initialization_effect::FaceTableRow
+    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
+        missing("knuckles_initialization_effect_face_table");
+    }
+    void apply_face_morph(const character_initialization_effect::FaceWork &,
+                          character_initialization_effect::Handle) override {
+        missing("knuckles_initialization_effect_face_morph");
+    }
+
+  private:
+    static constexpr std::uint32_t kEventFaceOffset = 0x5c;
+};
 void initialize_auxiliary(Context &context, std::uint8_t index) {
     const auto created = context.scheduler.create_element(2, 2, collision_task);
     if (!created || !created.task)
@@ -1050,7 +1181,7 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
     switch (kind) {
     case 0:
         flags = 2;
-        callback = unrecovered_child_a;
+        callback = initialize_child_a;
         break;
     case 1:
         flags = 3;
@@ -1058,10 +1189,10 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
         break;
     case 2:
         flags = 2;
-        callback = unrecovered_heat_attack;
-        // The source also stores a pointer to the player idle timer at primary
-        // +0x10 for this child. Its consumer is unrecovered and the idle timer
-        // is not a task allocation, so no raw pointer is published.
+        callback = heat_attack_initialize;
+        // The source stores a pointer to the player idle timer at primary
+        // +0x10 for this child. The typed work resolves that live timer by
+        // player identity instead of publishing a raw pointer.
         break;
     default:
         missing("native_knuckles_child_task_kind");
@@ -1070,6 +1201,15 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
     if (!created || !created.task)
         return {};
     store_child_index(context, created.task, index);
+    if (kind == 0) {
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
+        work->calls = std::make_shared<KnucklesEffectCalls>(context);
+        created.task->auxiliary_native_work = work;
+    } else if (kind == 2) {
+        auto work = std::make_shared<HeatAttackTaskWork>();
+        work->calls = std::make_shared<KnucklesHeatAttackCalls>(context);
+        created.task->auxiliary_native_work = work;
+    }
     return created.task;
 }
 TaskHandle create_radar_task(Context &context) {

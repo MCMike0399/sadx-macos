@@ -1,5 +1,8 @@
 #include "player/knuckles_selection_core.hpp"
 
+#include "engine/sprite_registry.hpp"
+#include "player/character_initialization_effect.hpp"
+
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -61,6 +64,12 @@ constexpr std::uint8_t kStagePickupMode = 0x35;   // MD_KNUCK_CNADE_START
 constexpr std::uint16_t kStagePickupAnimation = 0x6f;
 constexpr std::uint32_t kStageActionArgument = 0x723801;
 constexpr std::uint16_t kWalkAnimation = 9;
+// KnucklesMaximumHeatAttack_Main's source gate and binary32 constants:
+// 120 is the idle clamp, 3 selects every fourth tick, and the three pinned
+// binary32 words are 1/120, 1.0 and 0.5.
+constexpr std::int16_t kHeatAttackTimerMax = 0x78;
+constexpr std::int16_t kHeatAttackParticleMask = 3;
+constexpr float kHeatAttackParticleStep = 0.008333334f;
 // Knuckles_Upgrades: playerwk+4 equipment bits and the two model lists they
 // select. KNUCKLES_OBJECTS rows 58..73 receive one model each in table order.
 constexpr std::uint16_t kUpgradeMask = 0x60;
@@ -703,5 +712,74 @@ void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &task) {
     for (std::size_t index = 0; index < work->state.objects.size(); ++index)
         work->calls->object_angles(work->state.objects[index]) =
             work->state.saved_angles[index];
+}
+
+void initialize_child_a(TaskScheduler &scheduler, const TaskHandle &task) {
+    // The source CAlloc(1, 0x20) block, KNUCKLES_OBJECTS rows 54..56 and
+    // KNUCKLES_MOTIONS[0] are the shared CharacterInitializationEffect work.
+    auto work = character_initialization_effect::task_work(task);
+    if (!work || !work->calls)
+        throw std::runtime_error("knuckles_initialization_effect_work");
+    auto &calls = *work->calls;
+    const auto arena = scheduler.work_arena();
+    if (!arena)
+        throw std::runtime_error("knuckles_initialization_effect_arena");
+    // A null source CAlloc returns without installing the executor callbacks.
+    const auto allocation = sprite_registry::allocate_zeroed(
+        *arena, 1, sizeof(character_initialization_effect::FaceWork));
+    if (!allocation) {
+        if (allocation.failure != TaskWorkFailure::Exhausted)
+            throw std::runtime_error("knuckles_initialization_effect_allocation");
+        return;
+    }
+    task->motion_work = allocation.work;
+    work->allocation = allocation.work;
+    work->face = {};
+    work->face.sibling_object = calls.object_slot(54);
+    work->face.original_object = calls.object_slot(55);
+    work->face.morphed_object = calls.object_slot(56);
+    work->face.motion = calls.motion_slot(0);
+    task->exec = character_initialization_effect::run;
+    task->destructor = character_initialization_effect::destroy;
+}
+
+void heat_attack_initialize(TaskScheduler &, const TaskHandle &task) {
+    // The source first tick only installs the exec and the shared null
+    // destructor; the display callback stays null and the timer pointer was
+    // stored by the player setup.
+    task->exec = heat_attack_task;
+    task->destructor = TaskScheduler::source_no_op;
+}
+
+void heat_attack_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto work = task ? std::static_pointer_cast<HeatAttackTaskWork>(task->auxiliary_native_work)
+                     : nullptr;
+    if (!work || !work->calls)
+        throw std::runtime_error("knuckles_heat_attack_work");
+    auto &calls = *work->calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto index = view.player_index;
+    const auto player = calls.player(index);
+    // A missing playertwp entry destroys the child at the source boundary.
+    if (!player.present) {
+        (void)scheduler.destroy_task(task);
+        return;
+    }
+    ++work->phase;
+    const auto timer = static_cast<std::int16_t>(calls.idle_timer(index));
+    if (timer <= 0)
+        return;
+    if (timer >= kHeatAttackTimerMax) {
+        // Only the exact clamp tick draws the aura.
+        if (timer != kHeatAttackTimerMax)
+            return;
+        const auto angle = static_cast<std::int32_t>(work->phase) << 10;
+        const auto alpha = (calls.sin(angle) + 1.0f) * 0.5f;
+        calls.aura_display(player.aura_position, alpha);
+        return;
+    }
+    if ((timer & kHeatAttackParticleMask) != 0)
+        return;
+    calls.particles_display(static_cast<float>(timer) * kHeatAttackParticleStep);
 }
 } // namespace sadx::knuckles_selection

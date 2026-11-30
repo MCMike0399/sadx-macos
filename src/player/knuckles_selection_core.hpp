@@ -105,6 +105,41 @@ void collision_task(TaskScheduler &, const TaskHandle &);
 // RestoreDirectAheadAngles destructor; the Sonic declaration owns that entry.
 void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
 
+// NOTSA: the maximum heat attack child only reads the player idle timer.
+// Knuckles_IdleState owns the charging guards: the Fighting Gloves bit, the
+// held attack button and Stand/Walk/Stop. The child itself has no action or
+// equipment test, only the live-player check.
+struct HeatAttackPlayer {
+    bool present = false;
+    NinjaVector aura_position{}; // playertwp[index]->cwp->info[0].center
+};
+
+struct HeatAttackCalls {
+    virtual ~HeatAttackCalls() = default;
+    virtual HeatAttackPlayer player(std::uint8_t index) = 0;
+    virtual std::uint16_t &idle_timer(std::uint8_t index) = 0;
+    virtual float sin(std::int32_t angle) = 0;
+    // STUB: SONIC 0x4c1110 MaximumHeatAttack_ParticlesDisplay
+    virtual void particles_display(float alpha) = 0;
+    // STUB: SONIC 0x4c1330 MaximumHeatAttack_AuraDisplay
+    virtual void aura_display(const NinjaVector &position, float alpha) = 0;
+};
+
+// NOTSA: the child's source state is taskwk+0x03 (the per-tick phase byte) and
+// taskwk+0x10 (a pointer to the player's idle timer). The typed work owns the
+// phase; the timer is borrowed live through HeatAttackCalls.
+struct HeatAttackTaskWork {
+    std::uint8_t phase = 0; // source taskwk +0x03
+    std::shared_ptr<HeatAttackCalls> calls;
+};
+
+// FUNCTION: SONIC 0x474070 InitKnucklesMaximumHeatAttack
+void heat_attack_initialize(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x473fe0 KnucklesMaximumHeatAttack_Main
+void heat_attack_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x475660 Knuckles_ChildTaskA
+void initialize_child_a(TaskScheduler &, const TaskHandle &);
+
 // NOTSA: per-consumption bindings into existing native owners. Missing native
 // facts fail here. Captured work handles preserve aliases if callees republish.
 State &state(Context &);
