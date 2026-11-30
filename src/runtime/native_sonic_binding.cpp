@@ -1337,9 +1337,14 @@ struct Binding {
                 rendering().output().select_texture_list(*table.entries[0].textures);
             }
             void clear_free_word(unsigned index) override {
+                // NOTSA: SonicDisplay reaches Sonic_MorphStretchyFeet through the
+                // display body; its non-stretch path zeroes the same playerwk
+                // free-union words (0x94/0x98) that Sonic initialization clears
+                // via clear_free_word(0/1), so write the playerwk allocation,
+                // never the smaller task work block.
                 constexpr unsigned kFreeTailOffset = 148;
                 const std::uint32_t zero = 0;
-                if (!binding.arena().write(binding.primary_allocation,
+                if (!binding.arena().write(player.record->allocation,
                                            kFreeTailOffset + index * sizeof(zero), &zero,
                                            sizeof(zero)))
                     missing("sonic_display_free_word");
