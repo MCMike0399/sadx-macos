@@ -355,9 +355,16 @@ Receipt: `reference/production-integration-20261102/controller-cache-recovery.js
   owns the action checks (the stand chain, next-action, water and fall
   triggers); BigTheCat owns the per-mode ground physics. A transition stored by
   BigUpdateActionState therefore dispatches the new mode's BigTheCat body in the
-  same frame. Mode eight's body at 0x49106b is the PGetRotation,
-  PGetAcceleration, PGetSpeed, PSetPosition and PResetPosition sequence, so the
-  fall body must not be confused with the mode-eight check chain at 0x48ec11.
+  same frame. The jump table is indexed by the signed mode byte and capped at
+  0x3a; the stand ground body is mode one at 0x490ca6 (PGetRotation 0x44bb60,
+  PGetAcceleration 0x44c270, PGetSpeed 0x443f50, PSetPosition 0x44cdf0,
+  PResetPosition 0x43ee70, then BigStandTail 0x48ba80). Modes 4, 8 and 23 share
+  the fall body at 0x49106b, which is NOT the ground sequence: it runs
+  PResetAngle 0x443ad0, then PResetAccelerationAir 0x44bd70 and, only when that
+  returns zero, PGetAccelerationAir 0x44b9c0, then PGetSpeed 0x443f50,
+  PSetPosition 0x44cdf0 and PResetPosition 0x43ee70. So the mode-eight body must
+  not be confused with the mode-eight check chain at 0x48ec11, and its
+  acceleration reset/air pair is distinct from the ground PGetAcceleration.
 * The selection preview reaches Big's first stand frame with warmup one, before
   any display SetInputP. The next-action bit is therefore clear there and
   BigCheckFall fires; the recovered sub-mode 0x0c PLON path is only reached
