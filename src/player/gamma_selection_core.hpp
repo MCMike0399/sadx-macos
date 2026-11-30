@@ -156,6 +156,13 @@ bool stage_action(Context &, Primary, const TaskWorkHandle &motion, const Player
                   std::uint32_t argument);
 // NOTSA: native/reference binding to the canonical GetAnalog input gate.
 bool analog_input(Context &, Primary);
+// NOTSA: the whole source stand slide gate: contact normal y below the 0.77
+// steepness limit and njScalor(playerwk.spd) above the player slide_speed.
+bool slide_gate(Context &, const Player &);
+// NOTSA: playerwk attribute bit1 that selects the water-run store.
+bool has_water_run_attribute(Context &, const Player &);
+// NOTSA: E102WK se_flag bit0 cancel after the water-run mode/request stores.
+void cancel_water_run_effect(Context &, const Player &);
 // NOTSA: the source task wait timer at taskwk+6.
 std::uint16_t &wait_timer(Context &);
 // NOTSA: native binding to canonical collision_component::initialize.

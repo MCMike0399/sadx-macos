@@ -73,4 +73,10 @@ inline const NinjaVector* player_contact_direction(const PlayerPhysicsState& pla
     return &*player.contact_work->direction_at_1c;
 }
 
+// NOTSA: semantic borrow of the playerwk no-control timer consumed by GetAnalog.
+inline std::optional<std::int16_t> player_no_control_timer(
+    const PlayerPhysicsState& player) noexcept {
+    return player.no_control_time_at_a;
+}
+
 } // namespace sadx

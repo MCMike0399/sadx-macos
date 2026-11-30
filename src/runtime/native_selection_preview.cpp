@@ -4,6 +4,7 @@
 #include "cpu/crt_rand.hpp"
 #include "player/char_bubble.hpp"
 #include "player/player_initialization.hpp"
+#include "player/player_physics.hpp"
 #include "runtime/native_event_actions_context.hpp"
 #include "runtime/native_sonic_context.hpp"
 #include "game/sound_effects.hpp"
@@ -555,6 +556,29 @@ void TitleScene::exec_selection_gamma(TaskScheduler &scheduler, const TaskHandle
                                     scene.session_.mission_editor_status_};
     context.editor_state = &editor_state;
     context.normalized_input = scene.input_.normalized_input;
+    // NOTSA: one borrowed GetAnalog view over the same session input, stage and
+    // player-number owners; the normalized analog array is referenced, not copied
+    // into a second input owner.
+    PlayerInputRuntime input_runtime;
+    input_runtime.stage = scene.session_.stage_;
+    input_runtime.act = scene.session_.act_;
+    input_runtime.current_character = scene.session_.bootstrap_.player_number;
+    if (scene.input_.normalized_input) {
+        for (std::size_t slot = 0; slot < input_runtime.normalized.size(); ++slot) {
+            const auto &source = (*scene.input_.normalized_input)[slot];
+            input_runtime.normalized[slot] = NormalizedPlayerInput{source.angle, source.magnitude};
+        }
+    }
+    const auto &players = scene.session_.players_.registry.players;
+    for (std::size_t slot = 0;
+         slot < input_runtime.no_control_timer.size() && slot < players.size(); ++slot) {
+        const auto &player = players[slot];
+        if (player && player->physics) {
+            if (const auto timer = player_no_control_timer(*player->physics))
+                input_runtime.no_control_timer[slot] = static_cast<std::uint16_t>(*timer);
+        }
+    }
+    context.input_runtime = &input_runtime;
     context.controller = [&scene](std::uint8_t slot) {
         if (slot >= 8 || !scene.input_.action_mask || !scene.input_.pad_held || !scene.input_.pad_pressed)
             throw flow::UnrecoveredGameFlowCall("native_gamma_target_effects_controller_slot");

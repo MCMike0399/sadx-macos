@@ -12,6 +12,9 @@ constexpr std::uint16_t kDamageHighByteKeep = 0xc6ff;
 constexpr std::uint16_t kItemHighBit = 0x8000; // Powerups_Invincibility
 constexpr std::uint16_t kItemLowBitsClear = 0xfffc;
 constexpr std::uint16_t kCandyStartAnimation = 0x57;
+constexpr std::uint16_t kWalkAnimation = 1;
+constexpr std::uint16_t kSlideAnimation = 0x14;
+constexpr std::uint16_t kWaterRunAnimation = 0x2c;
 // The packed mode/argument word passed to the Chao stage action owner.
 constexpr std::uint32_t kStageActionArgument = 0x005a3a01;
 constexpr std::int16_t kChaoGardenFirstStage = 39, kChaoGardenLastStage = 42;
@@ -64,10 +67,26 @@ void process_action(Context &context, Primary task, const TaskWorkHandle &motion
         } else if (stage_action(context, task, motion, player, kStageActionArgument)) {
             return;
         }
-        // GetAnalog and the analog/speed walk gate sit behind
-        // native_gamma_analog_input; they are not reached until that seam lands.
-        (void)analog_input(context, task);
-        break;
+        // GetAnalog first: an active stick selects walk. Otherwise the shared
+        // contact/speed slide gate runs, then the water-run attribute store.
+        if (analog_input(context, task)) {
+            task.mode = static_cast<std::uint8_t>(Mode::Walk);
+            requested_animation(context, player) = kWalkAnimation;
+            return;
+        }
+        if (slide_gate(context, player)) {
+            task.mode = static_cast<std::uint8_t>(Mode::Slide);
+            requested_animation(context, player) = kSlideAnimation;
+            return;
+        }
+        if (!has_water_run_attribute(context, player))
+            return;
+        if (requested_animation(context, player) == kWaterRunAnimation)
+            return;
+        task.mode = static_cast<std::uint8_t>(Mode::WaterRun);
+        requested_animation(context, player) = kWaterRunAnimation;
+        cancel_water_run_effect(context, player);
+        return;
     case Mode::Initialize:
     case Mode::Edit:
         // Mode zero decodes as index -1 and mode 0x3c as 59, both out of the

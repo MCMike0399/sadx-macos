@@ -1,0 +1,16 @@
+{
+  "worktree_private_assets": true,
+  "assets_source": "build/cs-private-assets",
+  "save_source": "/Users/burbujamc/Developer/sadx-macos/reference/updated-pc-reference/game/savedata",
+  "app": "build/sadx-native",
+  "before": "native_gamma_analog_input",
+  "after": "native_gamma_unrecovered_mode",
+  "exit": 1,
+  "frame": 1333,
+  "stop": "native session stopped: native_gamma_unrecovered_mode",
+  "screenshot_sha256": "e1a19967629fc3b437cb4bf491c2f21e16ee125c3a19290f2c158afcf9771d71",
+  "semantic_state_passed": true,
+  "mode": "drawn-goal",
+  "note": "GetAnalog now composes the canonical recovered input owner and the stand chain runs the walk/slide/water-run gate. Gamma mode stays 1 (no gate fires) and the frontier stops at the GammaMain mode-one dispatch. The mode-one physics body fails loudly here because the selection-core oracle probe must keep stubbing it; adding the body to run() needs a protected probe/judge update, which this packet may not make.",
+  "command": "python3 tools/testing/check_native_character_select_display.py --app build/sadx-native --assets build/cs-private-assets --save-source /Users/burbujamc/Developer/sadx-macos/reference/updated-pc-reference/game/savedata --output build/cs-frontier-final --controller-library build/native-controller-deps/lib/libSDL3.0.dylib --frame 1400"
+}

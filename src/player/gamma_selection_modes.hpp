@@ -8,7 +8,10 @@ namespace sadx::gamma_selection {
 enum class Mode : std::uint8_t {
     Initialize = 0, // MD_E102_INIT
     Stand = 1, // MD_E102_STND
+    Walk = 2, // MD_E102_WALK
+    Slide = 13, // MD_E102_SLID
     GroundRun = 31, // MD_E102_GRUN
+    WaterRun = 33, // MD_E102_WRUN
     WallJump = 35, // MD_E102_WJMP
     WallJumpHolding = 36, // MD_E102_WJPH
     GroundStopHolding = 40, // MD_E102_GHST

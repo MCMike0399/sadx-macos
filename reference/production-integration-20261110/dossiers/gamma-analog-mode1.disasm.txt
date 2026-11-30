@@ -1,0 +1,91 @@
+# Gamma analog input, mode-one chain end and GammaMain mode-one body
+# Tool: PEImage + capstone 5.0.7 (i386), Intel syntax; sonic.exe 6b0937ca...
+# Evidence id: gamma-analog-mode1-capstone
+
+===== GammaProcessAction mode-one chain end: GetAnalog then walk/slide/water-run stores (0x4815f1) =====
+  004815f1: e8caa7fbff               call     0x43bdc0
+  004815f6: 83c40c                   add      esp, 0xc
+  004815f9: 85c0                     test     eax, eax
+  004815fb: 0f85ec100000             jne      0x4826ed
+  00481601: 8b5564                   mov      edx, dword ptr [ebp + 0x64]
+  00481604: d94220                   fld      dword ptr [edx + 0x20]
+  00481607: d81d44087e00             fcomp    dword ptr [0x7e0844]
+  0048160d: dfe0                     fnstsw   ax
+  0048160f: f6c405                   test     ah, 5
+  00481612: 7a26                     jp       0x48163a
+  00481614: 8d4d38                   lea      ecx, [ebp + 0x38]
+  00481617: e8a4663000               call     0x787cc0
+  0048161c: d89dbc000000             fcomp    dword ptr [ebp + 0xbc]
+  00481622: dfe0                     fnstsw   ax
+  00481624: f6c441                   test     ah, 0x41
+  00481627: 7511                     jne      0x48163a
+  00481629: 5f                       pop      edi
+  0048162a: c6030d                   mov      byte ptr [ebx], 0xd
+  0048162d: 5e                       pop      esi
+  0048162e: 66c785240100001400       mov      word ptr [ebp + 0x124], 0x14
+  00481637: 5d                       pop      ebp
+  00481638: 5b                       pop      ebx
+  00481639: c3                       ret      
+  0048163a: f6455c02                 test     byte ptr [ebp + 0x5c], 2
+  0048163e: 0f84df010000             je       0x481823
+  00481644: b82c000000               mov      eax, 0x2c
+  00481649: 66398524010000           cmp      word ptr [ebp + 0x124], ax
+  00481650: 0f84cd010000             je       0x481823
+  00481656: 8b74241c                 mov      esi, dword ptr [esp + 0x1c]
+  0048165a: c60321                   mov      byte ptr [ebx], 0x21
+  0048165d: 53                       push     ebx
+  0048165e: 66898524010000           mov      word ptr [ebp + 0x124], ax
+  00481665: e876e6ffff               call     0x47fce0
+  0048166a: 83c404                   add      esp, 4
+  0048166d: 5f                       pop      edi
+  0048166e: 5e                       pop      esi
+  0048166f: 5d                       pop      ebp
+  00481670: 5b                       pop      ebx
+
+===== GammaMain mode-one body: the six shared physics leaves (0x4837b4) =====
+  004837b4: 8b742410                 mov      esi, dword ptr [esp + 0x10]
+  004837b8: 55                       push     ebp
+  004837b9: 56                       push     esi
+  004837ba: 57                       push     edi
+  004837bb: e8a083fcff               call     0x44bb60
+  004837c0: 55                       push     ebp
+  004837c1: 56                       push     esi
+  004837c2: 57                       push     edi
+  004837c3: e8a88afcff               call     0x44c270
+  004837c8: 55                       push     ebp
+  004837c9: 56                       push     esi
+  004837ca: 57                       push     edi
+  004837cb: e88007fcff               call     0x443f50
+  004837d0: 55                       push     ebp
+  004837d1: 56                       push     esi
+  004837d2: 57                       push     edi
+  004837d3: e81896fcff               call     0x44cdf0
+  004837d8: 55                       push     ebp
+  004837d9: 56                       push     esi
+  004837da: 57                       push     edi
+  004837db: e890b6fbff               call     0x43ee70
+  004837e0: 56                       push     esi
+  004837e1: 8bf5                     mov      esi, ebp
+  004837e3: 8bdf                     mov      ebx, edi
+  004837e5: e876bfffff               call     0x47f760
+  004837ea: 8b5c2450                 mov      ebx, dword ptr [esp + 0x50]
+  004837ee: 83c440                   add      esp, 0x40
+
+===== E102WK se_flag cancel called by the water-run store (0x47fce0) =====
+  0047fce0: f6461601                 test     byte ptr [esi + 0x16], 1
+  0047fce4: 742d                     je       0x47fd13
+  0047fce6: 683f030000               push     0x33f
+  0047fceb: e82045faff               call     0x424210
+  0047fcf0: a0183bc503               mov      al, byte ptr [0x3c53b18]
+  0047fcf5: 83c404                   add      esp, 4
+  0047fcf8: 84c0                     test     al, al
+  0047fcfa: 7413                     je       0x47fd0f
+  0047fcfc: 6a00                     push     0
+  0047fcfe: 6a00                     push     0
+  0047fd00: 6a00                     push     0
+  0047fd02: 683d030000               push     0x33d
+  0047fd07: e86440faff               call     0x423d70
+  0047fd0c: 83c410                   add      esp, 0x10
+  0047fd0f: 806616fe                 and      byte ptr [esi + 0x16], 0xfe
+  0047fd13: c3                       ret      
+

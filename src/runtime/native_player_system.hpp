@@ -166,6 +166,9 @@ struct Context {
     std::function<ControllerSample(std::uint8_t slot)> controller = {};
     std::function<void(std::int32_t tone)> play_effect = {};
     std::array<NativeAnalogInput, 8> *normalized_input = nullptr;
+    // NOTSA: borrowed GetAnalog view over the same session input/stage/player owners;
+    // no second normalized-input state and no per-actor copy.
+    const PlayerInputRuntime *input_runtime = nullptr;
     model_matrices::State *model_matrices = nullptr;
     // NOTSA: borrowed palette operation uses the Session lighting/time owners.
     std::function<void(std::int32_t)> display_palette = {};

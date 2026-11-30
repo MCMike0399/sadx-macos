@@ -4,6 +4,9 @@
 #include "runtime/object_draw_context.hpp"
 #include "engine/collision_component.hpp"
 #include "player/selection_player_queries.hpp"
+#include "player/player_input.hpp"
+#include "player/player_rotation.hpp"
+#include "player/player_task.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/gamma_input_buffer.hpp"
 #include "player/gamma_laser_mode.hpp"
@@ -371,9 +374,52 @@ bool stage_action(Context &context, Primary, const TaskWorkHandle &, const Playe
         return false;
     missing("native_gamma_stage_action");
 }
-// NOTSA: GetAnalog needs the composed normalized-input and event-work facts this
-// context does not own yet; the chain stops here in the idle preview.
-bool analog_input(Context &, Primary) { missing("native_gamma_analog_input"); }
+// NOTSA: binds GetAnalog to the canonical recovered input owner. The source
+// passes null angle and magnitude outputs, so only activity is returned.
+bool analog_input(Context &context, Primary) {
+    if (!context.task || !context.task->primary_state)
+        missing("native_gamma_analog_primary");
+    if (!context.input_runtime)
+        missing("native_gamma_analog_input_runtime");
+    const auto result = get_player_input(input_task_view(*context.task->primary_state),
+                                         *context.input_runtime, context.rendering.arithmetic(),
+                                         nullptr, nullptr, {});
+    if (!result)
+        missing("native_gamma_analog_input");
+    return result.active.value_or(false);
+}
+// NOTSA: source slide gate after an inactive GetAnalog. It consumes the shared
+// contact-direction accessor and the recovered njScalor owner.
+bool slide_gate(Context &context, const Player &player) {
+    if (!player || !player->physics) missing("native_gamma_slide_player");
+    auto &physics = *player->physics;
+    const auto *contact = player_contact_direction(physics);
+    if (!contact) missing("native_gamma_slide_contact");
+    constexpr float kSteepNormalY = 0.77f;
+    if (exact(context, contact->y).compare(kSteepNormalY) != X87Comparison::less)
+        return false;
+    auto &fp = context.rendering.arithmetic();
+    const auto length =
+        fidelity::ExactFloat::retained(fp, rotation_vector_length(physics.motion.speed, fp));
+    return length.compare(player->parameters.slide_speed) == X87Comparison::greater;
+}
+bool has_water_run_attribute(Context &, const Player &player) {
+    if (!player || !player->physics) missing("native_gamma_water_run_player");
+    constexpr std::uint32_t kWaterRunAttribute = 2;
+    return (player->physics->attributes & kWaterRunAttribute) != 0;
+}
+// NOTSA: the E102WK sound flag gate; the recovered dsStop_num/dsPlay_oneshot
+// composition stays a named seam until those lower owners land.
+void cancel_water_run_effect(Context &context, const Player &player) {
+    const auto work = extra_work(context, player);
+    constexpr unsigned kWaterRunSoundFlag = 0x16;
+    std::uint16_t flag = 0;
+    if (!arena(context).read(work, kWaterRunSoundFlag, &flag, sizeof(flag)))
+        missing("native_gamma_water_run_sound_flag");
+    if ((flag & 1) == 0)
+        return;
+    missing("native_gamma_water_run_effect");
+}
 // NOTSA: native boundary for GammaUpdateActionState; source seam declared in the Gamma core.
 void update_action_state(Context &context, Primary task, const Player &player) {
     if (!player || !player->physics)
