@@ -47,10 +47,13 @@ void store_walk_phase(Context &, std::uint32_t);
 bool has_event_action(Context &);
 // NOTSA: reached source branches still awaiting recovery, never skipped.
 [[noreturn]] void walking_sway(Context &);
-[[noreturn]] void event_model(Context &);
+// NOTSA: source E102Display event-action branch.
+void event_model(Context &);
 [[noreturn]] void hidden_tail(Context &);
 void set_object_callback(Context &);
 void draw_player_action(Context &, std::uint16_t animation);
+// NOTSA: shared body-frame arm after either the ordinary or the event draw.
+void draw_display_arm(Context &);
 
 // NOTSA: ordinary source action selection, with renderer transport in the binding.
 float animation_frame(Context &);

@@ -745,6 +745,10 @@ void TitleScene::exec_selection_gamma(TaskScheduler &scheduler, const TaskHandle
     context.display_palette = [&scene](std::int32_t value) {
         PreviewServices(scene).select_palette(value);
     };
+    // NOTSA: the executed logic ticks advance the event action timer.
+    context.logic_increment = [&scene] {
+        return scene.session_.frame_mode().logic_increment;
+    };
     gamma_selection::run(context, task);
 }
 // NOTSA: native boundary for E102Display; source seam declared in the Gamma core.
@@ -772,6 +776,9 @@ void TitleScene::display_selection_gamma(TaskScheduler &scheduler, const TaskHan
     context.model_environment = &environment;
     context.display_palette = [&scene](std::int32_t value) {
         PreviewServices(scene).select_palette(value);
+    };
+    context.logic_increment = [&scene] {
+        return scene.session_.frame_mode().logic_increment;
     };
     gamma_selection::display(context, task);
 }

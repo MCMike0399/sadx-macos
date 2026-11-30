@@ -276,16 +276,28 @@ int main(int argc, char **argv) {
     player->physics->equipment = 512;
     // Exercise the real rotation path; placement is covered by the exact first pass.
     pose.rotation = {111, 222, 333};
+    // PLON mode leaves a non-empty event action list. The display draws that
+    // event action through the shared animated-model owner and advances the
+    // event timer instead of drawing the player table action.
+    context.logic_increment = [] { return 1; };
     event_actions::append_action(event.core, task->primary_work, assets.stand,
                                 &lists[6][0], 1.0f, 1, 0);
-    bool event_stopped = false;
-    try {
-        gamma_selection::display(context, task);
-    } catch (const flow::UnrecoveredGameFlowCall &error) {
-        assert(std::string(error.what()) == "native_gamma_display_event_animation");
-        event_stopped = true;
-    }
-    assert(event_stopped && players.current.player == foreign);
+    const auto event_work = event_actions::event_work(*arena, task->primary_work);
+    float event_frame_before = -1;
+    assert(arena->read(event_work, 60, &event_frame_before, sizeof(event_frame_before)));
+    const auto event_commands_before = display.output().frame().commands.size();
+    gamma_selection::display(context, task);
+    const auto event_commands_after = display.output().frame().commands.size();
+    float event_frame_after = -1;
+    assert(arena->read(event_work, 60, &event_frame_after, sizeof(event_frame_after)));
+    assert(event_frame_after == event_frame_before + 1.0f);
+    std::size_t event_draws = 0;
+    for (std::size_t i = event_commands_before; i < event_commands_after; ++i)
+        if (std::get_if<graphics::Draw>(&display.output().frame().commands[i]))
+            ++event_draws;
+    assert(event_draws > 0);
+    std::cout << "PLON event draws: " << event_draws << std::endl;
+    assert(players.current.player == foreign);
     assert(objects.object(row(22)).sibling == row(16));
     assert(objects.object(row(23)).sibling == row(20));
     assert(players.gamma_weld.rows[0].source_object ==

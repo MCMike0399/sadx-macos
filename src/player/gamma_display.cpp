@@ -97,10 +97,12 @@ void display(Context &context, const TaskHandle &task) {
     if (request == 46 || request == 52)
         walking_sway(context);
     store_walk_phase(context, 0);
-    if (has_event_action(context))
+    if (has_event_action(context)) {
         event_model(context);
-    set_object_callback(context);
-    draw_player_action(context, animation);
+    } else {
+        set_object_callback(context);
+        draw_player_action(context, animation);
+    }
     display_tail(context, offset);
 }
 } // namespace sadx::gamma_display

@@ -178,6 +178,8 @@ struct Context {
     std::int16_t land_candidate_count = 0;
     // Borrowed session collision-entry owner; never a per-callback copy.
     collision_component::EntryState *collision_entries = nullptr;
+    // NOTSA: source logic loop count advances the event action timer.
+    std::function<std::int32_t()> logic_increment = {};
 };
 } // namespace sadx::gamma_selection
 

@@ -198,7 +198,6 @@ bool has_event_action(Context &context) {
     return event_actions::action_head(arena(context), context.primary) != nullptr;
 }
 [[noreturn]] void walking_sway(Context &) { missing("native_gamma_display_walking_sway"); }
-[[noreturn]] void event_model(Context &) { missing("native_gamma_display_event_animation"); }
 [[noreturn]] void hidden_tail(Context &) { missing("native_gamma_display_hidden_tail"); }
 void set_object_callback(Context &context) { context.callback(); }
 void draw_player_action(Context &context, std::uint16_t animation) {
@@ -362,6 +361,83 @@ void draw_generated_action(Context &context, float frame) {
     }
     MotionView motion(**action.motion, arena(context));
     submit(context, static_cast<ObjectId>(*action.object->id), &motion, frame);
+}
+namespace {
+// eventwk +0x3c is the same action timer event_actions clears; the source reads
+// it as the current event action frame and advances it by loop*speed.
+constexpr unsigned kEventActionTimer = 60;
+float event_action_frame(Context &context) {
+    const auto event = event_actions::event_work(arena(context), context.primary);
+    float value;
+    if (!arena(context).read(event, kEventActionTimer, &value, sizeof(value)))
+        missing("native_gamma_display_event_timer");
+    return value;
+}
+void store_event_action_frame(Context &context, float value) {
+    const auto event = event_actions::event_work(arena(context), context.primary);
+    if (!arena(context).write(event, kEventActionTimer, &value, sizeof(value)))
+        missing("native_gamma_display_event_timer");
+}
+// NOTSA: event frame update. A follow-up node or one-shot
+// completion is not reached by this looping PLON action and stays a named stop.
+void advance_event_action(Context &context, PlayerEventActionNode &head,
+                          std::uint32_t frame_count) {
+    if (!context.owner.logic_increment)
+        missing("native_gamma_display_event_loop_count");
+    const auto loop = context.owner.logic_increment();
+    auto accumulator = (fidelity::ExactFloat::integer(context.arithmetic(), loop) * head.speed) +
+                       event_action_frame(context);
+    if ((static_cast<std::uint8_t>(head.mode) & 1U) != 0) {
+        const auto comparison = accumulator.compare(static_cast<float>(frame_count));
+        if (comparison != X87Comparison::less && comparison != X87Comparison::unordered) {
+            if (event_actions::next_action(arena(context), &head) != nullptr)
+                missing("native_gamma_display_event_next_action");
+            accumulator = accumulator - static_cast<float>(frame_count);
+        }
+    } else {
+        const auto comparison = accumulator.compare(static_cast<float>(frame_count) - 1.0f);
+        if (comparison == X87Comparison::greater)
+            missing("native_gamma_display_event_complete");
+    }
+    store_event_action_frame(context, accumulator.rounded());
+}
+} // namespace
+// NOTSA: source E102Display event-action branch. A non-empty eventwk action
+// list draws the listed action instead of the player table action.
+void event_model(Context &context) {
+    if (!animated_model::drawing_enabled(context.draw_state()))
+        return;
+    auto &memory = arena(context);
+    auto *head = event_actions::action_head(memory, context.primary);
+    if (!head)
+        return;
+    // The source selects the event action's own texture list before the pose.
+    if (head->textures)
+        context.owner.rendering.output().select_texture_list(*head->textures);
+    // 417fb0 selects the light palette while the event pose draws, then resets it.
+    select_palette(context, 4);
+    // The reached PLON action carries link_frames 0; blending is not reached.
+    if (head->link_frames != 0)
+        missing("native_gamma_display_event_blend");
+    if (!context.owner.players.gamma_motion_assets)
+        missing("native_gamma_display_event_assets");
+    const auto &resources = context.owner.players.gamma_motion_assets->resources();
+    const auto motion = resources.motions.find(static_cast<std::size_t>(head->action.motion));
+    if (motion == resources.motions.end())
+        missing("native_gamma_display_event_motion");
+    if (!head->action.object)
+        missing("native_gamma_display_event_object");
+    {
+        // NOTSA: the reached single-action pose uses the shared animated-model
+        // owner on the same event object, motion and frame. The source's
+        // EPJoinVertexes welding and late_ActionEx queued DrawModelEx entry are
+        // not recovered and remain explicit pending owners.
+        MotionView view(motion->second, resources);
+        submit(context, head->action.object, &view, event_action_frame(context));
+    }
+    advance_event_action(context, *head, motion->second.frame_count);
+    select_palette(context, 0);
+    draw_display_arm(context);
 }
 void clear_object_callback(Context &context) {
     render_snapshot::set_object_callback(context.render_state().saved,

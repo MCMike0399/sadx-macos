@@ -1884,3 +1884,12 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/gamma-next-action-frontier-final/result.json is exit 1, frame 1334, stop native_gamma_display_event_animation and screenshot c86ac042. The harness pins Gamma mode one, which the transition now changes to PLON, so semantic_state_passed is false even though every other semantic field matches.
 * Limits: no full gate, push or judge-manifest edit. The display event-model body, the other jump-table entries and the nonzero event-move callee stay named seams.
 * Next: recover the Gamma display event-animation model so the frame-1334 common tail passes.
+
+### 2026-11-30 — Gamma display event-action branch (J/S, no gate)
+
+* Outcome: E102Display's non-empty event-action branch now draws. The private-asset CharacterSelect frontier moves from native_gamma_display_event_animation to native_big_unrecovered_mode, still exit 1 at frame 1334 with screenshot c86ac042; Big now reaches MD_BIG_PLON 14 and Gamma status clears.
+* Source: 0x480045 reads eventwk.action.list; null takes the ordinary renderer (0x4800aa, callback 47f990 plus table or generated action), non-null runs 47ef40 then 417fb0(primary,4). The reached PLON node has link_frames 0, so 47ef40 returns without blending and 417fb0 takes the single-action path.
+* Changed: display() now dispatches the ordinary renderer only on an empty list; event_model selects the event texture list, palette 4, draws the event object and motion through the shared animated-model owner, advances the event timer by loop count times speed with the source odd-mode wrap, resets palette 0, then draws the shared arm. The arm moved into draw_display_arm used by both bodies. The logic increment is borrowed from the session frame mode.
+* Verified: make -j10 build/sadx-native exits 0. native-gamma-display exits 0 at 106 draws and 3060 vertices for the stand path, with 108 PLON event draws and the event timer advancing 0 to 1. gamma-common-tail-binding exits 0. Readability, layers and profile patches exit 0; provenance reports only the inherited amy-rose inventory gap and the guest 0x3b22dc0/1 overlap.
+* Limits: no full gate, push or judge-manifest edit. EPJoinVertexes welding and the late_ActionEx queued DrawModelEx entry are not recovered; the event pose uses the immediate shared animated-model renderer. The blend helper, follow-up node and one-shot completion stay named stops.
+* Next: recover Big MD_BIG_PLON 14, the new frame-1334 stop.
