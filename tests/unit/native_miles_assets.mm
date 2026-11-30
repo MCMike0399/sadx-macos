@@ -4,6 +4,7 @@
 #include "apps/native_miles_actor_assets.hpp"
 #include "apps/native_regular_texture_assets.hpp"
 #include "game/game_mode.hpp"
+#include "runtime/miles_motion.hpp"
 #include "runtime/native_display.hpp"
 #include "runtime/native_session.hpp"
 #include "runtime/native_title_scene.hpp"
@@ -92,6 +93,26 @@ int main(int argc, char **argv) {
                         assets.animation_table->records.at(89).action.status ==
                             animation::ResourceStatus::Unavailable,
                     "constructed row 89 stays explicitly unavailable");
+            // MilesCheckNextAction sub-mode 49 stores PROP mode and request 0x29
+            // (recipe 41). Tails_Jiggle_Main resolves that request's action
+            // object against MILES_OBJECTS rows 0/1, so drive the same owner set
+            // set_motion uses with the frame-1334 request value and prove it
+            // binds the second source row instead of stopping on an unavailable
+            // recipe.
+            const auto &reached = assets.animation_table->records.at(41);
+            require(reached.action.status == animation::ResourceStatus::Loaded &&
+                        reached.action.identity != 0,
+                    "the reached prop request loads its animation action");
+            const native::MilesMotionAssets motion_assets(pack, assets);
+            const auto action = motion_assets.resources().actions.find(reached.action.identity);
+            require(action != motion_assets.resources().actions.end() &&
+                        action->second.object.id &&
+                        *action->second.object.id == assets.jiggle_source_objects[1],
+                    "request 0x29 resolves to the second jiggle source object");
+            require(assets.animation_table->records.at(49).action.status ==
+                            animation::ResourceStatus::Unavailable &&
+                        assets.animation_table->records.at(49).action.identity == 0,
+                    "unreached prop rows stay explicit unavailable boundaries");
             for (unsigned index = 0; index < 136; ++index) {
                 const auto &recipe = assets.recipes[index];
                 const auto &row = assets.animation_table->records.at(index);

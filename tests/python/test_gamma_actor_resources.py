@@ -194,6 +194,33 @@ class GammaResources(unittest.TestCase):
                 self.assertEqual(row['index'], index)
                 self.assertEqual(records[row['object']],
                                  self.dll.unpack('<I', objects + 4 * index)[0])
+            # MilesCheckNextAction sub-mode 49 stores request 0x29, which is
+            # recipe 41. Prove that recipe's declaration closure is imported, its
+            # action object is MILES_OBJECTS row 1 (the second Tails_Jiggle_Main
+            # source row), and every other prop row stays an explicit boundary.
+            prop = miles['prop_closure']
+            self.assertEqual(prop['recipe'], 41)
+            self.assertEqual(prop['declaration'], miles['recipes'][41]['declaration'])
+            self.assertEqual(prop['declaration_marker'], '0x50000140')
+            self.assertEqual(miles['recipes'][41]['status'], 'loaded')
+            self.assertEqual(miles['recipes'][41]['action'], prop['action'])
+            self.assertGreater(prop['action'], 0)
+            self.assertEqual(miles['declarations'][prop['declaration']],
+                             {'index': prop['declaration'], 'status': 'loaded',
+                              'action': prop['action'], 'resource_boundary': None})
+            source_object = self.dll.unpack('<II', int(prop['source_action'], 16))[0]
+            self.assertEqual(source_object, int(prop['source_object'], 16))
+            self.assertEqual(source_object, self.dll.unpack('<I', objects + 4)[0])
+            self.assertEqual(records[miles['jiggle_source_objects'][1]['object']],
+                             source_object)
+            self.assertEqual(miles['recipes'][49]['status'], 'unavailable')
+            self.assertIsNone(miles['recipes'][49]['action'])
+            self.assertIsNotNone(miles['recipes'][49]['resource_boundary'])
+            # The display append keeps the canonical record region byte-identical.
+            data = output.read_bytes()
+            old = bytearray(data[:g.OLD_BYTES])
+            struct.pack_into('<I', old, 8, g.OLD_RECORDS)
+            self.assertEqual(hashlib.sha256(old).hexdigest(), g.OLD_PACK_SHA)
 
     def test_atomic_output_preserves_source_inodes_and_existing_metadata(self):
         with tempfile.TemporaryDirectory() as folder:
