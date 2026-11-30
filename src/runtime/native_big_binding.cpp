@@ -1345,7 +1345,7 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
         player->physics->face_work = face;
     }
     character_initialization_effect::EventFace event_face(unsigned index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         // The executor's event face is playertwp[index]->ewp (taskwk +0x3c).
         if (index >= registry.primary.size() || !registry.primary[index] ||
             index >= registry.tasks.size() || !registry.tasks[index])
@@ -1353,7 +1353,7 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
         const auto &task = registry.tasks[index];
         if (!task->primary_work)
             missing("native_big_effect_event_arena");
-        const auto arena = context.scheduler.work_arena();
+        const auto arena = scheduler.work_arena();
         if (!arena)
             missing("native_big_effect_event_arena");
         const auto event = event_actions::event_work(*arena, task->primary_work);
@@ -1379,10 +1379,10 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
             missing("native_big_effect_face_morph_object");
         std::int16_t node_index = 0;
         try {
-            face_morph::morph_face_objects(object, face, node_index, context.scene.objects,
-                                           context.scene.geometry,
-                                           context.scene.geometry.pack(),
-                                           context.rendering.arithmetic());
+            face_morph::morph_face_objects(object, face, node_index, scene->objects,
+                                           scene->geometry,
+                                           scene->geometry.pack(),
+                                           rendering.arithmetic());
         } catch (const std::exception &) {
             missing("native_big_effect_face_morph");
         }
