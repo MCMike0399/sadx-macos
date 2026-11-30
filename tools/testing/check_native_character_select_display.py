@@ -63,8 +63,12 @@ def semantic_state(state):
             'selection preview or camera retired')
     require(len(state['preview_actors']) == 7, 'selection actor count differs')
     gamma = state['preview_actors'][5]
+    # Gamma stands (mode 1) through frame 1333; at frame 1334 the preview's
+    # SetInputP next-action (smode 12) has run and GammaCheckNextAction entry
+    # 3 (0x48094a) stores MD_E102_PLON (mode 14). Both are source states.
+    expected_gamma_mode = 14 if state['frames'] >= 1334 else 1
     require(gamma and gamma.get('character') == 6 and gamma.get('id') == 2 and
-            gamma.get('mode') == 1 and gamma.get('player_index') == 5 and
+            gamma.get('mode') == expected_gamma_mode and gamma.get('player_index') == 5 and
             not gamma.get('retired'), 'initialized Gamma preview actor missing')
 
 
