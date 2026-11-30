@@ -588,6 +588,9 @@ void TitleScene::display_selection_gamma(TaskScheduler &scheduler, const TaskHan
         texture_views.catalog(scene.session_.character_resources_.loaded()),
         scene.session_.regular_resources_.state(), &texture_services, scene.session_.sprites_,
         scene.session_.character_scene_};
+    // The display borrows the same session InstanceMatrices the exec/weld path uses, so
+    // CalcMMMatrix writes and GetMMMatrix reads stay one canonical owner.
+    context.model_matrices = &scene.session_.model_matrices_;
     context.collision_entries = &scene.session_.collision_entries_;
     if (!scene.session_.lighting_)
         throw flow::UnrecoveredGameFlowCall("native_stage_lighting_tables");
