@@ -6,6 +6,7 @@
 #include "player/selection_player_queries.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/gamma_input_buffer.hpp"
+#include "player/gamma_laser_mode.hpp"
 #include "player/gamma_fan.hpp"
 #include "player/gamma_target_effects.hpp"
 #include "player/gamma_gun_effects.hpp"
@@ -48,6 +49,8 @@ collision_component::Info &collision_info(Context &context, const TaskWorkHandle
     return component->info[record];
 }
 constexpr unsigned kMotionPlayerField = 0, kCollisionField = 56, kFreeWorkField = 124;
+// NOTSA: the E102WK sixteen-word input history shared with update_laser_targets.
+constexpr unsigned kLaserHistory = 0x1f4;
 } // namespace
 State &state(Context &context) { return context.players.gamma; }
 CurrentView current(Context &context) {
@@ -210,8 +213,40 @@ TaskWorkHandle allocate_zero(Context &context, unsigned count, unsigned bytes) {
     return allocation.work;
 }
 // NOTSA: native boundary for GammaUpdateLaserMode; source seam declared in the Gamma core.
-void update_laser_mode(Context &, const TaskWorkHandle &, std::uint8_t, bool) {
-    missing("native_gamma_update_laser_mode");
+void update_laser_mode(Context &context, const TaskWorkHandle &work, std::uint8_t index,
+                       bool mode_three) {
+    if (!work || work->released()) missing("native_gamma_null_E102WK_laser_mode");
+    if (!context.normalized_input) missing("native_gamma_normalized_input_owner");
+    if (index >= context.normalized_input->size())
+        missing("native_gamma_normalized_input_slot");
+    struct Access final : gamma_laser_mode::Services {
+        Context &context;
+        const TaskWorkHandle &work;
+        Access(Context &context, const TaskWorkHandle &work) : context(context), work(work) {}
+        std::uint32_t read_slot(unsigned slot) override {
+            std::uint32_t bits;
+            if (!arena(context).read(work, kLaserHistory + 4 * slot, &bits, sizeof(bits)))
+                missing("native_gamma_laser_history_read");
+            return bits;
+        }
+        void write_slot(unsigned slot, std::uint32_t bits) override {
+            if (!arena(context).write(work, kLaserHistory + 4 * slot, &bits, sizeof(bits)))
+                missing("native_gamma_laser_history_store");
+        }
+        std::array<std::uint32_t, 2> current_input(std::int32_t player) override {
+            std::array<std::uint32_t, 2> pair{};
+            std::memcpy(pair.data(), &(*context.normalized_input)[static_cast<unsigned>(player)],
+                        sizeof(pair));
+            return pair;
+        }
+        void store_delayed_input(std::int32_t player, std::uint32_t angle_bits,
+                                 std::uint32_t magnitude_bits) override {
+            const std::array<std::uint32_t, 2> pair{angle_bits, magnitude_bits};
+            std::memcpy(&(*context.normalized_input)[static_cast<unsigned>(player)], pair.data(),
+                        sizeof(pair));
+        }
+    } access(context, work);
+    gamma_laser_mode::update(access, index, mode_three);
 }
 // NOTSA: native boundary for CheckEditMode; source seam declared in the Gamma core.
 std::int32_t check_edit_mode(Context &context) {

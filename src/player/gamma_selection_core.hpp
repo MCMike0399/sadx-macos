@@ -114,7 +114,8 @@ void bind_weld_table(Context &, const Player &);
 std::int32_t event_cancel(Context &);
 // STUB: SONIC 0x426690 IsTimeZero
 std::uint8_t is_time_zero(Context &);
-// STUB: SONIC 0x4c3780 GammaUpdateLaserMode
+// NOTSA: binds the recovered gamma_laser_mode core to the E102WK history and
+// the shared NormalizedAnalogs owner.
 void update_laser_mode(Context &, const TaskWorkHandle &, std::uint8_t index, bool mode_three);
 // NOTSA: CheckEditMode binding borrows the native owners or calls the reference.
 std::int32_t check_edit_mode(Context &);

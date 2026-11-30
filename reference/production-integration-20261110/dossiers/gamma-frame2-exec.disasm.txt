@@ -1,0 +1,454 @@
+# Gamma repeated exec update evidence (sonic.exe 6b0937ca...).
+# Tool: /opt/homebrew/opt/llvm/bin/llvm-objdump -d --x86-asm-syntax=intel
+# GammaMain 0x483430-0x4841cf ; GammaUpdateLaserMode 0x4c3780-0x4c386c
+# GammaProcessAction 0x481460 (entry prefix + jump table 0x483344) ; GammaUpdateActionState 0x47fb90-0x47fc53
+
+## GammaMain entry through mode dispatch
+
+00401000 <.text>:
+  483430: 83 ec 08                     	sub	esp, 0x8
+  483433: 8b 44 24 0c                  	mov	eax, dword ptr [esp + 0xc]
+  483437: 53                           	push	ebx
+  483438: 8b 58 24                     	mov	ebx, dword ptr [eax + 0x24]
+  48343b: 55                           	push	ebp
+  48343c: 8b 2b                        	mov	ebp, dword ptr [ebx]
+  48343e: 57                           	push	edi
+  48343f: 8b 78 20                     	mov	edi, dword ptr [eax + 0x20]
+  483442: a0 40 3c c5 03               	mov	al, byte ptr [0x3c53c40]
+  483447: 89 5c 24 0c                  	mov	dword ptr [esp + 0xc], ebx
+  48344b: c7 44 24 10 00 00 00 00      	mov	dword ptr [esp + 0x10], 0x0
+  483453: 89 3d 60 df ab 03            	mov	dword ptr [0x3abdf60], edi
+  483459: 89 2d 64 df ab 03            	mov	dword ptr [0x3abdf64], ebp
+  48345f: a2 41 3c c5 03               	mov	byte ptr [0x3c53c41], al
+  483464: c6 05 40 3c c5 03 00         	mov	byte ptr [0x3c53c40], 0x0
+  48346b: e8 90 c6 fa ff               	call	0x42fb00 <.text+0x2eb00>
+  483470: f7 d8                        	neg	eax
+  483472: 1a c0                        	sbb	al, al
+  483474: fe c0                        	inc	al
+  483476: a2 18 3b c5 03               	mov	byte ptr [0x3c53b18], al
+  48347b: e8 10 32 fa ff               	call	0x426690 <.text+0x25690>
+  483480: 33 c9                        	xor	ecx, ecx
+  483482: 66 8b 4f 04                  	mov	cx, word ptr [edi + 0x4]
+  483486: f6 c1 20                     	test	cl, 0x20
+  483489: a2 42 3c c5 03               	mov	byte ptr [0x3c53c42], al
+  48348e: 74 3a                        	je	0x4834ca <.text+0x824ca>
+  483490: d9 43 08                     	fld	dword ptr [ebx + 0x8]
+  483493: d8 1d 2c cb 7d 00            	fcomp	dword ptr [0x7dcb2c]
+  483499: df e0                        	fnstsw	ax
+  48349b: f6 c4 41                     	test	ah, 0x41
+  48349e: 7a 2a                        	jp	0x4834ca <.text+0x824ca>
+  4834a0: 8b 47 38                     	mov	eax, dword ptr [edi + 0x38]
+  4834a3: 83 c9 02                     	or	ecx, 0x2
+  4834a6: 66 89 4f 04                  	mov	word ptr [edi + 0x4], cx
+  4834aa: 8b 88 9c 00 00 00            	mov	ecx, dword ptr [eax + 0x9c]
+  4834b0: 8b 51 20                     	mov	edx, dword ptr [ecx + 0x20]
+  4834b3: 8b 4a 14                     	mov	ecx, dword ptr [edx + 0x14]
+  4834b6: 89 4f 14                     	mov	dword ptr [edi + 0x14], ecx
+  4834b9: 8b 90 9c 00 00 00            	mov	edx, dword ptr [eax + 0x9c]
+  4834bf: 8b 42 20                     	mov	eax, dword ptr [edx + 0x20]
+  4834c2: 8b 48 1c                     	mov	ecx, dword ptr [eax + 0x1c]
+  4834c5: 89 4f 1c                     	mov	dword ptr [edi + 0x1c], ecx
+  4834c8: eb 07                        	jmp	0x4834d1 <.text+0x824d1>
+  4834ca: 83 e1 fd                     	and	ecx, -0x3
+  4834cd: 66 89 4f 04                  	mov	word ptr [edi + 0x4], cx
+  4834d1: 85 ed                        	test	ebp, ebp
+  4834d3: 56                           	push	esi
+  4834d4: 74 53                        	je	0x483529 <.text+0x82529>
+  4834d6: 8b 45 7c                     	mov	eax, dword ptr [ebp + 0x7c]
+  4834d9: 8a 08                        	mov	cl, byte ptr [eax]
+  4834db: 33 d2                        	xor	edx, edx
+  4834dd: 80 f9 03                     	cmp	cl, 0x3
+  4834e0: 0f b6 4f 08                  	movzx	ecx, byte ptr [edi + 0x8]
+  4834e4: 0f 94 c2                     	sete	dl
+  4834e7: 89 44 24 14                  	mov	dword ptr [esp + 0x14], eax
+  4834eb: 52                           	push	edx
+  4834ec: 51                           	push	ecx
+  4834ed: 50                           	push	eax
+  4834ee: e8 8d 02 04 00               	call	0x4c3780 <.text+0xc2780>
+  4834f3: 83 c4 0c                     	add	esp, 0xc
+  4834f6: e8 f5 23 fa ff               	call	0x4258f0 <.text+0x248f0>
+  4834fb: 85 c0                        	test	eax, eax
+  4834fd: 74 05                        	je	0x483504 <.text+0x82504>
+  4834ff: c6 07 3c                     	mov	byte ptr [edi], 0x3c
+  483502: eb 25                        	jmp	0x483529 <.text+0x82529>
+  483504: 80 3f 33                     	cmp	byte ptr [edi], 0x33
+  483507: 74 20                        	je	0x483529 <.text+0x82529>
+  483509: 8b 54 24 10                  	mov	edx, dword ptr [esp + 0x10]
+  48350d: 8b 44 24 1c                  	mov	eax, dword ptr [esp + 0x1c]
+  483511: 55                           	push	ebp
+  483512: 52                           	push	edx
+  483513: 50                           	push	eax
+  483514: e8 47 df ff ff               	call	0x481460 <.text+0x80460>
+  483519: 83 c4 0c                     	add	esp, 0xc
+  48351c: 8b dd                        	mov	ebx, ebp
+  48351e: 8b f7                        	mov	esi, edi
+  483520: e8 6b c6 ff ff               	call	0x47fb90 <.text+0x7eb90>
+  483525: 8b 5c 24 10                  	mov	ebx, dword ptr [esp + 0x10]
+  483529: 8b 47 38                     	mov	eax, dword ptr [edi + 0x38]
+  48352c: 85 c0                        	test	eax, eax
+  48352e: 0f 84 96 00 00 00            	je	0x4835ca <.text+0x825ca>
+  483534: f6 45 07 80                  	test	byte ptr [ebp + 0x7], -0x80
+  483538: 8b 70 0c                     	mov	esi, dword ptr [eax + 0xc]
+  48353b: 74 09                        	je	0x483546 <.text+0x82546>
+  48353d: b8 03 00 00 00               	mov	eax, 0x3
+  483542: 8b c8                        	mov	ecx, eax
+  483544: eb 12                        	jmp	0x483558 <.text+0x82558>
+  483546: 80 3f 35                     	cmp	byte ptr [edi], 0x35
+  483549: 75 09                        	jne	0x483554 <.text+0x82554>
+  48354b: 33 c0                        	xor	eax, eax
+  48354d: b9 01 00 00 00               	mov	ecx, 0x1
+  483552: eb 04                        	jmp	0x483558 <.text+0x82558>
+  483554: 33 c0                        	xor	eax, eax
+  483556: 33 c9                        	xor	ecx, ecx
+  483558: 8a 56 03                     	mov	dl, byte ptr [esi + 0x3]
+  48355b: 80 e2 fc                     	and	dl, -0x4
+  48355e: 24 03                        	and	al, 0x3
+  483560: 0a d0                        	or	dl, al
+  483562: 80 e2 f3                     	and	dl, -0xd
+  483565: 80 e1 03                     	and	cl, 0x3
+  483568: c0 e1 02                     	shl	cl, 0x2
+  48356b: 0a d1                        	or	dl, cl
+  48356d: 88 56 03                     	mov	byte ptr [esi + 0x3], dl
+  483570: 8a 56 33                     	mov	dl, byte ptr [esi + 0x33]
+  483573: 80 e2 fc                     	and	dl, -0x4
+  483576: 0a d0                        	or	dl, al
+  483578: 80 e2 f3                     	and	dl, -0xd
+  48357b: 0a d1                        	or	dl, cl
+  48357d: 88 56 33                     	mov	byte ptr [esi + 0x33], dl
+  483580: 8a 07                        	mov	al, byte ptr [edi]
+  483582: 3c 1f                        	cmp	al, 0x1f
+  483584: 7c 18                        	jl	0x48359e <.text+0x8259e>
+  483586: 3c 28                        	cmp	al, 0x28
+  483588: 7f 14                        	jg	0x48359e <.text+0x8259e>
+  48358a: 3c 23                        	cmp	al, 0x23
+  48358c: 74 10                        	je	0x48359e <.text+0x8259e>
+  48358e: 3c 24                        	cmp	al, 0x24
+  483590: 74 0c                        	je	0x48359e <.text+0x8259e>
+  483592: c7 85 10 01 00 00 00 00 20 41	mov	dword ptr [ebp + 0x110], 0x41200000
+  48359c: eb 0a                        	jmp	0x4835a8 <.text+0x825a8>
+  48359e: c7 85 10 01 00 00 00 00 a8 41	mov	dword ptr [ebp + 0x110], 0x41a80000
+  4835a8: 80 3f 38                     	cmp	byte ptr [edi], 0x38
+  4835ab: 75 0e                        	jne	0x4835bb <.text+0x825bb>
+  4835ad: 8b 47 38                     	mov	eax, dword ptr [edi + 0x38]
+  4835b0: 8b 40 0c                     	mov	eax, dword ptr [eax + 0xc]
+  4835b3: 8b 48 64                     	mov	ecx, dword ptr [eax + 0x64]
+  4835b6: 83 e1 ef                     	and	ecx, -0x11
+  4835b9: eb 0c                        	jmp	0x4835c7 <.text+0x825c7>
+  4835bb: 8b 4f 38                     	mov	ecx, dword ptr [edi + 0x38]
+  4835be: 8b 41 0c                     	mov	eax, dword ptr [ecx + 0xc]
+  4835c1: 8b 48 64                     	mov	ecx, dword ptr [eax + 0x64]
+  4835c4: 83 c9 10                     	or	ecx, 0x10
+  4835c7: 89 48 64                     	mov	dword ptr [eax + 0x64], ecx
+  4835ca: 0f be 07                     	movsx	eax, byte ptr [edi]
+  4835cd: 83 f8 3b                     	cmp	eax, 0x3b
+  4835d0: 0f 87 a5 0a 00 00            	ja	0x48407b <.text+0x8307b>
+  4835d6: ff 24 85 d0 41 48 00         	jmp	dword ptr [4*eax + 0x4841d0]
+  4835dd: 0f b6 57 08                  	movzx	edx, byte ptr [edi + 0x8]
+
+## GammaMain jump table 0x4841d0 (mode -> target), mode 1 = 0x4837b4
+0 0x4835dd
+1 0x4837b4
+2 0x4837f6
+3 0x4839ab
+4 0x4839d6
+5 0x483acb
+6 0x483ad8
+7 0x483af9
+8 0x483b87
+9 0x483b94
+10 0x483c02
+11 0x483b87
+12 0x483b87
+13 0x483c0f
+14 0x48407b
+15 0x484050
+16 0x483c24
+17 0x484050
+18 0x483c4c
+19 0x483c73
+20 0x483c5e
+21 0x483b87
+22 0x483d35
+23 0x483d88
+24 0x483acb
+25 0x483ad8
+26 0x483e0c
+27 0x483e42
+28 0x483e7a
+29 0x4837b4
+30 0x48407b
+31 0x483887
+32 0x483cd5
+33 0x4838f8
+34 0x483d05
+35 0x483a2f
+36 0x483a2f
+37 0x483a6b
+38 0x483dca
+39 0x483b87
+40 0x483b87
+41 0x483ebc
+42 0x483ecd
+43 0x483f2f
+44 0x483fb7
+45 0x483fce
+46 0x483fec
+47 0x484016
+48 0x484016
+49 0x48403e
+50 0x48407b
+51 0x48403e
+52 0x48407b
+53 0x48407b
+54 0x483e8a
+55 0x484050
+56 0x484050
+57 0x484050
+58 0x484050
+59 0x484033
+
+## GammaUpdateLaserMode 0x4c3780
+
+00401000 <.text>:
+  4c3780: 8b 44 24 04                  	mov	eax, dword ptr [esp + 0x4]
+  4c3784: 8b 88 fc 01 00 00            	mov	ecx, dword ptr [eax + 0x1fc]
+  4c378a: 8b 90 00 02 00 00            	mov	edx, dword ptr [eax + 0x200]
+  4c3790: 89 88 f4 01 00 00            	mov	dword ptr [eax + 0x1f4], ecx
+  4c3796: 8b 88 04 02 00 00            	mov	ecx, dword ptr [eax + 0x204]
+  4c379c: 89 90 f8 01 00 00            	mov	dword ptr [eax + 0x1f8], edx
+  4c37a2: 8b 90 08 02 00 00            	mov	edx, dword ptr [eax + 0x208]
+  4c37a8: 89 88 fc 01 00 00            	mov	dword ptr [eax + 0x1fc], ecx
+  4c37ae: 8b 88 0c 02 00 00            	mov	ecx, dword ptr [eax + 0x20c]
+  4c37b4: 89 90 00 02 00 00            	mov	dword ptr [eax + 0x200], edx
+  4c37ba: 8b 90 10 02 00 00            	mov	edx, dword ptr [eax + 0x210]
+  4c37c0: 89 88 04 02 00 00            	mov	dword ptr [eax + 0x204], ecx
+  4c37c6: 8b 88 14 02 00 00            	mov	ecx, dword ptr [eax + 0x214]
+  4c37cc: 89 90 08 02 00 00            	mov	dword ptr [eax + 0x208], edx
+  4c37d2: 8b 90 18 02 00 00            	mov	edx, dword ptr [eax + 0x218]
+  4c37d8: 89 88 0c 02 00 00            	mov	dword ptr [eax + 0x20c], ecx
+  4c37de: 8b 88 1c 02 00 00            	mov	ecx, dword ptr [eax + 0x21c]
+  4c37e4: 89 90 10 02 00 00            	mov	dword ptr [eax + 0x210], edx
+  4c37ea: 8b 90 20 02 00 00            	mov	edx, dword ptr [eax + 0x220]
+  4c37f0: 89 88 14 02 00 00            	mov	dword ptr [eax + 0x214], ecx
+  4c37f6: 8b 88 24 02 00 00            	mov	ecx, dword ptr [eax + 0x224]
+  4c37fc: 89 90 18 02 00 00            	mov	dword ptr [eax + 0x218], edx
+  4c3802: 8b 90 28 02 00 00            	mov	edx, dword ptr [eax + 0x228]
+  4c3808: 89 88 1c 02 00 00            	mov	dword ptr [eax + 0x21c], ecx
+  4c380e: 8b 88 2c 02 00 00            	mov	ecx, dword ptr [eax + 0x22c]
+  4c3814: 89 90 20 02 00 00            	mov	dword ptr [eax + 0x220], edx
+  4c381a: 8b 90 30 02 00 00            	mov	edx, dword ptr [eax + 0x230]
+  4c3820: 89 88 24 02 00 00            	mov	dword ptr [eax + 0x224], ecx
+  4c3826: 8b 4c 24 08                  	mov	ecx, dword ptr [esp + 0x8]
+  4c382a: 89 90 28 02 00 00            	mov	dword ptr [eax + 0x228], edx
+  4c3830: 8b 14 cd a0 e7 b0 03         	mov	edx, dword ptr [8*ecx + 0x3b0e7a0]
+  4c3837: 89 90 2c 02 00 00            	mov	dword ptr [eax + 0x22c], edx
+  4c383d: 8b 14 cd a4 e7 b0 03         	mov	edx, dword ptr [8*ecx + 0x3b0e7a4]
+  4c3844: 89 90 30 02 00 00            	mov	dword ptr [eax + 0x230], edx
+  4c384a: 8b 54 24 0c                  	mov	edx, dword ptr [esp + 0xc]
+  4c384e: 85 d2                        	test	edx, edx
+  4c3850: 74 1a                        	je	0x4c386c <.text+0xc286c>
+  4c3852: 8b 90 f4 01 00 00            	mov	edx, dword ptr [eax + 0x1f4]
+  4c3858: 89 14 cd a0 e7 b0 03         	mov	dword ptr [8*ecx + 0x3b0e7a0], edx
+  4c385f: 8b 80 f8 01 00 00            	mov	eax, dword ptr [eax + 0x1f8]
+  4c3865: 89 04 cd a4 e7 b0 03         	mov	dword ptr [8*ecx + 0x3b0e7a4], eax
+  4c386c: c3                           	ret
+
+## GammaProcessAction entry prefix and mode-1 chain start 0x481460-0x4815f6
+
+00401000 <.text>:
+  481460: 8b 44 24 04                  	mov	eax, dword ptr [esp + 0x4]
+  481464: 53                           	push	ebx
+  481465: 8b 58 20                     	mov	ebx, dword ptr [eax + 0x20]
+  481468: 55                           	push	ebp
+  481469: 8b 6c 24 14                  	mov	ebp, dword ptr [esp + 0x14]
+  48146d: 8b 4d 7c                     	mov	ecx, dword ptr [ebp + 0x7c]
+  481470: 56                           	push	esi
+  481471: 57                           	push	edi
+  481472: 8b 7c 24 18                  	mov	edi, dword ptr [esp + 0x18]
+  481476: 89 4c 24 1c                  	mov	dword ptr [esp + 0x1c], ecx
+  48147a: e8 31 32 f9 ff               	call	0x4146b0 <.text+0x136b0>
+  48147f: 85 c0                        	test	eax, eax
+  481481: 74 18                        	je	0x48149b <.text+0x8049b>
+  481483: 55                           	push	ebp
+  481484: 57                           	push	edi
+  481485: 8b f3                        	mov	esi, ebx
+  481487: e8 a4 d9 ff ff               	call	0x47ee30 <.text+0x7de30>
+  48148c: 33 d2                        	xor	edx, edx
+  48148e: 8a 53 08                     	mov	dl, byte ptr [ebx + 0x8]
+  481491: 50                           	push	eax
+  481492: 52                           	push	edx
+  481493: e8 88 12 fc ff               	call	0x442720 <.text+0x41720>
+  481498: 83 c4 10                     	add	esp, 0x10
+  48149b: f6 45 07 80                  	test	byte ptr [ebp + 0x7], -0x80
+  48149f: 74 11                        	je	0x4814b2 <.text+0x804b2>
+  4814a1: 66 81 4b 04 00 80            	or	word ptr [ebx + 0x4], 0x8000
+  4814a7: 66 c7 43 06 00 00            	mov	word ptr [ebx + 0x6], 0x0
+  4814ad: e9 80 00 00 00               	jmp	0x481532 <.text+0x80532>
+  4814b2: 66 8b 43 06                  	mov	ax, word ptr [ebx + 0x6]
+  4814b6: 66 85 c0                     	test	ax, ax
+  4814b9: 75 6e                        	jne	0x481529 <.text+0x80529>
+  4814bb: 80 3b 3c                     	cmp	byte ptr [ebx], 0x3c
+  4814be: 74 72                        	je	0x481532 <.text+0x80532>
+  4814c0: 57                           	push	edi
+  4814c1: 8b c5                        	mov	eax, ebp
+  4814c3: 8b cb                        	mov	ecx, ebx
+  4814c5: e8 d6 db ff ff               	call	0x47f0a0 <.text+0x7e0a0>
+  4814ca: 83 c4 04                     	add	esp, 0x4
+  4814cd: 85 c0                        	test	eax, eax
+  4814cf: 74 52                        	je	0x481523 <.text+0x80523>
+  4814d1: 66 81 4b 04 00 80            	or	word ptr [ebx + 0x4], 0x8000
+  4814d7: 33 c0                        	xor	eax, eax
+  4814d9: 66 8b 43 04                  	mov	ax, word ptr [ebx + 0x4]
+  4814dd: 25 00 08 00 00               	and	eax, 0x800
+  4814e2: 66 85 c0                     	test	ax, ax
+  4814e5: 74 15                        	je	0x4814fc <.text+0x804fc>
+  4814e7: 8b 44 24 18                  	mov	eax, dword ptr [esp + 0x18]
+  4814eb: 50                           	push	eax
+  4814ec: 8b fd                        	mov	edi, ebp
+  4814ee: 8b f3                        	mov	esi, ebx
+  4814f0: e8 2b e0 ff ff               	call	0x47f520 <.text+0x7e520>
+  4814f5: 8b 7c 24 1c                  	mov	edi, dword ptr [esp + 0x1c]
+  4814f9: 83 c4 04                     	add	esp, 0x4
+  4814fc: 80 63 05 c6                  	and	byte ptr [ebx + 0x5], -0x3a
+  481500: 33 c0                        	xor	eax, eax
+  481502: 66 8b 45 06                  	mov	ax, word ptr [ebp + 0x6]
+  481506: a8 03                        	test	al, 0x3
+  481508: 74 09                        	je	0x481513 <.text+0x80513>
+  48150a: 83 e0 fc                     	and	eax, -0x4
+  48150d: 66 89 45 06                  	mov	word ptr [ebp + 0x6], ax
+  481511: eb 1f                        	jmp	0x481532 <.text+0x80532>
+  481513: 33 c9                        	xor	ecx, ecx
+  481515: 8a 4b 08                     	mov	cl, byte ptr [ebx + 0x8]
+  481518: 51                           	push	ecx
+  481519: e8 d2 f1 fc ff               	call	0x4506f0 <.text+0x4f6f0>
+  48151e: 83 c4 04                     	add	esp, 0x4
+  481521: eb 0f                        	jmp	0x481532 <.text+0x80532>
+  481523: 80 63 05 7f                  	and	byte ptr [ebx + 0x5], 0x7f
+  481527: eb 09                        	jmp	0x481532 <.text+0x80532>
+  481529: 48                           	dec	eax
+  48152a: 80 63 04 fb                  	and	byte ptr [ebx + 0x4], -0x5
+  48152e: 66 89 43 06                  	mov	word ptr [ebx + 0x6], ax
+  481532: 0f be 03                     	movsx	eax, byte ptr [ebx]
+  481535: 48                           	dec	eax
+  481536: 83 f8 3a                     	cmp	eax, 0x3a
+  481539: 0f 87 e4 02 00 00            	ja	0x481823 <.text+0x80823>
+  48153f: ff 24 85 44 33 48 00         	jmp	dword ptr [4*eax + 0x483344]
+  481546: 8b 54 24 18                  	mov	edx, dword ptr [esp + 0x18]
+  48154a: 52                           	push	edx
+  48154b: 8b fd                        	mov	edi, ebp
+  48154d: 8b f3                        	mov	esi, ebx
+  48154f: e8 1c f3 ff ff               	call	0x480870 <.text+0x7f870>
+  481554: 83 c4 04                     	add	esp, 0x4
+  481557: 85 c0                        	test	eax, eax
+  481559: 0f 85 c4 02 00 00            	jne	0x481823 <.text+0x80823>
+  48155f: 8b 74 24 18                  	mov	esi, dword ptr [esp + 0x18]
+  481563: 56                           	push	esi
+  481564: 8b c5                        	mov	eax, ebp
+  481566: 8b cb                        	mov	ecx, ebx
+  481568: e8 03 f9 ff ff               	call	0x480e70 <.text+0x7fe70>
+  48156d: 83 c4 04                     	add	esp, 0x4
+  481570: 85 c0                        	test	eax, eax
+  481572: 0f 85 ab 02 00 00            	jne	0x481823 <.text+0x80823>
+  481578: 56                           	push	esi
+  481579: 8b c5                        	mov	eax, ebp
+  48157b: e8 b0 f1 ff ff               	call	0x480730 <.text+0x7f730>
+  481580: 83 c4 04                     	add	esp, 0x4
+  481583: 85 c0                        	test	eax, eax
+  481585: 0f 85 98 02 00 00            	jne	0x481823 <.text+0x80823>
+  48158b: 8b c6                        	mov	eax, esi
+  48158d: 50                           	push	eax
+  48158e: 8b f3                        	mov	esi, ebx
+  481590: e8 9b db ff ff               	call	0x47f130 <.text+0x7e130>
+  481595: 83 c4 04                     	add	esp, 0x4
+  481598: 85 c0                        	test	eax, eax
+  48159a: 0f 85 83 02 00 00            	jne	0x481823 <.text+0x80823>
+  4815a0: 8b 74 24 18                  	mov	esi, dword ptr [esp + 0x18]
+  4815a4: 55                           	push	ebp
+  4815a5: 56                           	push	esi
+  4815a6: 53                           	push	ebx
+  4815a7: e8 d4 10 fc ff               	call	0x442680 <.text+0x41680>
+  4815ac: 83 c4 0c                     	add	esp, 0xc
+  4815af: 83 f8 01                     	cmp	eax, 0x1
+  4815b2: 75 0e                        	jne	0x4815c2 <.text+0x805c2>
+  4815b4: c6 03 37                     	mov	byte ptr [ebx], 0x37
+  4815b7: 66 c7 85 24 01 00 00 57 00   	mov	word ptr [ebp + 0x124], 0x57
+  4815c0: eb 2a                        	jmp	0x4815ec <.text+0x805ec>
+  4815c2: c6 44 24 14 01               	mov	byte ptr [esp + 0x14], 0x1
+  4815c7: c6 44 24 15 3a               	mov	byte ptr [esp + 0x15], 0x3a
+  4815cc: 66 c7 44 24 16 5a 00         	mov	word ptr [esp + 0x16], 0x5a
+  4815d3: 8b 4c 24 14                  	mov	ecx, dword ptr [esp + 0x14]
+  4815d7: 51                           	push	ecx
+  4815d8: 55                           	push	ebp
+  4815d9: 56                           	push	esi
+  4815da: 53                           	push	ebx
+  4815db: e8 90 0f fc ff               	call	0x442570 <.text+0x41570>
+  4815e0: 83 c4 10                     	add	esp, 0x10
+  4815e3: 83 f8 01                     	cmp	eax, 0x1
+  4815e6: 0f 84 37 02 00 00            	je	0x481823 <.text+0x80823>
+  4815ec: 6a 00                        	push	0x0
+  4815ee: 6a 00                        	push	0x0
+  4815f0: 53                           	push	ebx
+  4815f1: e8 ca a7 fb ff               	call	0x43bdc0 <.text+0x3adc0>
+
+## GammaUpdateActionState 0x47fb90
+
+00401000 <.text>:
+  47fb90: a0 f8 3b c5 03               	mov	al, byte ptr [0x3c53bf8]
+  47fb95: 84 c0                        	test	al, al
+  47fb97: 57                           	push	edi
+  47fb98: 8b 7b 7c                     	mov	edi, dword ptr [ebx + 0x7c]
+  47fb9b: 0f 84 af 00 00 00            	je	0x47fc50 <.text+0x7ec50>
+  47fba1: 8a 06                        	mov	al, byte ptr [esi]
+  47fba3: 3c 31                        	cmp	al, 0x31
+  47fba5: 0f 84 a5 00 00 00            	je	0x47fc50 <.text+0x7ec50>
+  47fbab: 3c 33                        	cmp	al, 0x33
+  47fbad: 0f 84 9d 00 00 00            	je	0x47fc50 <.text+0x7ec50>
+  47fbb3: a0 42 3c c5 03               	mov	al, byte ptr [0x3c53c42]
+  47fbb8: 84 c0                        	test	al, al
+  47fbba: 0f 84 90 00 00 00            	je	0x47fc50 <.text+0x7ec50>
+  47fbc0: 8a 47 05                     	mov	al, byte ptr [edi + 0x5]
+  47fbc3: 84 c0                        	test	al, al
+  47fbc5: 0f 8f 85 00 00 00            	jg	0x47fc50 <.text+0x7ec50>
+  47fbcb: 66 83 7f 08 3c               	cmp	word ptr [edi + 0x8], 0x3c
+  47fbd0: 7c 7e                        	jl	0x47fc50 <.text+0x7ec50>
+  47fbd2: e8 29 ff fa ff               	call	0x42fb00 <.text+0x2eb00>
+  47fbd7: 83 f8 01                     	cmp	eax, 0x1
+  47fbda: 74 74                        	je	0x47fc50 <.text+0x7ec50>
+  47fbdc: 80 7e 02 03                  	cmp	byte ptr [esi + 0x2], 0x3
+  47fbe0: 74 6e                        	je	0x47fc50 <.text+0x7ec50>
+  47fbe2: 0f be 06                     	movsx	eax, byte ptr [esi]
+  47fbe5: 83 e8 1f                     	sub	eax, 0x1f
+  47fbe8: 74 1b                        	je	0x47fc05 <.text+0x7ec05>
+  47fbea: 83 e8 02                     	sub	eax, 0x2
+  47fbed: 74 0b                        	je	0x47fbfa <.text+0x7ebfa>
+  47fbef: 66 c7 83 24 01 00 00 45 00   	mov	word ptr [ebx + 0x124], 0x45
+  47fbf8: eb 14                        	jmp	0x47fc0e <.text+0x7ec0e>
+  47fbfa: 66 c7 83 24 01 00 00 47 00   	mov	word ptr [ebx + 0x124], 0x47
+  47fc03: eb 09                        	jmp	0x47fc0e <.text+0x7ec0e>
+  47fc05: 66 c7 83 24 01 00 00 46 00   	mov	word ptr [ebx + 0x124], 0x46
+  47fc0e: 33 c0                        	xor	eax, eax
+  47fc10: 8a 46 08                     	mov	al, byte ptr [esi + 0x8]
+  47fc13: c6 06 31                     	mov	byte ptr [esi], 0x31
+  47fc16: 50                           	push	eax
+  47fc17: e8 b4 10 fc ff               	call	0x440cd0 <.text+0x3fcd0>
+  47fc1c: 56                           	push	esi
+  47fc1d: e8 1e 46 fa ff               	call	0x424240 <.text+0x23240>
+  47fc22: a0 18 3b c5 03               	mov	al, byte ptr [0x3c53b18]
+  47fc27: 83 c4 08                     	add	esp, 0x8
+  47fc2a: 84 c0                        	test	al, al
+  47fc2c: 74 13                        	je	0x47fc41 <.text+0x7ec41>
+  47fc2e: 6a 00                        	push	0x0
+  47fc30: 6a 00                        	push	0x0
+  47fc32: 6a 00                        	push	0x0
+  47fc34: 68 a1 05 00 00               	push	0x5a1
+  47fc39: e8 32 41 fa ff               	call	0x423d70 <.text+0x22d70>
+  47fc3e: 83 c4 10                     	add	esp, 0x10
+  47fc41: 80 3f 03                     	cmp	byte ptr [edi], 0x3
+  47fc44: 75 03                        	jne	0x47fc49 <.text+0x7ec49>
+  47fc46: c6 07 04                     	mov	byte ptr [edi], 0x4
+  47fc49: b8 01 00 00 00               	mov	eax, 0x1
+  47fc4e: 5f                           	pop	edi
+  47fc4f: c3                           	ret
+  47fc50: 33 c0                        	xor	eax, eax
+  47fc52: 5f                           	pop	edi
+  47fc53: c3                           	ret

@@ -1,0 +1,56 @@
+"""Exact copy-order and branch faults; each must fail the original judge."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--exe', required=True)
+    parser.add_argument('--output-dir', default='build/gamma-laser-mode/mutants')
+    args = parser.parse_args()
+    destination = ROOT / args.output_dir
+    destination.mkdir(parents=True, exist_ok=True)
+    source = (ROOT / 'src/player/gamma_laser_mode.cpp').read_text()
+    faults = {
+        'shift_one_slot': source.replace('next[slot] = old[slot + 2];',
+                                         'next[slot] = old[slot + 1];'),
+        'append_swapped': source.replace('next[14] = current[0];\n    next[15] = current[1];',
+                                         'next[14] = current[1];\n    next[15] = current[0];'),
+        'writeback_newest': source.replace('services.store_delayed_input(player_index, old[2], old[3]);',
+                                           'services.store_delayed_input(player_index, old[0], old[1]);'),
+        'always_delayed': source.replace('if (mode_three)', 'if (true)'),
+        'wrong_player': source.replace('services.current_input(player_index)',
+                                       'services.current_input(0)'),
+    }
+    results = []
+    for name, changed in faults.items():
+        assert changed != source
+        path = destination / (name + '.cpp')
+        path.write_text(changed)
+        probe = path.with_suffix('.dylib')
+        command = ['xcrun', 'clang++', '-std=c++17', '-O2', '-shared', '-fPIC', '-Isrc',
+                   'tests/probes/native_gamma_laser_mode_probe.cpp', str(path), '-o', str(probe)]
+        build = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        report_path = destination / (name + '.json')
+        run = subprocess.run([sys.executable, 'tools/oracles/verify_original_gamma_laser_mode.py',
+            args.exe, str(probe), '--cases', '64', '--output', str(report_path)],
+            cwd=ROOT, capture_output=True, text=True) if build.returncode == 0 else None
+        report = json.loads(report_path.read_text()) if report_path.exists() else {}
+        caught = (build.returncode == 0 and run is not None and run.returncode == 1
+                  and report.get('mismatch_count', 0) > 0)
+        results.append({'name': name, 'compiled': build.returncode == 0, 'caught': caught,
+                        'mismatch_case_ids': [r['case_id'] for r in report.get('mismatches', [])][:8],
+                        'build_stderr': build.stderr})
+    report = {'mutants': results, 'passed': all(r['caught'] for r in results)}
+    (destination / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
+    print(json.dumps({r['name']: r['caught'] for r in results}))
+    return int(not report['passed'])
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
