@@ -56,6 +56,12 @@ struct AmyChildFake final : sadx::amy_selection::ChildCalls {
     sadx::character_pack::ResourceId root = 0;
     sadx::character_pack::ResourceId last_object = 0, last_model = 0;
     unsigned stores = 0;
+    sadx::NinjaVector speed{};
+    float cosine_value = 1.0f;
+    sadx::X87Context fp{0x37f};
+    unsigned deform_b_calls = 0, trail_c_calls = 0;
+    sadx::character_pack::ResourceId last_source = 0, last_destination = 0;
+    std::int32_t last_angle = 0;
     sadx::amy_selection::ChildPlayer player(std::uint8_t) override {
         return {present, requested};
     }
@@ -68,6 +74,23 @@ struct AmyChildFake final : sadx::amy_selection::ChildCalls {
         last_object = object;
         last_model = model;
         ++stores;
+    }
+    sadx::NinjaVector motion_speed(std::uint8_t) override { return speed; }
+    float cosine(std::int32_t) override { return cosine_value; }
+    sadx::fidelity::Context &arithmetic() override { return fp; }
+    void deform_trail_b(std::uint8_t, sadx::character_pack::ResourceId source,
+                        sadx::character_pack::ResourceId destination,
+                        std::int32_t angle) override {
+        ++deform_b_calls;
+        last_source = source;
+        last_destination = destination;
+        last_angle = angle;
+    }
+    void update_trail_c(std::uint8_t, sadx::character_pack::ResourceId source,
+                        sadx::character_pack::ResourceId destination) override {
+        ++trail_c_calls;
+        last_source = source;
+        last_destination = destination;
     }
 };
 void check_children(sadx::TaskScheduler &scheduler, const sadx::native::AmyActorAssets &assets) {
@@ -115,7 +138,7 @@ void check_children(sadx::TaskScheduler &scheduler, const sadx::native::AmyActor
     auto check_swap = [&](unsigned object_row, unsigned swapped, unsigned original,
                           void (*callback)(TaskScheduler &, const TaskHandle &),
                           void (*destructor)(TaskScheduler &, const TaskHandle &),
-                          const char *seam) {
+                          bool child_b) {
         require(assets.action_objects[0] == assets.root_object,
                 "request zero Stand is bound to the root object");
         {
@@ -185,21 +208,33 @@ void check_children(sadx::TaskScheduler &scheduler, const sadx::native::AmyActor
             calls->root = assets.root_object;
             auto work = std::make_shared<amy_selection::ChildSwapWork>();
             work->object = assets.swap_objects[object_row];
+            work->swapped_model = assets.swap_models[swapped];
+            work->original_model = assets.swap_models[original];
             work->calls = calls;
             task->auxiliary_native_work = work;
-            try {
-                callback(scheduler, task);
-                throw std::runtime_error("swap trail did not fail");
-            } catch (const std::exception &error) {
-                require(std::string(error.what()) == seam, "unexpected swap trail seam");
+            callback(scheduler, task);
+            if (child_b) {
+                require(calls->deform_b_calls == 1 && calls->trail_c_calls == 0,
+                        "child B mode one deforms its trail mesh");
+                require(calls->last_source == work->original_model &&
+                            calls->last_destination == work->swapped_model &&
+                            calls->last_angle == 0,
+                        "child B transforms the original row into the swapped row");
+            } else {
+                require(calls->trail_c_calls == 1 && calls->deform_b_calls == 0,
+                        "child C mode one updates its trail mesh");
+                require(calls->last_source == work->original_model &&
+                            calls->last_destination == work->swapped_model,
+                        "child C steers the original row into the swapped row");
             }
+            require(calls->last_object == work->object &&
+                        calls->last_model == work->swapped_model && calls->stores == 1,
+                    "mode one republishes the swapped model");
             require(static_cast<bool>(scheduler.free_task(task)), "swap trail free");
         }
     };
-    check_swap(0, 1, 0, amy_selection::child_b_task, amy_selection::child_b_destruct,
-               "native_amy_child_b_mode");
-    check_swap(1, 3, 2, amy_selection::child_c_task, amy_selection::child_c_destruct,
-               "native_amy_child_c_mode");
+    check_swap(0, 1, 0, amy_selection::child_b_task, amy_selection::child_b_destruct, true);
+    check_swap(1, 3, 2, amy_selection::child_c_task, amy_selection::child_c_destruct, false);
 }
 } // namespace
 int main(int argc, char **argv) {

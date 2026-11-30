@@ -1,9 +1,13 @@
 #include "engine/animated_model.hpp"
 #include "engine/collision_component.hpp"
+#include "engine/model_matrices.hpp"
 #include "engine/render_state_snapshot.hpp"
 #include "game/editor_state.hpp"
 #include "game/game_mode.hpp"
+#include "math/ninja_sine_table.hpp"
 #include "player/animation/animation_native_access.hpp"
+#include "player/model_motion_matrices.hpp"
+#include "player/model_motion_source.hpp"
 #include "player/character_initialization_effect.hpp"
 #include "player/event_face.hpp"
 #include "player/face_morph.hpp"
@@ -1432,8 +1436,12 @@ void character_shadow(Context &context, Primary task, const Player &player) {
 struct AmyEffectCalls final : character_initialization_effect::Calls {
     native::PlayerSystem &players;
     character_pack::SceneState *scene;
+    TaskScheduler &scheduler;
+    bootstrap::State &bootstrap;
+    native::Display &rendering;
     explicit AmyEffectCalls(Context &context)
-        : players(context.players), scene(&context.scene), context(context) {}
+        : players(context.players), scene(&context.scene), scheduler(context.scheduler),
+          bootstrap(context.bootstrap), rendering(context.rendering) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
         const auto &objects = actor_assets().effect_objects;
         if (index < 30 || index > 32)
@@ -1456,7 +1464,7 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
     void update_event_face(unsigned index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         // The effect executor indexes playertwp and reads its +0x3c event work,
         // so borrow the player's primary task work, not the playerwk allocation.
         if (index >= registry.primary.size() || !registry.primary[index] ||
@@ -1465,7 +1473,7 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
         const auto &task = registry.tasks[index];
         if (!task->primary_work)
             missing("native_amy_effect_event_arena");
-        const auto arena = context.scheduler.work_arena();
+        const auto arena = scheduler.work_arena();
         if (!arena)
             missing("native_amy_effect_event_arena");
         const auto event = event_actions::event_work(*arena, task->primary_work);
@@ -1474,7 +1482,7 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
         event_face::Work work;
         if (!arena->read(event, kEventFaceOffset, &work, sizeof(work)))
             missing("native_amy_effect_event_face");
-        event_face::PinnedServices services{&context.bootstrap.random_seed};
+        event_face::PinnedServices services{&bootstrap.random_seed};
         event_face::update(work, services);
         if (!arena->write(event, kEventFaceOffset, &work, sizeof(work)))
             missing("native_amy_effect_event_face");
@@ -1490,7 +1498,7 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
         player->physics->face_work = face;
     }
     character_initialization_effect::EventFace event_face(unsigned index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         // The executor's event face is playertwp[index]->ewp (taskwk +0x3c).
         if (index >= registry.primary.size() || !registry.primary[index] ||
             index >= registry.tasks.size() || !registry.tasks[index])
@@ -1498,7 +1506,7 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
         const auto &task = registry.tasks[index];
         if (!task->primary_work)
             missing("native_amy_effect_event_arena");
-        const auto arena = context.scheduler.work_arena();
+        const auto arena = scheduler.work_arena();
         if (!arena)
             missing("native_amy_effect_event_arena");
         const auto event = event_actions::event_work(*arena, task->primary_work);
@@ -1524,10 +1532,10 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
             missing("native_amy_effect_face_morph_object");
         std::int16_t node_index = 0;
         try {
-            face_morph::morph_face_objects(object, face, node_index, context.scene.objects,
-                                           context.scene.geometry,
-                                           context.scene.geometry.pack(),
-                                           context.rendering.arithmetic());
+            face_morph::morph_face_objects(object, face, node_index, scene->objects,
+                                           scene->geometry,
+                                           scene->geometry.pack(),
+                                           rendering.arithmetic());
         } catch (const std::exception &) {
             missing("native_amy_effect_face_morph");
         }
@@ -1540,15 +1548,17 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
         return *players.amy_assets;
     }
     static constexpr std::uint32_t kEventFaceOffset = 0x5c;
-    Context &context;
 };
 // NOTSA: children B and C read the player's requested action and compare its
 // bound object to the AMY_OBJECTS[0] root before swapping one object's model.
 struct AmyChildCalls final : ChildCalls {
     native::PlayerSystem &players;
     character_pack::SceneState *scene;
+    native::Display &rendering;
+    model_matrices::State *model_matrices;
     explicit AmyChildCalls(Context &context)
-        : players(context.players), scene(&context.scene) {}
+        : players(context.players), scene(&context.scene), rendering(context.rendering),
+          model_matrices(context.model_matrices) {}
     ChildPlayer player(std::uint8_t index) override {
         auto &registry = players.registry;
         if (index >= registry.primary.size())
@@ -1575,12 +1585,169 @@ struct AmyChildCalls final : ChildCalls {
             missing("native_amy_child_scene");
         scene->objects.object(object).model = model;
     }
+    NinjaVector motion_speed(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.motion.size() || !registry.motion[index])
+            missing("native_amy_child_motion_speed");
+        const auto &speed = registry.motion[index]->motion.speed;
+        return {speed.x, speed.y, speed.z};
+    }
+    float cosine(std::int32_t angle) override {
+        return NinjaMath(ninja_sine_table(), rendering.arithmetic()).cos(angle);
+    }
+    fidelity::Context &arithmetic() override { return rendering.arithmetic(); }
+    // NOTSA: AmyChildTaskB's inline point loop. AMY_MODELS row 1 is the source
+    // mesh and row 2 the deformed copy; the two Z rotations use the whole and
+    // half stored angle. Only points inside the two source regions move.
+    void deform_trail_b(std::uint8_t, character_pack::ResourceId source,
+                        character_pack::ResourceId destination, std::int32_t angle) override {
+        if (!scene)
+            missing("native_amy_child_b_scene");
+        auto &geometry = scene->geometry;
+        const auto descriptor = geometry.model(source);
+        const auto target = geometry.model(destination);
+        if (!descriptor.points || !target.points)
+            missing("native_amy_child_b_points");
+        auto &source_words = geometry.vector_words(descriptor.points);
+        auto &destination_words = geometry.vector_words(target.points);
+        const auto count = descriptor.vertex_count;
+        if (static_cast<std::size_t>(count) * 3 > source_words.size() ||
+            static_cast<std::size_t>(count) * 3 > destination_words.size())
+            missing("native_amy_child_b_point_extent");
+        auto &primitives = rendering.matrix_primitives();
+        auto &fp = rendering.arithmetic();
+        NinjaMatrix full = primitives.unit_matrix();
+        if (angle != 0)
+            primitives.rotate_z(full, angle, fp);
+        const auto half_angle = angle >> 1;
+        NinjaMatrix half = primitives.unit_matrix();
+        if (half_angle != 0)
+            primitives.rotate_z(half, half_angle, fp);
+        for (std::uint32_t vertex = 0; vertex < count; ++vertex) {
+            const auto x = point_word(source_words, vertex, 0);
+            const auto y = point_word(source_words, vertex, 1);
+            const auto z = point_word(source_words, vertex, 2);
+            const auto region = amy_trails::child_b_region(x, y, z, fp);
+            if (region == amy_trails::ChildBRegion::none)
+                continue;
+            const auto pivot = amy_trails::child_b_pivot(region);
+            const NinjaMatrix &matrix =
+                region == amy_trails::ChildBRegion::full_angle ? full : half;
+            const NinjaVector input{
+                (fidelity::ExactFloat(fp, x) + pivot.x).rounded(),
+                (fidelity::ExactFloat(fp, y) + pivot.y).rounded(), z};
+            NinjaVector output{};
+            const auto transform = primitives.calculate_vector(matrix, input, output, fp);
+            if (!transform)
+                missing("native_amy_child_b_transform");
+            output.x = (fidelity::ExactFloat(fp, output.x) - pivot.x).rounded();
+            output.y = (fidelity::ExactFloat(fp, output.y) - pivot.y).rounded();
+            write_point(destination_words, vertex, output);
+        }
+    }
+    // NOTSA: AmyChildTaskC's afterimage point trail. CalcMMMatrix samples the
+    // requested PL_ACTION at the player animation frame up to node 62; the four
+    // recovered node positions are the falloff references the source reads.
+    void update_trail_c(std::uint8_t index, character_pack::ResourceId source,
+                        character_pack::ResourceId destination) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_amy_child_c_player_allocation");
+        auto &player = registry.players[index];
+        if (!player->physics)
+            missing("native_amy_child_c_player_physics");
+        auto &body = *player->physics;
+        animation::View view{body, {}};
+        auto fields = animation::detail::NativeAccess{}.state(view);
+        const auto &table =
+            animation::detail::NativeAccess{}.table(view, animation::Phase::None);
+        if (!fields.requested || !fields.frame)
+            missing("native_amy_child_c_animation_frame");
+        const auto found = table.records.find(*fields.requested);
+        if (found == table.records.end())
+            missing("native_amy_child_c_animation_row");
+        if (found->second.action.status != animation::ResourceStatus::Loaded)
+            missing("native_amy_child_c_animation_action");
+        if (!players.amy_motion_assets)
+            missing("native_amy_child_c_motion_assets");
+        const auto &resources = players.amy_motion_assets->resources();
+        const auto action = resources.actions.find(found->second.action.identity);
+        if (action == resources.actions.end())
+            missing("native_amy_child_c_action_resource");
+        if (!scene)
+            missing("native_amy_child_c_scene");
+        if (!model_matrices)
+            missing("native_amy_child_c_model_matrices");
+        auto &primitives = rendering.matrix_primitives();
+        auto &fp = rendering.arithmetic();
+        model_matrices::NativeMotionSource motion(action->second, resources, scene->objects);
+        NinjaMatrix node_62{};
+        (void)model_matrices::calculate(*model_matrices, primitives, motion,
+                                        &primitives.unit_matrix(), *fields.frame, 62U, &node_62,
+                                        fp);
+        const NinjaVector origin{0, 0, 0};
+        const auto position = [&](const NinjaMatrix &matrix) {
+            NinjaVector result{};
+            primitives.calculate_point(matrix, origin, result, fp);
+            return result;
+        };
+        std::array<NinjaVector, 4> references{};
+        references[2] = position(node_62);
+        NinjaMatrix node{};
+        if (!model_matrices::get(*model_matrices, 61U, node))
+            missing("native_amy_child_c_node_61");
+        references[0] = position(node);
+        if (!model_matrices::get(*model_matrices, 51U, node))
+            missing("native_amy_child_c_node_51");
+        references[1] = position(node);
+        if (!model_matrices::get(*model_matrices, 52U, node))
+            missing("native_amy_child_c_node_52");
+        references[3] = position(node);
+        auto &geometry = scene->geometry;
+        const auto descriptor = geometry.model(source);
+        const auto target = geometry.model(destination);
+        if (!descriptor.points || !target.points)
+            missing("native_amy_child_c_points");
+        auto &source_words = geometry.vector_words(descriptor.points);
+        auto &destination_words = geometry.vector_words(target.points);
+        const auto count = descriptor.vertex_count;
+        if (static_cast<std::size_t>(count) * 3 > source_words.size() ||
+            static_cast<std::size_t>(count) * 3 > destination_words.size())
+            missing("native_amy_child_c_point_extent");
+        const NinjaVector speed = body.motion.speed;
+        for (std::uint32_t vertex = 0; vertex < count; ++vertex) {
+            amy_trails::ChildCPointInputs inputs;
+            inputs.source = {point_word(source_words, vertex, 0),
+                             point_word(source_words, vertex, 1),
+                             point_word(source_words, vertex, 2)};
+            inputs.speed = speed;
+            inputs.references = references;
+            const NinjaVector current{point_word(destination_words, vertex, 0),
+                                      point_word(destination_words, vertex, 1),
+                                      point_word(destination_words, vertex, 2)};
+            write_point(destination_words, vertex,
+                        amy_trails::advance_child_c_point(current, inputs, fp));
+        }
+    }
 
   private:
     native::AmyActorAssets &actor_assets() {
         if (!players.amy_assets)
             missing("native_amy_actor_assets");
         return *players.amy_assets;
+    }
+    static float point_word(const std::vector<std::uint32_t> &words, std::uint32_t vertex,
+                            unsigned component) {
+        float value = 0;
+        std::memcpy(&value, words.data() + static_cast<std::size_t>(vertex) * 3 + component,
+                    sizeof(value));
+        return value;
+    }
+    static void write_point(std::vector<std::uint32_t> &words, std::uint32_t vertex,
+                            const NinjaVector &point) {
+        const std::array<float, 3> components{point.x, point.y, point.z};
+        std::memcpy(words.data() + static_cast<std::size_t>(vertex) * 3, components.data(),
+                    sizeof(components));
     }
 };
 namespace {

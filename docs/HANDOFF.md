@@ -1862,3 +1862,13 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Checks: readability, layers and profile patches rc 0. Constexpr tables keeps the same 14 pre-existing Amy/Miles/Knuckles evidence drifts measured in the main checkout. Provenance cannot resolve the committed counterpart evidence's absolute main-checkout paths from this worktree; the same source in main exits 0.
 * Limits: no full gate, push or judge-manifest edit. Big child B runs after Amy child C, so the frontier does not exercise the binding live; the chain arithmetic and four Z regions are unit-proven. HideHud, IsTwinkleCircuit, ulGlobalMode and GetMiClearStatus stay guest-only, and the standard HUD and weight sprite body stays a named seam.
 * Next: recover Amy child C so the frontier reaches Big's child B, then prove the rod chain on the live task.
+### 2026-11-30 — Amy child B/C mesh-trail bodies (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_amy_child_c_mode to native_big_child_b_mode, still exit 1 at frame 1333 with semantic state passing and title-frame hash e1a19967; no CharacterSelect frame is presented.
+* Changed: AmyChildTaskB regenerates AMY_MODELS row 1 into row 2 with the phase-driven full and half Z rotations; AmyChildTaskC calls CalcMMMatrix up to node 62 and steers AMY_MODELS row 3 into row 4 toward the node 61, 51, 62 and 52 positions. Both republish the swapped model and restore the original in their destructors.
+* State: on frame 1333 both children are mode one and their gate passes, so both trail bodies run; child C only stopped earlier before because of task order. CalcMMMatrix and all four node reads succeed.
+* Fixed: the persistent child calls captured the per-callback Context by reference; AmyEffectCalls and AmyChildCalls now borrow only session-owned players, scene, scheduler, bootstrap, display and matrix owners. The stale capture crashed child A once the trail bodies ran.
+* Verified: make build/sadx-native rc 0. New amy-child-trails unit rc 0 covers the B clamp, decay, phase and angle, the region cutoffs and pivot, and the C direction, reference match, radius and dead zone. native-amy-assets, player-underwater and character-shadow rc 0.
+* Verified: readability, layers and profile patches rc 0; provenance rc 1 with only the inherited amy-rose inventory gap and guest player_number overlap; constexpr tables rc 1 with the inherited Miles evidence drift.
+* Limits: no gate, push or judge-manifest edit. No oracle: the matrix and geometry binding needs the live scene, so only the pure cores are hand-derived and unit tested.
+* Next: recover Big ChildTaskB's mode-one body, the new frame-1333 stop.

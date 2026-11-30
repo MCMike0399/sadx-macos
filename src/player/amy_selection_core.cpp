@@ -557,10 +557,11 @@ ChildSwapWork &child_work(const TaskHandle &task) {
         throw sonic::Unavailable("native_amy_child_work");
     return *work;
 }
-// NOTSA: source body shared by AmyChildTaskB and AmyChildTaskC; the caller
-// installs the matching destructor and names the unrecovered trail seam.
-void run_child_swap(TaskScheduler &scheduler, const TaskHandle &task, TaskCallback destructor,
-                    const char *mode_seam) {
+// NOTSA: source prologue shared by AmyChildTaskB and AmyChildTaskC; the caller
+// installs the matching destructor and selects the reached mode-one body.
+enum class ChildTrailKind { b, c };
+void run_child_swap(TaskScheduler &scheduler, const TaskHandle &task, ChildTrailKind kind,
+                    TaskCallback destructor) {
     auto &work = child_work(task);
     auto &calls = *work.calls;
     auto view = player_initialization::bind_primary_view(task);
@@ -582,10 +583,28 @@ void run_child_swap(TaskScheduler &scheduler, const TaskHandle &task, TaskCallba
         calls.set_object_model(work.object, work.swapped_model);
         task->destructor = destructor;
         break;
-    case 1:
-        // The trail body transforms the imported points and matrices; its
-        // reached consumers stay named until they are recovered.
-        throw sonic::Unavailable(mode_seam);
+    case 1: {
+        // Both children regenerate their imported trail mesh every tick. B
+        // rotates the points by a phase-driven angle; C steers them toward the
+        // four reference node positions. Both then republish the swapped model.
+        const auto index = view.player_index;
+        if (kind == ChildTrailKind::b) {
+            struct CallsTrig final : amy_trails::ChildBTrig {
+                ChildCalls &calls;
+                explicit CallsTrig(ChildCalls &calls) : calls(calls) {}
+                float cosine(std::int32_t angle) override { return calls.cosine(angle); }
+            } trig{calls};
+            const auto speed = calls.motion_speed(index);
+            const auto result = amy_trails::advance_child_b(
+                work.trail_b, {speed.x, speed.y, speed.z}, trig, calls.arithmetic());
+            view.rotation[2] = result.angle;
+            calls.deform_trail_b(index, work.original_model, work.swapped_model, result.angle);
+        } else {
+            calls.update_trail_c(index, work.original_model, work.swapped_model);
+        }
+        calls.set_object_model(work.object, work.swapped_model);
+        break;
+    }
     default:
         // Source CheckThingButThenDeleteObject defers deletion one tick.
         (void)scheduler.free_task(task);
@@ -605,13 +624,13 @@ void child_a_task(TaskScheduler &scheduler, const TaskHandle &task) {
 }
 
 void child_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
-    run_child_swap(scheduler, task, child_b_destruct, "native_amy_child_b_mode");
+    run_child_swap(scheduler, task, ChildTrailKind::b, child_b_destruct);
 }
 
 void child_b_destruct(TaskScheduler &, const TaskHandle &task) { restore_child_model(task); }
 
 void child_c_task(TaskScheduler &scheduler, const TaskHandle &task) {
-    run_child_swap(scheduler, task, child_c_destruct, "native_amy_child_c_mode");
+    run_child_swap(scheduler, task, ChildTrailKind::c, child_c_destruct);
 }
 
 void child_c_destruct(TaskScheduler &, const TaskHandle &task) { restore_child_model(task); }

@@ -2,6 +2,8 @@
 
 #include "cpu/fidelity_float.hpp"
 #include "engine/character_pack.hpp"
+#include "math/ninja_math.hpp"
+#include "player/amy_child_trails.hpp"
 #include "player/player_initialization.hpp"
 
 #include <cstdint>
@@ -207,12 +209,24 @@ struct ChildCalls {
     virtual character_pack::ResourceId root_object() = 0;
     virtual void set_object_model(character_pack::ResourceId object,
                                   character_pack::ResourceId model) = 0;
+    // NOTSA: ChildTaskB reads playermwp +0x04 and the shared njCos owner.
+    virtual NinjaVector motion_speed(std::uint8_t index) = 0;
+    virtual float cosine(std::int32_t angle) = 0;
+    virtual fidelity::Context &arithmetic() = 0;
+    // NOTSA: the two mesh-trail bodies; the binding borrows the live geometry,
+    // the player animation matrices and the Ninja primitives.
+    virtual void deform_trail_b(std::uint8_t index, character_pack::ResourceId source,
+                                character_pack::ResourceId destination,
+                                std::int32_t angle) = 0;
+    virtual void update_trail_c(std::uint8_t index, character_pack::ResourceId source,
+                                character_pack::ResourceId destination) = 0;
 };
 struct ChildSwapWork {
     character_pack::ResourceId object = 0;
     character_pack::ResourceId swapped_model = 0;
     character_pack::ResourceId original_model = 0;
     std::shared_ptr<ChildCalls> calls;
+    amy_trails::ChildBState trail_b{};
 };
 // FUNCTION: SONIC 0x4867c0 AmyChildTaskA
 void child_a_task(TaskScheduler &, const TaskHandle &);
