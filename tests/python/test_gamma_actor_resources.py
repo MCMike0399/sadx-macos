@@ -1,5 +1,6 @@
 """Focused source inverse, alias, prefix and output publication checks."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import struct
@@ -162,6 +163,37 @@ class GammaResources(unittest.TestCase):
             read.side_effect = changed
             with self.assertRaisesRegex(ValueError, 'MDATA2'):
                 importer.action(0x1020e344)
+
+    def test_miles_effect_and_jiggle_rows_bind_source_addresses(self):
+        import gamma_display_resources as display
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'sonic-selection.actions'
+            display.import_display(DLL, EXE, output)
+            miles = json.loads((output.parent / 'miles-actor.json').read_text())
+            proof = json.loads(output.with_suffix('.provenance.json').read_text())
+            records = {r['id']: int(r['source_address'], 16) for r in proof['records']}
+            objects = g.export(self.dll, '___MILES_OBJECTS')
+            for index, row in zip((66, 67, 68, 69, 70), miles['effect_objects']):
+                self.assertEqual(row['index'], index)
+                self.assertEqual(records[row['object']],
+                                 self.dll.unpack('<I', objects + 4 * index)[0])
+            motions = g.export(self.dll, '___MILES_MOTIONS')
+            self.assertEqual(miles['effect_motions'][0]['index'], 0)
+            self.assertEqual(records[miles['effect_motions'][0]['motion']],
+                             self.dll.unpack('<I', motions)[0])
+            models = g.export(self.dll, '___MILES_MODELS')
+            for index, row in zip((2, 3, 4), miles['jiggle_models']):
+                self.assertEqual(row['index'], index)
+                self.assertEqual(records[row['model']],
+                                 self.dll.unpack('<I', models + 4 * index)[0])
+            for index, row in zip((4, 5), miles['jiggle_objects']):
+                self.assertEqual(row['index'], index)
+                self.assertEqual(records[row['object']],
+                                 self.dll.unpack('<I', objects + 4 * index)[0])
+            for index, row in zip((0, 1), miles['jiggle_source_objects']):
+                self.assertEqual(row['index'], index)
+                self.assertEqual(records[row['object']],
+                                 self.dll.unpack('<I', objects + 4 * index)[0])
 
     def test_atomic_output_preserves_source_inodes_and_existing_metadata(self):
         with tempfile.TemporaryDirectory() as folder:

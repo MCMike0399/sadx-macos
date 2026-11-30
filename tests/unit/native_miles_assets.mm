@@ -138,6 +138,30 @@ int main(int argc, char **argv) {
                             "auxiliary sensor object identities bind");
             require(assets.direct_ahead_objects[0] != assets.direct_ahead_objects_b[0],
                     "the two auxiliary sensor trees are distinct");
+            for (const auto object : assets.effect_objects)
+                require(object != 0 &&
+                            pack.record(object).kind == character_pack::ResourceKind::Object,
+                        "initialization effect object identities bind");
+            require(assets.effect_motion != 0 &&
+                        pack.record(assets.effect_motion).kind ==
+                            character_pack::ResourceKind::Motion &&
+                        pack.motion(assets.effect_motion).channels == 48,
+                    "initialization effect shape motion binds");
+            for (const auto object : assets.jiggle_objects)
+                require(object != 0 &&
+                            pack.record(object).kind == character_pack::ResourceKind::Object,
+                        "jiggle object identities bind");
+            for (const auto model : assets.jiggle_models)
+                require(model != 0 &&
+                            pack.record(model).kind == character_pack::ResourceKind::Model,
+                        "jiggle model identities bind");
+            for (const auto object : assets.jiggle_source_objects)
+                require(object != 0 &&
+                            pack.record(object).kind == character_pack::ResourceKind::Object,
+                        "jiggle source object identities bind");
+            require(assets.jiggle_models[0] != assets.jiggle_models[2] &&
+                        assets.jiggle_models[1] != assets.jiggle_models[2],
+                    "the deformed tail model is a separate identity");
             require(assets.collision_info.size() == 5, "five collision records");
             const auto stand = pack.resolve(assets.stand);
             const auto motion = pack.motion(stand.motion);
