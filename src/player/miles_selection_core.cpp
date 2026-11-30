@@ -88,6 +88,7 @@ enum class Mode : std::uint8_t { // MD_MILES, SADXEnumsNew.h names
     Walk = 2,        // MD_MILES_WALK
     Fall = 10,       // MD_MILES_FALL
     Slide = 17,      // MD_MILES_SLID
+    Prop = 61,       // MD_MILES_PROP
     CnadeStart = 63, // MD_MILES_CNADE_START
     Kill = 60,       // MD_MILES_KILL
     CnadeLoop = 64   // MD_MILES_CNADE_LOOP
@@ -590,6 +591,23 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
             requested_animation(context, player) = kSlideAnimation;
         }
         break;
+    case Mode::Fall:
+        // Source case 10 runs the next-action re-check, then the fall and jump
+        // checkers; any hit returns to the common tail. The preview's
+        // kNextAction sub-mode 49 transitions in MilesCheckNextAction.
+        if (check_next_action(context, task, motion, player) ||
+            check_fall(context, task, motion, player) ||
+            check_jump(context, task, motion, player))
+            return;
+        // Below the checkers the source tests forward speed around the shared
+        // break predicate and then repeats the fall animation. That path is
+        // unreached with the next-action bit set and stays a named seam.
+        fall_continuation(context, task, motion, player);
+        break;
+    case Mode::Prop:
+        // Tails_Act1's mode-61 entry is the switch epilogue; Tails_Main also
+        // dispatches MD_MILES_PROP to the shared common tail.
+        break;
     default:
         unrecovered_mode(context, task.mode);
     }
@@ -628,6 +646,10 @@ void run(Context &context, const TaskHandle &object) {
         break;
     case Mode::Fall:
         fall_mode(context, task, motion, player);
+        break;
+    case Mode::Prop:
+        // Tails_Main's jump table sends MD_MILES_PROP straight to the shared
+        // common tail, so it has no ground-sequence body of its own.
         break;
     default:
         unrecovered_mode(context, task.mode);

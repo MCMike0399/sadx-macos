@@ -188,6 +188,16 @@ constexpr std::uint16_t kEventRetainedFlags = 0xdaff; // byte taskwk +5 & 0xda
 constexpr std::uint8_t kEventMode = 0x3a;             // MD_MILES_EVENT
 constexpr std::uint8_t kFallMode = 10;                // MD_MILES_FALL
 constexpr std::uint16_t kFallAnimation = 0x13;
+constexpr std::uint8_t kPropMode = 0x3d;              // MD_MILES_PROP
+constexpr std::uint16_t kPropAnimation = 0x29;
+// MilesCheckNextAction reads taskwk+1 with MOVSX and rejects 1..50.
+constexpr std::int8_t kFirstSubmode = 1, kLastSubmode = 50;
+// The selection preview stores SetInputP mode 49 for Miles.
+constexpr std::int8_t kPropSubmode = 49;
+constexpr std::uint16_t kStatusTransitionClear = 0xfeff; // clear 0x100
+constexpr std::uint16_t kStatusTransitionSet = 0x0400;
+constexpr std::uint16_t kTaskTimerClear = 0xfeff;
+constexpr std::uint16_t kTaskTimerSet = 0x0001;
 constexpr std::uint16_t kSoftLandingStatus = 0x100;
 constexpr std::uint16_t kHoldingStatus = 0x800;
 constexpr std::int16_t kChaoGardenFirstStage = 39;
@@ -606,7 +616,7 @@ void hurt_reaction(Context &, Primary, const Player &) {
 }
 void scatter_rings(Context &, std::uint8_t) { missing("native_miles_scatter_rings"); }
 bool check_next_action(Context &context, Primary task, const TaskWorkHandle &,
-                       const Player &) {
+                       const Player &player) {
     // MilesCheckNextAction: a nonzero event move mode runs the source reset and
     // returns zero; a live event path stores MD_MILES_EVENT; otherwise the
     // kNextAction bit gates the character-specific sub-mode jump table.
@@ -633,8 +643,30 @@ bool check_next_action(Context &context, Primary task, const TaskWorkHandle &,
     }
     if ((task.status & kNextAction) == 0)
         return false;
-    (void)secondary_mode(context);
-    missing("native_miles_check_next_action_submode");
+    const auto submode = static_cast<std::int8_t>(secondary_mode(context));
+    if (submode < kFirstSubmode || submode > kLastSubmode)
+        return false;
+    switch (submode) {
+    case kPropSubmode:
+        // The source's 50-entry table maps sub-mode 49 to a PROP transition:
+        // store the mode and request, clear the shared fade pair's current word
+        // (playerwk free+0x1c), then clear the 0x100 status bit and set 0x400
+        // while writing task timer bits 0 and 8.
+        if (!player)
+            missing("native_miles_check_next_action_player");
+        task.mode = kPropMode;
+        extra(context, player).display_current = 0.0f;
+        requested_animation(context, player) = kPropAnimation;
+        task.status = static_cast<std::uint16_t>((task.status & kStatusTransitionClear) |
+                                                 kStatusTransitionSet);
+        {
+            auto &timer = player_initialization::bind_task_timer_high(context.task);
+            timer = static_cast<std::uint16_t>((timer & kTaskTimerClear) | kTaskTimerSet);
+        }
+        return true;
+    default:
+        missing("native_miles_check_next_action_submode");
+    }
 }
 bool check_fall(Context &context, Primary task, const TaskWorkHandle &, const Player &player) {
     // MilesCheckFall's first guard returns zero when either low status bit is
@@ -660,6 +692,13 @@ bool check_jump(Context &context, Primary task, const TaskWorkHandle &, const Pl
     if ((held_buttons(context, task.player_index) & jump_buttons(context)) == 0)
         return false;
     missing("native_miles_check_jump");
+}
+void fall_continuation(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    // Tails_Act1 case 10 after the three checkers: playerwk speed.x compared
+    // with zero around PCheckBreak, the MD_MILES_WALK re-entry (request 0x16)
+    // and the shared fall tail gated on request 0x15. The preview's next-action
+    // sub-mode returns before this path, so its callers stay named seams.
+    missing("native_miles_fall_continuation");
 }
 bool check_grab(Context &context, Primary task, const TaskWorkHandle &, const Player &) {
     // MilesCheckGrab tests the held word against GrabButtons before any holder

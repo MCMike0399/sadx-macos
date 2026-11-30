@@ -204,6 +204,10 @@ bool check_next_action(Context &, Primary, const TaskWorkHandle &, const Player 
 bool check_fall(Context &, Primary, const TaskWorkHandle &, const Player &);
 // STUB: SONIC 0x45bfe0 FUN_0045bfe0
 bool check_jump(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: Tails_Act1 case 10's remainder below the three checkers: the forward
+// speed gate around PCheckBreak, the walk re-entry, and the shared fall tail
+// helper. Unreached once the next-action sub-mode returns true.
+[[noreturn]] void fall_continuation(Context &, Primary, const TaskWorkHandle &, const Player &);
 // STUB: SONIC 0x45a9c0 FUN_0045a9c0
 bool check_grab(Context &, Primary, const TaskWorkHandle &, const Player &);
 // STUB: SONIC 0x45d6d0 FUN_0045d6d0
