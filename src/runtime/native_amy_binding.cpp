@@ -867,7 +867,7 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
     native::PlayerSystem &players;
     character_pack::SceneState *scene;
     explicit AmyEffectCalls(Context &context)
-        : players(context.players), scene(&context.scene) {}
+        : players(context.players), scene(&context.scene), context(context) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
         const auto &objects = actor_assets().effect_objects;
         if (index < 30 || index > 32)
@@ -957,7 +957,6 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
             missing("native_amy_effect_face_morph");
         }
     }
-<<<<<<< HEAD
 
   private:
     native::AmyActorAssets &actor_assets() {
@@ -965,10 +964,8 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
             missing("native_amy_actor_assets");
         return *players.amy_assets;
     }
-=======
     static constexpr std::uint32_t kEventFaceOffset = 0x5c;
     Context &context;
->>>>>>> cbf2d9f3 (feat(player): recover the shared face morph chain)
 };
 // NOTSA: children B and C read the player's requested action and compare its
 // bound object to the AMY_OBJECTS[0] root before swapping one object's model.

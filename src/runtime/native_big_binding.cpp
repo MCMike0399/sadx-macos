@@ -778,7 +778,7 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
     native::PlayerSystem &players;
     character_pack::SceneState *scene;
     explicit BigEffectCalls(Context &context)
-        : players(context.players), scene(&context.scene) {}
+        : players(context.players), scene(&context.scene), context(context) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
         const auto &objects = actor_assets().effect_objects;
         if (index < 26 || index > 28)
@@ -868,7 +868,6 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
             missing("native_big_effect_face_morph");
         }
     }
-<<<<<<< HEAD
 
   private:
     native::BigActorAssets &actor_assets() {
@@ -876,10 +875,8 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
             missing("native_big_actor_assets");
         return *players.big_assets;
     }
-=======
     static constexpr std::uint32_t kEventFaceOffset = 0x5c;
     Context &context;
->>>>>>> cbf2d9f3 (feat(player): recover the shared face morph chain)
 };
 // NOTSA: Big child B reads only the player task presence; its model swap uses
 // BIG_OBJECTS row 27 and BIG_MODELS rows 0/1 from the imported table.
