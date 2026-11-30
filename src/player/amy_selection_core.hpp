@@ -5,6 +5,7 @@
 #include "player/player_initialization.hpp"
 
 #include <cstdint>
+#include <memory>
 
 namespace sadx::amy_selection {
 struct Context;
@@ -182,10 +183,41 @@ void draw_character_shadow(Context &, const Player &, const TaskHandle &);
 void display(Context &, const TaskHandle &);
 // STUB: SONIC 0x484360 AmyDestruct
 void destroy(Context &, const TaskHandle &);
-// NOTSA: child tasks Amy creates in mode 0 keep their source callbacks as
-// seams until those callbacks are recovered. The binding stores the player
-// index byte into each created child's primary work, as the source does.
 TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::uint8_t index);
+
+// NOTSA: the three Amy mode-zero children. Child A installs the shared face
+// effect; children B and C swap one imported object's model while the
+// requested action is bound to the player's root object. The binding stores
+// the player index byte into each created child's primary work.
+struct ChildPlayer {
+    bool present = false;
+    std::uint16_t requested_action = 0; // playerwk +0x124
+};
+struct ChildCalls {
+    virtual ~ChildCalls() = default;
+    virtual ChildPlayer player(std::uint8_t index) = 0;
+    // The object bound to the source PL_ACTION row (actptr->object).
+    virtual character_pack::ResourceId action_object(std::uint16_t action) = 0;
+    virtual character_pack::ResourceId root_object() = 0;
+    virtual void set_object_model(character_pack::ResourceId object,
+                                  character_pack::ResourceId model) = 0;
+};
+struct ChildSwapWork {
+    character_pack::ResourceId object = 0;
+    character_pack::ResourceId swapped_model = 0;
+    character_pack::ResourceId original_model = 0;
+    std::shared_ptr<ChildCalls> calls;
+};
+// FUNCTION: SONIC 0x4867c0 AmyChildTaskA
+void child_a_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x485c50 AmyChildTaskB
+void child_b_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x485c30 AmyChildTaskBDestruct
+void child_b_destruct(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x485f40 AmyChildTaskC
+void child_c_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x485f20 AmyChildTaskCDestruct
+void child_c_destruct(TaskScheduler &, const TaskHandle &);
 
 // NOTSA: the source's zeroed 0x88-byte direct-ahead motion work. The first
 // 0x58 bytes are the sensor state; the object identities and saved angle

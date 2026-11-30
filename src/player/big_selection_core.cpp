@@ -1,5 +1,6 @@
 #include "player/big_selection_core.hpp"
 #include "math/ninja_math.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/player_direction_reset.hpp"
 #include "player/player_heading.hpp"
 #include "player/sonic_player.hpp"
@@ -553,5 +554,83 @@ void run(Context &context, const TaskHandle &object) {
         unrecovered_mode(context, task.mode);
     }
     common_tail(context, object, task, primary_work, motion, player);
+}
+
+// Big's three mode-zero children. Child A is the shared face effect; child B
+// swaps object 27's model through the BIG_MODELS rows while the player task
+// exists; the HUD task installs its draw callback on the first tick.
+namespace {
+constexpr unsigned kEffectSiblingRow = 26;
+constexpr unsigned kEffectOriginalRow = 27;
+constexpr unsigned kEffectMorphedRow = 28;
+constexpr unsigned kEffectMotionRow = 0;
+
+ChildSwapWork &child_work(const TaskHandle &task) {
+    const auto work = task ? std::static_pointer_cast<ChildSwapWork>(
+                                 task->auxiliary_native_work)
+                           : nullptr;
+    if (!work || !work->calls)
+        throw sonic::Unavailable("native_big_child_work");
+    return *work;
+}
+void restore_child_model(const TaskHandle &task) {
+    auto &work = child_work(task);
+    work.calls->set_object_model(work.object, work.original_model);
+}
+} // namespace
+
+void child_a_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    character_initialization_effect::initialize(scheduler, task, kEffectSiblingRow,
+                                                kEffectOriginalRow, kEffectMorphedRow,
+                                                kEffectMotionRow);
+}
+
+void child_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto &work = child_work(task);
+    const auto calls = work.calls;
+    const auto object = work.object;
+    const auto swapped_model = work.swapped_model;
+    auto view = player_initialization::bind_primary_view(task);
+    switch (view.mode) {
+    case 0:
+        view.mode = 1;
+        task->destructor = child_b_destruct;
+        break;
+    case 1:
+        // The source frees the task when playertwp[player] is null, setting
+        // mode two and returning before the common model store.
+        if (!calls->player_present(view.player_index)) {
+            view.mode = 2;
+            return;
+        }
+        throw sonic::Unavailable("native_big_child_b_mode");
+    default:
+        // Source CheckThingButThenDeleteObject defers deletion one tick.
+        (void)scheduler.free_task(task);
+        break;
+    }
+    // The source common tail writes BIG_MODELS row 1 into object 27's model.
+    calls->set_object_model(object, swapped_model);
+}
+
+void child_b_destruct(TaskScheduler &, const TaskHandle &task) { restore_child_model(task); }
+
+void hud_main(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto view = player_initialization::bind_primary_view(task);
+    switch (view.mode) {
+    case 0:
+        view.mode = 1;
+        task->display = hud_draw;
+        break;
+    case 1:
+        hud_draw(scheduler, task);
+        break;
+    default:
+        break;
+    }
+}
+
+void hud_draw(TaskScheduler &, const TaskHandle &) {
+    throw sonic::Unavailable("native_big_hud_draw");
 }
 } // namespace sadx::big_selection

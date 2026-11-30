@@ -224,29 +224,38 @@ class Importer:
             return bytes(result)
         return self.record("morph_keys", address, count, build)
 
-    def morph_tracks(self, address, vertex_counts):
-        """MDATA2 vertex/normal factors for one face-shape part per object node."""
+    def morph_tracks(self, address, vertex_counts, normal_vertices=None):
+        """MDATA2 vertex/normal factors for one face-shape part per object node.
+
+        `normal_vertices` is the source normal-factor vertex array length; a
+        motion whose normal factors are not imported leaves it None and rejects
+        such a table instead of silently dropping it.
+        """
         def build():
             result = bytearray(struct.pack("<I", len(vertex_counts)))
             for index, vertices in enumerate(vertex_counts):
                 shape, normal, shapes, normals = self.image.unpack(
                     "<IIII", address + index * 16)
-                if normal or normals:
+                if bool(normal) != bool(normals):
+                    raise ValueError("face morph normal factor is incomplete")
+                if normal and normal_vertices is None:
                     raise ValueError("face morph normal factor is not imported")
-                if not shapes or not vertices:
-                    raise ValueError("face morph part has no vertex keys")
+                normal_keys = self.morph_keys(normal, normals, normal_vertices) if normal else 0
+                if shapes and not vertices:
+                    raise ValueError("face morph part has keys without vertices")
+                shape_keys = self.morph_keys(shape, shapes, vertices) if shapes else 0
                 result.extend(struct.pack("<IIII",
-                    self.morph_keys(shape, shapes, vertices), 0, shapes, 0))
+                    shape_keys, normal_keys, shapes, normals))
             return bytes(result)
         return self.record("morph_tracks", address, len(vertex_counts), build)
 
-    def shape_motion(self, address, vertex_counts):
+    def shape_motion(self, address, vertex_counts, normal_vertices=None):
         """NJS_MOTION type 48 (VERT_4|NORM_5), one MDATA2 entry per object node."""
         def build():
             data, frames, motion_type, interpolation = self.image.unpack("<IIHH", address)
             if motion_type != 48 or (interpolation & 15) != 2:
                 raise ValueError("face shape motion must be two-factor vertex/normal morph")
-            tracks = self.morph_tracks(data, vertex_counts)
+            tracks = self.morph_tracks(data, vertex_counts, normal_vertices)
             return struct.pack("<IIHHI", tracks, frames, motion_type, interpolation,
                                len(vertex_counts))
         return self.record("motion", address, len(vertex_counts), build)

@@ -29,6 +29,18 @@ struct AmyActorAssets {
     std::array<character_pack::ResourceId, 3> tail_objects{};
     // AMY_OBJECTS rows 26, 28 and 27: the direct-ahead sensor objects.
     std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
+    // AMY_OBJECTS rows 30, 31 and 32: the initialization-effect face objects.
+    std::array<character_pack::ResourceId, 3> effect_objects{};
+    // AMY_MOTIONS slot 0: the shape motion the face buffer morphs with.
+    character_pack::ResourceId effect_motion = 0;
+    // AMY_OBJECTS row 0, the root object the child gate compares against.
+    character_pack::ResourceId root_object = 0;
+    // AMY_OBJECTS rows 4 and 5: the objects children B and C re-model.
+    std::array<character_pack::ResourceId, 2> swap_objects{};
+    // AMY_MODELS rows 1..4, in table order: original/swapped model pairs.
+    std::array<character_pack::ResourceId, 4> swap_models{};
+    // The object each source PL_ACTION row binds, indexed by requested action.
+    std::array<character_pack::ResourceId, 102> action_objects{};
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native

@@ -7,6 +7,7 @@
 #include "engine/collision_component.hpp"
 #include "engine/render_state_snapshot.hpp"
 #include "player/animation/animation_native_access.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/character_shadow.hpp"
@@ -96,15 +97,6 @@ native::PlayerSystem::BigExtraWork &extra(Context &context, const Player &player
 constexpr unsigned kMotionPlayerField = 0, kCollisionField = 56;
 constexpr unsigned kDirectMotionBytes = 0x88;
 constexpr std::int32_t kHalfTurn = 0x8000;
-void unrecovered_big_child_a(TaskScheduler &, const TaskHandle &) {
-    missing("native_big_child_a");
-}
-void unrecovered_big_child_b(TaskScheduler &, const TaskHandle &) {
-    missing("native_big_child_b");
-}
-void unrecovered_big_hud(TaskScheduler &, const TaskHandle &) {
-    missing("native_big_hud_main");
-}
 // NOTSA: store the source player-index byte into a created child's primary.
 void store_child_index(Context &context, const TaskHandle &child, std::uint8_t index) {
     player_initialization::establish_zeroed_primary(context.scheduler, child);
@@ -777,21 +769,105 @@ float &morph_amount(Context &context, const Player &player) {
 }
 bool check_morph(Context &, const TaskWorkHandle &) { missing("native_big_check_morph"); }
 void morph_vertices(Context &, unsigned, float) { missing("native_big_morph_vertices"); }
+// NOTSA: the Big initialization-effect child reads BIG_OBJECTS rows 26..28 and
+// BIG_MOTIONS row 0. The shared executor owns the rest.
+struct BigEffectCalls final : character_initialization_effect::Calls {
+    explicit BigEffectCalls(Context &context) : context(context) {}
+    character_initialization_effect::Handle object_slot(unsigned index) override {
+        const auto &objects = assets(context).effect_objects;
+        if (index < 26 || index > 28)
+            missing("native_big_effect_object_slot");
+        return objects[index - 26];
+    }
+    character_initialization_effect::Handle motion_slot(unsigned index) override {
+        if (index != 0)
+            missing("native_big_effect_motion_slot");
+        return assets(context).effect_motion;
+    }
+    void set_object_sibling(character_initialization_effect::Handle object,
+                            character_initialization_effect::Handle sibling) override {
+        context.scene.objects.object(object).sibling = sibling;
+    }
+    bool player_present(unsigned index) override {
+        auto &registry = context.players.registry;
+        return index < registry.primary.size() && registry.primary[index] != nullptr;
+    }
+    void update_event_face(unsigned) override {
+        missing("character_initialization_effect_event_face_update");
+    }
+    void store_player_face(unsigned index,
+                           const character_initialization_effect::FaceWork *face) override {
+        auto &registry = context.players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_big_effect_player");
+        auto &player = registry.players[index];
+        if (!player->physics)
+            missing("native_big_effect_player_physics");
+        player->physics->face_work = face;
+    }
+    character_initialization_effect::EventFace event_face(unsigned) override {
+        missing("native_big_effect_event_face");
+    }
+    character_initialization_effect::FaceTableRow
+    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
+        missing("native_big_effect_face_table");
+    }
+    void apply_face_morph(const character_initialization_effect::FaceWork &,
+                          character_initialization_effect::Handle) override {
+        missing("native_big_effect_face_morph");
+    }
+    Context &context;
+};
+// NOTSA: Big child B reads only the player task presence; its model swap uses
+// BIG_OBJECTS row 27 and BIG_MODELS rows 0/1 from the imported table.
+struct BigChildCalls final : ChildCalls {
+    explicit BigChildCalls(Context &context) : context(context) {}
+    bool player_present(std::uint8_t index) override {
+        auto &registry = context.players.registry;
+        if (index >= registry.primary.size())
+            missing("native_big_child_player_index");
+        return registry.primary[index] != nullptr;
+    }
+    void set_object_model(character_pack::ResourceId object,
+                          character_pack::ResourceId model) override {
+        context.scene.objects.object(object).model = model;
+    }
+    Context &context;
+};
+namespace {
+std::shared_ptr<ChildSwapWork> make_child_swap(Context &context, unsigned object,
+                                               unsigned original_model,
+                                               unsigned swapped_model) {
+    const auto &asset = assets(context);
+    if (object >= asset.swap_objects.size() || original_model >= asset.swap_models.size() ||
+        swapped_model >= asset.swap_models.size())
+        missing("native_big_child_swap_rows");
+    auto work = std::make_shared<ChildSwapWork>();
+    work->object = asset.swap_objects[object];
+    work->original_model = asset.swap_models[original_model];
+    work->swapped_model = asset.swap_models[swapped_model];
+    work->calls = std::make_shared<BigChildCalls>(context);
+    return work;
+}
+} // namespace
 TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level, std::uint8_t index) {
     TaskCallback callback = nullptr;
     std::uint32_t flags = 0;
+    std::shared_ptr<ChildSwapWork> swap;
     switch (kind) {
     case 0:
         flags = 2;
-        callback = unrecovered_big_child_a;
+        callback = child_a_task;
         break;
     case 1:
         flags = 3;
-        callback = unrecovered_big_child_b;
+        callback = child_b_task;
+        // BIG_OBJECTS row 27 swaps BIG_MODELS row 1 and restores row 0.
+        swap = make_child_swap(context, 0, 0, 1);
         break;
     case 2:
         flags = 2;
-        callback = unrecovered_big_hud;
+        callback = hud_main;
         break;
     default:
         missing("native_big_child_task_kind");
@@ -800,6 +876,13 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
     if (!created || !created.task)
         return {};
     store_child_index(context, created.task, index);
+    if (kind == 0) {
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
+        work->calls = std::make_shared<BigEffectCalls>(context);
+        created.task->auxiliary_native_work = std::move(work);
+    } else if (kind == 1) {
+        created.task->auxiliary_native_work = std::move(swap);
+    }
     return created.task;
 }
 TaskHandle create_lure_task(Context &, const TaskHandle &) { missing("native_big_lure_task"); }

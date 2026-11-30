@@ -141,6 +141,34 @@ inline BigActorAssets load_big_actor_assets(const std::filesystem::path &directo
         (void)pack.object(object);
         result.direct_ahead_objects[index] = object;
     }
+    constexpr std::array<unsigned, 3> kEffectRows{26, 27, 28};
+    const auto effect_objects = array(metadata[@"effect_objects"], 3, "Big effect objects");
+    for (std::size_t index = 0; index < result.effect_objects.size(); ++index) {
+        const auto row = dictionary(effect_objects[index], "Big effect object");
+        (void)integer(row[@"index"], kEffectRows[index], kEffectRows[index],
+                      "Big effect object row");
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(row[@"object"], 1, pack.record_count(), "Big effect object identity"));
+        (void)pack.object(object);
+        result.effect_objects[index] = object;
+    }
+    result.effect_motion = static_cast<character_pack::ResourceId>(
+        integer(metadata[@"effect_motion"], 1, pack.record_count(), "Big effect motion identity"));
+    (void)pack.motion(result.effect_motion);
+    const auto swap_object = dictionary(metadata[@"swap_object"], "Big swap object");
+    (void)integer(swap_object[@"index"], 27, 27, "Big swap object row");
+    result.swap_objects[0] = static_cast<character_pack::ResourceId>(
+        integer(swap_object[@"object"], 1, pack.record_count(), "Big swap object identity"));
+    (void)pack.object(result.swap_objects[0]);
+    const auto swap_models = array(metadata[@"swap_models"], 2, "Big swap models");
+    for (std::size_t index = 0; index < result.swap_models.size(); ++index) {
+        const auto row = dictionary(swap_models[index], "Big swap model");
+        (void)integer(row[@"index"], index, index, "Big swap model row");
+        const auto model = static_cast<character_pack::ResourceId>(
+            integer(row[@"model"], 1, pack.record_count(), "Big swap model identity"));
+        (void)pack.model(model);
+        result.swap_models[index] = model;
+    }
     const auto collision = array(metadata[@"collision_words"], 36, "Big collision records");
     std::array<std::uint32_t, 36> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

@@ -1,7 +1,9 @@
 #include "player/character_initialization_effect.hpp"
+#include "engine/sprite_registry.hpp"
 #include "player/player_initialization.hpp"
 #include "player/sonic_player.hpp"
 #include <memory>
+#include <stdexcept>
 
 namespace sadx::character_initialization_effect {
 namespace {
@@ -57,6 +59,35 @@ std::shared_ptr<TaskWork> task_work(const TaskHandle &task) {
     if (!task || !task->auxiliary_native_work)
         return {};
     return std::static_pointer_cast<TaskWork>(task->auxiliary_native_work);
+}
+
+void initialize(TaskScheduler &scheduler, const TaskHandle &task, unsigned sibling,
+                unsigned original, unsigned morphed, unsigned motion) {
+    const auto work = task_work(task);
+    if (!work || !work->calls)
+        throw std::runtime_error("character_initialization_effect_work");
+    auto &calls = *work->calls;
+    const auto arena = scheduler.work_arena();
+    if (!arena)
+        throw std::runtime_error("character_initialization_effect_arena");
+    // The source CAlloc(1, 0x20) block becomes the task motion work. A null
+    // result returns without installing the executor callbacks.
+    const auto allocation =
+        sprite_registry::allocate_zeroed(*arena, 1, sizeof(FaceWork));
+    if (!allocation) {
+        if (allocation.failure != TaskWorkFailure::Exhausted)
+            throw std::runtime_error("character_initialization_effect_allocation");
+        return;
+    }
+    task->motion_work = allocation.work;
+    work->allocation = allocation.work;
+    work->face = {};
+    work->face.sibling_object = calls.object_slot(sibling);
+    work->face.original_object = calls.object_slot(original);
+    work->face.morphed_object = calls.object_slot(morphed);
+    work->face.motion = calls.motion_slot(motion);
+    task->exec = run;
+    task->destructor = destroy;
 }
 
 void destroy(TaskScheduler &, const TaskHandle &task) {

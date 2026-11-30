@@ -1,5 +1,9 @@
-// Existing imported Amy contract only. No actor behavior is supplied.
+// Existing imported Amy contract and the three mode-zero child callbacks.
 #include "apps/native_amy_actor_assets.hpp"
+#include "engine/task.hpp"
+#include "player/amy_selection_core.hpp"
+#include "player/character_initialization_effect.hpp"
+#include "player/player_initialization.hpp"
 #include <iostream>
 
 namespace {
@@ -11,6 +15,191 @@ std::uint32_t bits(float value) {
     std::uint32_t result;
     std::memcpy(&result, &value, 4);
     return result;
+}
+// NOTSA: the imported identities drive the real child bodies; no value is invented.
+struct AmyEffectFake final : sadx::character_initialization_effect::Calls {
+    std::array<sadx::character_initialization_effect::Handle, 3> objects{};
+    sadx::character_initialization_effect::Handle motion = 0;
+    sadx::character_initialization_effect::Handle sibling_object = 0, sibling_value = 0;
+    bool present = true;
+    unsigned face_updates = 0;
+    const sadx::character_initialization_effect::FaceWork *stored_face = nullptr;
+    sadx::character_initialization_effect::Handle object_slot(unsigned index) override {
+        return objects.at(index - 30);
+    }
+    sadx::character_initialization_effect::Handle motion_slot(unsigned) override {
+        return motion;
+    }
+    void set_object_sibling(sadx::character_initialization_effect::Handle object,
+                            sadx::character_initialization_effect::Handle sibling) override {
+        sibling_object = object;
+        sibling_value = sibling;
+    }
+    bool player_present(unsigned) override { return present; }
+    void update_event_face(unsigned) override { ++face_updates; }
+    void store_player_face(unsigned,
+                           const sadx::character_initialization_effect::FaceWork *face) override {
+        stored_face = face;
+    }
+    sadx::character_initialization_effect::EventFace event_face(unsigned) override { return {}; }
+    sadx::character_initialization_effect::FaceTableRow
+    face_table_row(sadx::character_initialization_effect::Handle, std::uint8_t) override {
+        return {};
+    }
+    void apply_face_morph(const sadx::character_initialization_effect::FaceWork &,
+                          sadx::character_initialization_effect::Handle) override {}
+};
+struct AmyChildFake final : sadx::amy_selection::ChildCalls {
+    bool present = true;
+    bool match = true;
+    std::uint16_t requested = 0;
+    sadx::character_pack::ResourceId root = 0;
+    sadx::character_pack::ResourceId last_object = 0, last_model = 0;
+    unsigned stores = 0;
+    sadx::amy_selection::ChildPlayer player(std::uint8_t) override {
+        return {present, requested};
+    }
+    sadx::character_pack::ResourceId action_object(std::uint16_t) override {
+        return match ? root : root + 1;
+    }
+    sadx::character_pack::ResourceId root_object() override { return root; }
+    void set_object_model(sadx::character_pack::ResourceId object,
+                          sadx::character_pack::ResourceId model) override {
+        last_object = object;
+        last_model = model;
+        ++stores;
+    }
+};
+void check_children(sadx::TaskScheduler &scheduler, const sadx::native::AmyActorAssets &assets) {
+    using namespace sadx;
+    // Child A: the shared initialization-effect installer and its mode-zero body.
+    {
+        const auto created = scheduler.create_element(2, 3, nullptr);
+        require(created && created.task, "effect child creation");
+        const auto task = created.task;
+        player_initialization::establish_zeroed_primary(scheduler, task);
+        player_initialization::bind_primary_view(task).player_index = 0;
+        auto calls = std::make_shared<AmyEffectFake>();
+        calls->objects = {assets.effect_objects[0], assets.effect_objects[1],
+                          assets.effect_objects[2]};
+        calls->motion = assets.effect_motion;
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
+        work->calls = calls;
+        task->auxiliary_native_work = work;
+        amy_selection::child_a_task(scheduler, task);
+        require(work->allocation && task->motion_work == work->allocation,
+                "effect work is the task motion work");
+        require(work->face.sibling_object == assets.effect_objects[0] &&
+                    work->face.original_object == assets.effect_objects[1] &&
+                    work->face.morphed_object == assets.effect_objects[2] &&
+                    work->face.motion == assets.effect_motion,
+                "effect child copies AMY_OBJECTS rows 30/31/32 and AMY_MOTIONS 0");
+        require(task->exec == character_initialization_effect::run &&
+                    task->destructor == character_initialization_effect::destroy,
+                "effect child installs the shared callbacks");
+        character_initialization_effect::run(scheduler, task);
+        require(calls->face_updates == 1 && calls->stored_face == &work->face &&
+                    calls->sibling_object == assets.effect_objects[0] &&
+                    calls->sibling_value == assets.effect_objects[1],
+                "effect mode zero stores the face and restores the original object");
+        require(player_initialization::bind_primary_view(task).mode == 1,
+                "effect mode zero advances to idle");
+        calls->sibling_object = 0;
+        calls->sibling_value = 0;
+        character_initialization_effect::destroy(scheduler, task);
+        require(calls->sibling_object == assets.effect_objects[0] &&
+                    calls->sibling_value == assets.effect_objects[1],
+                "effect destructor restores the original object");
+        require(static_cast<bool>(scheduler.free_task(task)), "effect free");
+    }
+    auto check_swap = [&](unsigned object_row, unsigned swapped, unsigned original,
+                          void (*callback)(TaskScheduler &, const TaskHandle &),
+                          void (*destructor)(TaskScheduler &, const TaskHandle &),
+                          const char *seam) {
+        require(assets.action_objects[0] == assets.root_object,
+                "request zero Stand is bound to the root object");
+        {
+            const auto created = scheduler.create_element(3, 3, nullptr);
+            require(created && created.task, "swap child creation");
+            const auto task = created.task;
+            player_initialization::establish_zeroed_primary(scheduler, task);
+            player_initialization::bind_primary_view(task).player_index = 0;
+            auto calls = std::make_shared<AmyChildFake>();
+            calls->root = assets.root_object;
+            auto work = std::make_shared<amy_selection::ChildSwapWork>();
+            work->object = assets.swap_objects[object_row];
+            work->swapped_model = assets.swap_models[swapped];
+            work->original_model = assets.swap_models[original];
+            work->calls = calls;
+            task->auxiliary_native_work = work;
+            callback(scheduler, task);
+            require(player_initialization::bind_primary_view(task).mode == 1 &&
+                        calls->last_object == work->object &&
+                        calls->last_model == work->swapped_model && calls->stores == 1,
+                    "swap mode zero installs the swapped model");
+            require(task->destructor == destructor, "swap destructor installed");
+            destructor(scheduler, task);
+            require(calls->last_object == work->object &&
+                        calls->last_model == work->original_model,
+                    "swap destructor restores the original model");
+            require(static_cast<bool>(scheduler.free_task(task)), "swap free");
+        }
+        {
+            const auto created = scheduler.create_element(3, 3, nullptr);
+            const auto task = created.task;
+            player_initialization::establish_zeroed_primary(scheduler, task);
+            auto calls = std::make_shared<AmyChildFake>();
+            calls->root = assets.root_object;
+            calls->match = false;
+            auto work = std::make_shared<amy_selection::ChildSwapWork>();
+            work->object = assets.swap_objects[object_row];
+            work->swapped_model = assets.swap_models[swapped];
+            work->original_model = assets.swap_models[original];
+            work->calls = calls;
+            task->auxiliary_native_work = work;
+            callback(scheduler, task);
+            require(player_initialization::bind_primary_view(task).mode == 0 &&
+                        calls->stores == 0,
+                    "swap returns while the action is not bound to the root object");
+            require(static_cast<bool>(scheduler.free_task(task)), "swap gate free");
+        }
+        {
+            const auto created = scheduler.create_element(3, 3, nullptr);
+            const auto task = created.task;
+            player_initialization::establish_zeroed_primary(scheduler, task);
+            auto calls = std::make_shared<AmyChildFake>();
+            calls->present = false;
+            auto work = std::make_shared<amy_selection::ChildSwapWork>();
+            work->calls = calls;
+            task->auxiliary_native_work = work;
+            callback(scheduler, task);
+            require(task->exec != callback,
+                    "swap requests deferred deletion for an absent player");
+        }
+        {
+            const auto created = scheduler.create_element(3, 3, nullptr);
+            const auto task = created.task;
+            player_initialization::establish_zeroed_primary(scheduler, task);
+            player_initialization::bind_primary_view(task).mode = 1;
+            auto calls = std::make_shared<AmyChildFake>();
+            calls->root = assets.root_object;
+            auto work = std::make_shared<amy_selection::ChildSwapWork>();
+            work->object = assets.swap_objects[object_row];
+            work->calls = calls;
+            task->auxiliary_native_work = work;
+            try {
+                callback(scheduler, task);
+                throw std::runtime_error("swap trail did not fail");
+            } catch (const std::exception &error) {
+                require(std::string(error.what()) == seam, "unexpected swap trail seam");
+            }
+            require(static_cast<bool>(scheduler.free_task(task)), "swap trail free");
+        }
+    };
+    check_swap(0, 1, 0, amy_selection::child_b_task, amy_selection::child_b_destruct,
+               "native_amy_child_b_mode");
+    check_swap(1, 3, 2, amy_selection::child_c_task, amy_selection::child_c_destruct,
+               "native_amy_child_c_mode");
 }
 } // namespace
 int main(int argc, char **argv) {
@@ -65,7 +254,13 @@ int main(int argc, char **argv) {
             require(motion.part_count == assets.recipes[0].object_count && motion.channels == 3 &&
                         motion.interpolation == 2,
                     "Stand motion identity");
-            std::cout << "Amy assets: 80 declarations, 102 recipes, 18 weld rows\n";
+            auto arena = std::make_shared<TaskWorkArena>();
+            TaskScheduler scheduler;
+            require(static_cast<bool>(scheduler.initialize_source_pool(arena, std::shared_ptr<void>{})),
+                    "scheduler pool");
+            check_children(scheduler, assets);
+            std::cout << "Amy assets: 80 declarations, 102 recipes, 18 weld rows; "
+                         "effects and child B/C bodies\n";
             return 0;
         } catch (const std::exception &error) {
             std::cerr << "native Amy assets: " << error.what() << '\n';

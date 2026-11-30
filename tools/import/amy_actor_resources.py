@@ -22,6 +22,14 @@ TAIL_OBJECT_ROWS = (36, 37, 38)
 # Static initializer 0x7ccb70 copies these three rows for the direct-ahead task.
 DIRECT_AHEAD_ROWS = (26, 28, 27)
 DIRECT_AHEAD_INITIALIZER = 0x7ccb70
+# AmyChildTaskA copies AMY_OBJECTS rows 30/31/32 and AMY_MOTIONS row 0 into the
+# shared face work; AmyChildTaskB/C swap AMY_MODELS rows 1/2 and 3/4 on
+# AMY_OBJECTS rows 4 and 5.
+EFFECT_ROWS = (30, 31, 32)
+EFFECT_MOTION_ROW = 0
+ROOT_OBJECT_ROW = 0
+SWAP_OBJECT_ROWS = (4, 5)
+SWAP_MODEL_ROWS = (1, 2, 3, 4)
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -137,6 +145,25 @@ def append_amy(dll, exe, importer, actions):
     direct_ahead_objects = [{'index': index,
                              'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
                             for index in DIRECT_AHEAD_ROWS]
+    # The initialization-effect child copies three object rows and the shape
+    # motion; rows 30/31/32 are the sibling, original and morphed faces.
+    effect_objects = [{'index': index,
+                       'object': importer.object(object_declarations[index])}
+                      for index in EFFECT_ROWS]
+    motions_table = export(dll, '___AMY_MOTIONS')
+    effect_motion_address = dll.unpack('<I', motions_table + 4 * EFFECT_MOTION_ROW)[0]
+    effect_motion = importer.shape_motion(
+        effect_motion_address,
+        importer.object_vertex_counts(object_declarations[EFFECT_ROWS[-1]]))
+    root_object = {'index': ROOT_OBJECT_ROW,
+                   'object': importer.object(object_declarations[ROOT_OBJECT_ROW])}
+    swap_objects = [{'index': index,
+                     'object': importer.object(object_declarations[index])}
+                    for index in SWAP_OBJECT_ROWS]
+    models_table = export(dll, '___AMY_MODELS')
+    swap_models = [{'index': index,
+                    'model': importer.model(dll.unpack('<I', models_table + 4 * index)[0])}
+                   for index in SWAP_MODEL_ROWS]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -150,6 +177,9 @@ def append_amy(dll, exe, importer, actions):
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
         'direct_ahead_objects': direct_ahead_objects,
+        'effect_objects': effect_objects, 'effect_motion': effect_motion,
+        'root_object': root_object, 'swap_objects': swap_objects,
+        'swap_models': swap_models,
         'collision_words': list(struct.unpack('<36I', collision)),
         'texture_character': 5}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -167,6 +197,14 @@ def append_amy(dll, exe, importer, actions):
                                      'bytes': exe.read(DIRECT_AHEAD_INITIALIZER,
                                                        len(direct_initializer)).hex(),
                                      'objects': direct_ahead_objects},
+        'effect_closure': {
+            'object_rows': list(EFFECT_ROWS), 'objects': effect_objects,
+            'motion_row': EFFECT_MOTION_ROW,
+            'motion_address': hex(effect_motion_address),
+            'motion': effect_motion,
+            'root_object': root_object,
+            'swap_objects': swap_objects, 'swap_models': swap_models,
+            'models_table': hex(models_table), 'motions_table': hex(motions_table)},
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
              'sha256': digest(collision), 'bytes': collision.hex()}],

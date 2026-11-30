@@ -21,6 +21,12 @@ COLLISION_BYTES = 144
 # Static initializer 0x7ce820 copies these three rows for the direct-ahead task.
 DIRECT_AHEAD_ROWS = (22, 23, 24)
 DIRECT_AHEAD_INITIALIZER = 0x7ce820
+# BigChildTaskA copies BIG_OBJECTS rows 26/27/28 and BIG_MOTIONS row 0 into the
+# shared face work; BigChildTaskB swaps BIG_MODELS rows 1/0 on BIG_OBJECTS 27.
+EFFECT_ROWS = (26, 27, 28)
+EFFECT_MOTION_ROW = 0
+SWAP_OBJECT_ROW = 27
+SWAP_MODEL_ROWS = (0, 1)
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -138,6 +144,25 @@ def append_big(dll, exe, importer, actions):
     direct_ahead_objects = [{'index': index,
                              'object': importer.object(dll.unpack('<I', objects_table + 4 * index)[0])}
                             for index in DIRECT_AHEAD_ROWS]
+    # The initialization-effect child copies three object rows and the shape
+    # motion; rows 26/27/28 are the sibling, original and morphed faces.
+    effect_objects = [{'index': index,
+                       'object': importer.object(object_declarations[index])}
+                      for index in EFFECT_ROWS]
+    motions_table = export(dll, '___BIG_MOTIONS')
+    effect_motion_address = dll.unpack('<I', motions_table + 4 * EFFECT_MOTION_ROW)[0]
+    # The Big effect motion carries normal factors whose keyframe pointer stride
+    # is 12 bytes, one zero vector per keyframe; the shape factors use the
+    # morphed object's vertex counts.
+    effect_motion = importer.shape_motion(
+        effect_motion_address,
+        importer.object_vertex_counts(object_declarations[EFFECT_ROWS[-1]]),
+        normal_vertices=1)
+    swap_object = {'index': SWAP_OBJECT_ROW,
+                   'object': importer.object(object_declarations[SWAP_OBJECT_ROW])}
+    swap_models = [{'index': index,
+                    'model': importer.model(dll.unpack('<I', models_table + 4 * index)[0])}
+                   for index in SWAP_MODEL_ROWS]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -152,6 +177,10 @@ def append_big(dll, exe, importer, actions):
         'recipes': rows, 'joins': joins,
         'equipment_objects': equipment_objects, 'equipment_models': equipment_models,
         'direct_ahead_objects': direct_ahead_objects,
+        'effect_objects': effect_objects, 'effect_motion': effect_motion,
+        'effect_motion_normals': {'vertex_array': 1,
+            'reason': 'source normal keyframes point at one zero vector each; nodes without factors stay zero'},
+        'swap_object': swap_object, 'swap_models': swap_models,
         'collision_words': list(struct.unpack('<36I', collision)),
         'texture_character': 7}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -169,6 +198,14 @@ def append_big(dll, exe, importer, actions):
                                      'bytes': exe.read(DIRECT_AHEAD_INITIALIZER,
                                                        len(direct_initializer)).hex(),
                                      'objects': direct_ahead_objects},
+        'effect_closure': {
+            'object_rows': list(EFFECT_ROWS), 'objects': effect_objects,
+            'motion_row': EFFECT_MOTION_ROW,
+            'motion_address': hex(effect_motion_address),
+            'motion': effect_motion,
+            'motion_normal_vertex_array': 1,
+            'swap_object': swap_object, 'swap_models': swap_models,
+            'models_table': hex(models_table), 'motions_table': hex(motions_table)},
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
              'sha256': digest(collision), 'bytes': collision.hex()}],

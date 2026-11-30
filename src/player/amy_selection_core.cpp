@@ -1,4 +1,5 @@
 #include "player/amy_selection_core.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/player_heading.hpp"
 #include "player/sonic_player.hpp"
 #include <cstring>
@@ -515,4 +516,80 @@ void display(Context &context, const TaskHandle &object) {
     if (paused(context))
         draw_character_shadow(context, player, object);
 }
+
+// The three mode-zero children the amended source creates after the collision
+// and weld setup. Child A is the shared face effect; B and C share the model
+// swap body and differ only in the imported object and model rows.
+namespace {
+constexpr unsigned kEffectSiblingRow = 30;
+constexpr unsigned kEffectOriginalRow = 31;
+constexpr unsigned kEffectMorphedRow = 32;
+constexpr unsigned kEffectMotionRow = 0;
+
+ChildSwapWork &child_work(const TaskHandle &task) {
+    const auto work = task ? std::static_pointer_cast<ChildSwapWork>(
+                                 task->auxiliary_native_work)
+                           : nullptr;
+    if (!work || !work->calls)
+        throw sonic::Unavailable("native_amy_child_work");
+    return *work;
+}
+// NOTSA: source body shared by AmyChildTaskB and AmyChildTaskC; the caller
+// installs the matching destructor and names the unrecovered trail seam.
+void run_child_swap(TaskScheduler &scheduler, const TaskHandle &task, TaskCallback destructor,
+                    const char *mode_seam) {
+    auto &work = child_work(task);
+    auto &calls = *work.calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    // The source frees the task when playertwp[player] is null.
+    if (!player.present) {
+        (void)scheduler.free_task(task);
+        return;
+    }
+    // The source activates only while the requested PL_ACTION row is bound to
+    // AMY_OBJECTS[0], the root object.
+    if (calls.action_object(player.requested_action) != calls.root_object())
+        return;
+    switch (view.mode) {
+    case 0:
+        view.mode = 1;
+        // The source writes AMY_MODELS row 2 (B) or row 4 (C) into the target
+        // object's model pointer; the destructor restores the paired row.
+        calls.set_object_model(work.object, work.swapped_model);
+        task->destructor = destructor;
+        break;
+    case 1:
+        // The trail body transforms the imported points and matrices; its
+        // reached consumers stay named until they are recovered.
+        throw sonic::Unavailable(mode_seam);
+    default:
+        // Source CheckThingButThenDeleteObject defers deletion one tick.
+        (void)scheduler.free_task(task);
+        break;
+    }
+}
+void restore_child_model(const TaskHandle &task) {
+    auto &work = child_work(task);
+    work.calls->set_object_model(work.object, work.original_model);
+}
+} // namespace
+
+void child_a_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    character_initialization_effect::initialize(scheduler, task, kEffectSiblingRow,
+                                                kEffectOriginalRow, kEffectMorphedRow,
+                                                kEffectMotionRow);
+}
+
+void child_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    run_child_swap(scheduler, task, child_b_destruct, "native_amy_child_b_mode");
+}
+
+void child_b_destruct(TaskScheduler &, const TaskHandle &task) { restore_child_model(task); }
+
+void child_c_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    run_child_swap(scheduler, task, child_c_destruct, "native_amy_child_c_mode");
+}
+
+void child_c_destruct(TaskScheduler &, const TaskHandle &task) { restore_child_model(task); }
 } // namespace sadx::amy_selection

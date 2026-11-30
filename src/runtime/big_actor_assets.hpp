@@ -30,6 +30,14 @@ struct BigActorAssets {
     std::array<character_pack::ResourceId, 2> equipment_models{};
     // BIG_OBJECTS rows 22, 23 and 24: the direct-ahead sensor objects.
     std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
+    // BIG_OBJECTS rows 26, 27 and 28: the initialization-effect face objects.
+    std::array<character_pack::ResourceId, 3> effect_objects{};
+    // BIG_MOTIONS slot 0: the shape motion the face buffer morphs with.
+    character_pack::ResourceId effect_motion = 0;
+    // BIG_OBJECTS row 27: the object child B re-models while the player exists.
+    std::array<character_pack::ResourceId, 1> swap_objects{};
+    // BIG_MODELS rows 0 and 1, in table order: restored/swapped models.
+    std::array<character_pack::ResourceId, 2> swap_models{};
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native

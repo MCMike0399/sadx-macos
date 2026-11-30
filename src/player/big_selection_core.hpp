@@ -6,6 +6,7 @@
 #include "player/player_initialization.hpp"
 
 #include <cstdint>
+#include <memory>
 
 namespace sadx::big_selection {
 struct Context;
@@ -182,10 +183,34 @@ float &morph_amount(Context &, const Player &);
 bool check_morph(Context &, const TaskWorkHandle &);
 // STUB: SONIC 0x4385b0 BigMorphVertices
 void morph_vertices(Context &, unsigned target, float amount);
-// NOTSA: child tasks Big creates in mode 0 keep their source callbacks as
-// seams until those callbacks are recovered. The binding stores the player
-// index byte into each created child's primary work, as the source does.
 TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::uint8_t index);
+
+// NOTSA: Big's mode-zero children. Child A installs the shared face effect;
+// child B swaps object 27's model while the player task exists; the HUD task
+// only installs its draw callback on its first tick. The binding stores the
+// player index byte into each created child's primary work.
+struct ChildCalls {
+    virtual ~ChildCalls() = default;
+    virtual bool player_present(std::uint8_t index) = 0;
+    virtual void set_object_model(character_pack::ResourceId object,
+                                  character_pack::ResourceId model) = 0;
+};
+struct ChildSwapWork {
+    character_pack::ResourceId object = 0;
+    character_pack::ResourceId swapped_model = 0;
+    character_pack::ResourceId original_model = 0;
+    std::shared_ptr<ChildCalls> calls;
+};
+// FUNCTION: SONIC 0x48c6a0 BigChildTaskA
+void child_a_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x48c720 BigChildTaskB
+void child_b_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x48c700 BigChildTaskBDestruct
+void child_b_destruct(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x470090 BigHud_Main
+void hud_main(TaskScheduler &, const TaskHandle &);
+// STUB: SONIC 0x46fb00 BigHud_DrawWeightAndLife
+void hud_draw(TaskScheduler &, const TaskHandle &);
 // STUB: SONIC 0x471ed0 FishingHud_Load
 TaskHandle create_lure_task(Context &, const TaskHandle &);
 // NOTSA: the stage-19 texture branch loads texlist_big directly instead of

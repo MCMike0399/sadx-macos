@@ -4,6 +4,7 @@
 #include "game/editor_state.hpp"
 #include "game/game_mode.hpp"
 #include "player/animation/animation_native_access.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
@@ -75,12 +76,6 @@ constexpr std::uint16_t kStatusClearAttack = 0x0400;
 constexpr std::uint16_t kItemHighBit = 0x8000;
 constexpr std::uint8_t kPostShadowMode30 = 0x30;
 constexpr std::uint8_t kDamageClassMask = 0xf0;
-// STUB: SONIC 0x4867c0 AmyChildTaskA
-void unrecovered_amy_child_a(TaskScheduler &, const TaskHandle &) { missing("native_amy_child_a"); }
-// STUB: SONIC 0x485c50 AmyChildTaskB
-void unrecovered_amy_child_b(TaskScheduler &, const TaskHandle &) { missing("native_amy_child_b"); }
-// STUB: SONIC 0x485f40 AmyChildTaskC
-void unrecovered_amy_child_c(TaskScheduler &, const TaskHandle &) { missing("native_amy_child_c"); }
 // NOTSA: store the source player-index byte into a created child's primary.
 void store_child_index(Context &context, const TaskHandle &child, std::uint8_t index) {
     player_initialization::establish_zeroed_primary(context.scheduler, child);
@@ -863,22 +858,121 @@ void character_shadow(Context &context, Primary task, const Player &player) {
     } services(context, body, work);
     shadow::update(body, work, services, context.rendering.arithmetic());
 }
+// NOTSA: the Amy initialization-effect child reads the imported AMY_OBJECTS
+// rows 30..32 and AMY_MOTIONS row 0. The shared executor owns the rest.
+struct AmyEffectCalls final : character_initialization_effect::Calls {
+    explicit AmyEffectCalls(Context &context) : context(context) {}
+    character_initialization_effect::Handle object_slot(unsigned index) override {
+        const auto &objects = assets(context).effect_objects;
+        if (index < 30 || index > 32)
+            missing("native_amy_effect_object_slot");
+        return objects[index - 30];
+    }
+    character_initialization_effect::Handle motion_slot(unsigned index) override {
+        if (index != 0)
+            missing("native_amy_effect_motion_slot");
+        return assets(context).effect_motion;
+    }
+    void set_object_sibling(character_initialization_effect::Handle object,
+                            character_initialization_effect::Handle sibling) override {
+        context.scene.objects.object(object).sibling = sibling;
+    }
+    bool player_present(unsigned index) override {
+        auto &registry = context.players.registry;
+        return index < registry.primary.size() && registry.primary[index] != nullptr;
+    }
+    void update_event_face(unsigned) override {
+        missing("character_initialization_effect_event_face_update");
+    }
+    void store_player_face(unsigned index,
+                           const character_initialization_effect::FaceWork *face) override {
+        auto &registry = context.players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_amy_effect_player");
+        auto &player = registry.players[index];
+        if (!player->physics)
+            missing("native_amy_effect_player_physics");
+        player->physics->face_work = face;
+    }
+    character_initialization_effect::EventFace event_face(unsigned) override {
+        missing("native_amy_effect_event_face");
+    }
+    character_initialization_effect::FaceTableRow
+    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
+        missing("native_amy_effect_face_table");
+    }
+    void apply_face_morph(const character_initialization_effect::FaceWork &,
+                          character_initialization_effect::Handle) override {
+        missing("native_amy_effect_face_morph");
+    }
+    Context &context;
+};
+// NOTSA: children B and C read the player's requested action and compare its
+// bound object to the AMY_OBJECTS[0] root before swapping one object's model.
+struct AmyChildCalls final : ChildCalls {
+    explicit AmyChildCalls(Context &context) : context(context) {}
+    ChildPlayer player(std::uint8_t index) override {
+        auto &registry = context.players.registry;
+        if (index >= registry.primary.size())
+            missing("native_amy_child_player_index");
+        if (!registry.primary[index])
+            return {};
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_amy_child_player_allocation");
+        return {true, requested_animation(context, registry.players[index])};
+    }
+    character_pack::ResourceId action_object(std::uint16_t action) override {
+        const auto &objects = assets(context).action_objects;
+        if (action >= objects.size())
+            missing("native_amy_child_action_index");
+        if (!objects[action])
+            missing("native_amy_child_action_object");
+        return objects[action];
+    }
+    character_pack::ResourceId root_object() override { return assets(context).root_object; }
+    void set_object_model(character_pack::ResourceId object,
+                          character_pack::ResourceId model) override {
+        context.scene.objects.object(object).model = model;
+    }
+    Context &context;
+};
+namespace {
+std::shared_ptr<ChildSwapWork> make_child_swap(Context &context, unsigned object,
+                                               unsigned original_model,
+                                               unsigned swapped_model) {
+    const auto &asset = assets(context);
+    if (object >= asset.swap_objects.size() || swapped_model >= asset.swap_models.size() ||
+        original_model >= asset.swap_models.size())
+        missing("native_amy_child_swap_rows");
+    auto work = std::make_shared<ChildSwapWork>();
+    work->object = asset.swap_objects[object];
+    work->original_model = asset.swap_models[original_model];
+    work->swapped_model = asset.swap_models[swapped_model];
+    work->calls = std::make_shared<AmyChildCalls>(context);
+    return work;
+}
+} // namespace
 TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level,
                              std::uint8_t index) {
     TaskCallback callback = nullptr;
     std::uint32_t flags = 0;
+    std::shared_ptr<ChildSwapWork> swap;
     switch (kind) {
     case 0:
         flags = 2;
-        callback = unrecovered_amy_child_a;
+        callback = child_a_task;
         break;
     case 1:
         flags = 3;
-        callback = unrecovered_amy_child_b;
+        callback = child_b_task;
+        // AMY_OBJECTS row 4 swaps AMY_MODELS row 2 and restores row 1.
+        swap = make_child_swap(context, 0, 0, 1);
         break;
     case 2:
         flags = 3;
-        callback = unrecovered_amy_child_c;
+        callback = child_c_task;
+        // AMY_OBJECTS row 5 swaps AMY_MODELS row 4 and restores row 3.
+        swap = make_child_swap(context, 1, 2, 3);
         break;
     default:
         missing("native_amy_child_task_kind");
@@ -887,6 +981,13 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
     if (!created || !created.task)
         return {};
     store_child_index(context, created.task, index);
+    if (kind == 0) {
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
+        work->calls = std::make_shared<AmyEffectCalls>(context);
+        created.task->auxiliary_native_work = std::move(work);
+    } else {
+        created.task->auxiliary_native_work = std::move(swap);
+    }
     return created.task;
 }
 } // namespace sadx::amy_selection

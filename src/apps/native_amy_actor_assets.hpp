@@ -139,6 +139,53 @@ inline AmyActorAssets load_amy_actor_assets(const std::filesystem::path &directo
         (void)pack.object(object);
         result.direct_ahead_objects[index] = object;
     }
+    constexpr std::array<unsigned, 3> kEffectRows{30, 31, 32};
+    const auto effect_objects = array(metadata[@"effect_objects"], 3, "Amy effect objects");
+    for (std::size_t index = 0; index < result.effect_objects.size(); ++index) {
+        const auto row = dictionary(effect_objects[index], "Amy effect object");
+        (void)integer(row[@"index"], kEffectRows[index], kEffectRows[index],
+                      "Amy effect object row");
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(row[@"object"], 1, pack.record_count(), "Amy effect object identity"));
+        (void)pack.object(object);
+        result.effect_objects[index] = object;
+    }
+    result.effect_motion = static_cast<character_pack::ResourceId>(
+        integer(metadata[@"effect_motion"], 1, pack.record_count(), "Amy effect motion identity"));
+    (void)pack.motion(result.effect_motion);
+    const auto root = dictionary(metadata[@"root_object"], "Amy root object");
+    (void)integer(root[@"index"], 0, 0, "Amy root object row");
+    result.root_object = static_cast<character_pack::ResourceId>(
+        integer(root[@"object"], 1, pack.record_count(), "Amy root object identity"));
+    (void)pack.object(result.root_object);
+    constexpr std::array<unsigned, 2> kSwapObjectRows{4, 5};
+    const auto swap_objects = array(metadata[@"swap_objects"], 2, "Amy swap objects");
+    for (std::size_t index = 0; index < result.swap_objects.size(); ++index) {
+        const auto row = dictionary(swap_objects[index], "Amy swap object");
+        (void)integer(row[@"index"], kSwapObjectRows[index], kSwapObjectRows[index],
+                      "Amy swap object row");
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(row[@"object"], 1, pack.record_count(), "Amy swap object identity"));
+        (void)pack.object(object);
+        result.swap_objects[index] = object;
+    }
+    const auto swap_models = array(metadata[@"swap_models"], 4, "Amy swap models");
+    for (std::size_t index = 0; index < result.swap_models.size(); ++index) {
+        const auto row = dictionary(swap_models[index], "Amy swap model");
+        (void)integer(row[@"index"], 1 + index, 1 + index, "Amy swap model row");
+        const auto model = static_cast<character_pack::ResourceId>(
+            integer(row[@"model"], 1, pack.record_count(), "Amy swap model identity"));
+        (void)pack.model(model);
+        result.swap_models[index] = model;
+    }
+    // The child gate reads the object bound to the requested PL_ACTION row.
+    for (std::size_t index = 0; index < result.action_objects.size(); ++index) {
+        const auto &recipe = result.recipes[index];
+        result.action_objects[index] =
+            recipe.resource.status == ActorResourceStatus::Loaded
+                ? pack.resolve(recipe.resource.action).object
+                : 0;
+    }
     const auto collision = array(metadata[@"collision_words"], 36, "Amy collision records");
     std::array<std::uint32_t, 36> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

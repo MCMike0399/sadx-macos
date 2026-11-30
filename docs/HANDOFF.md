@@ -1581,3 +1581,16 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Not run: full gate and the frontier run. The 0x45ad40 morph, 0x4389d0 meshset refresh, 0x4390f0 normals, shared MorphPoints 0x439f20 and 0x45ac40 fade draw are unrecovered shared engine seams, so the integrated fade tail stops at the first morph and the post-fade ramp is source-complete but not reached at runtime.
 * Judge inputs: tools/import/miles_actor_resources.py, src/runtime/miles_actor_assets.hpp, src/apps/native_miles_actor_assets.hpp, src/player/miles_selection_core.hpp, src/runtime/native_miles_binding.cpp, reference/constexpr-table-review.json, reference/miles-display-460c40.md and tests/unit/native_miles_assets.mm. Pack: 4490 records (private display append), canonical prefix 3560 records.
 * Next: recover the shared MorphPoints 0x439f20/0x4387b0 and CalculateVertexNormals 0x4390f0, then 0x45ad40, so the fade tail and post-fade ramp run end to end.
+### 2026-11-29 — Amy and Big mode-zero children recovered (J/S, no gate)
+
+* Outcome: AmyChildTaskA/B/C and BigChildTaskA/B plus BigHud_Main now run recovered first-tick bodies. The connected frontier stays at exit 1, frame 1332, stop sonic_jiggle_quill_model, title hash c7d02f64 and semantic state passing; no actor frame is presented.
+* Identity: Amy creates 0x4867c0 flags 2 level 3, 0x485c50 flags 3 level 3 and 0x485f40 flags 3 level 3 in AmyRose mode zero; Big creates 0x48c6a0 flags 2 level 3, 0x48c720 flags 3 level 3 and 0x470090 flags 2 level 6 in BigTheCat mode zero.
+* Child A on both characters is the shared CharacterInitializationEffect installer: AMY_OBJECTS 30/31/32 and AMY_MOTIONS 0, or BIG_OBJECTS 26/27/28 and BIG_MOTIONS 0, then the shared executor and destructor.
+* Amy B/C share the source model-swap body: parent-present check, requested PL_ACTION object equals AMY_OBJECTS 0, mode zero writes AMY_MODELS 2/4 into AMY_OBJECTS 4/5 and installs the paired destructor. Big B swaps BIG_MODELS 1 into BIG_OBJECTS 27 while the player task exists and restores BIG_MODELS 0.
+* BigHud_Main installs BigHud_DrawWeightAndLife as its display on mode zero. The trail bodies, the HUD draw body and the shared event-face update stay named seams.
+* Import: append-only effect, root and swap object/model rows and the shape motions; canonical prefix 4f418b21 with 3560 records and 938320 bytes unchanged; private pack 4699 records, 1333374 bytes, digest d5c8637f.
+* Verified: make -j10 build/sadx-native exits 0; native-amy-assets, native-big-assets, native-big-display (55 draws, 2947 vertices), player-underwater and character-shadow exit 0, and the asset units drive every exec through its mode-zero body and next named seam.
+* Verified: provenance, readability, layers, profile patches, constexpr tables, global owners and repository hygiene report no problems.
+* Not run: full gate, oracles and m1; the new bodies are composition over imported identities and no pure core changed.
+* Judge inputs: both native asset units, reference/symbols/overrides.tsv, reference/constexpr-table-review.json, both actor importers, character_actions.py and the actor asset structs/loaders.
+* Next: the shared event-face update, then the Amy/Big trail and HUD draw bodies; the frontier still stops earlier at the Sonic jiggle quill model.
