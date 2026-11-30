@@ -94,6 +94,7 @@ enum class Mode : std::uint8_t { // MD_KNUCK, SADXEnumsNew.h names
     Stand = 1,                   // MD_KNUCK_STND
     Walk = 2,                    // MD_KNUCK_WALK
     Roll = 4,                    // MD_KNUCK_ROLL
+    Fall = 9,                    // MD_KNUCK_FALL
     Stop = 10,                   // MD_KNUCK_STOP
     Glide = 11,                  // MD_KNUCK_GLID
     Turn = 12,                   // MD_KNUCK_GTRN
@@ -462,7 +463,8 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
         // Source order: the six transition checkers, then the Chao-stage
         // pickup/action pair, then the analog/speed walk gate.
         if (check_next_action(context, task, motion, player) ||
-            check_fall(context, motion) || check_dig(context, motion, player) ||
+            check_fall(context, task, motion, player) ||
+            check_dig(context, motion, player) ||
             check_jump(context, task, player) || check_grab(context, task, motion) ||
             check_attack(context, task))
             return;
@@ -516,6 +518,18 @@ void update_upgrades(Context &context, const Player &player) {
     state(context).hand_index_set = hand_index_set;
 }
 
+// The reached MD_KNUCK_FALL body shares BigTheCat's and Amy's fall composition:
+// the six callees run in source order and each leaf keeps its own owner boundary.
+void fall_mode(Context &context, Primary task, const TaskWorkHandle &motion,
+               const Player &player) {
+    reset_angle(context, task, motion, player);
+    if (reset_acceleration_air(context, task, motion, player) == 0)
+        get_acceleration_air(context, task, motion, player);
+    get_speed(context, task, motion, player);
+    (void)set_position(context, task, motion, player);
+    reset_position(context, task, motion, player);
+}
+
 void run(Context &context, const TaskHandle &object) {
     const auto motion = object->motion_work;
     auto player = player_for_motion(context, motion);
@@ -533,6 +547,9 @@ void run(Context &context, const TaskHandle &object) {
         (void)set_position(context, task, motion, player);
         reset_position(context, task, motion, player);
         stand_tail(context, motion);
+        break;
+    case Mode::Fall:
+        fall_mode(context, task, motion, player);
         break;
     default:
         unrecovered_mode(context, task.mode);

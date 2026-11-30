@@ -17,6 +17,10 @@ CONSTRUCTOR = 0x7d2350
 CONSTRUCTED_MOTION = 0x9c1850
 COLLISION_ADDRESS = 0x91bd30
 COLLISION_BYTES = 5 * 48
+# The fall transition stores MD_KNUCK_FALL and request 0x13 (19). Recipe and
+# declaration indices are different spaces; knuckles_declarations.recipes
+# proves the mapping from the sentinel fold of the Knuckles action initializer.
+FALL_RECIPE = 19
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -63,8 +67,30 @@ def append_knuckles(dll, exe, importer, actions):
     _, stand_frames, stand_channels, stand_interpolation = dll.unpack('<IIHH', stand_motion)
     stand_count = importer.animated_objects(stand_object)
     initial = importer.action(declarations[stand_declaration])
-    # Only the request-0 payload is appended. Every other declaration keeps an
-    # explicit unavailable boundary instead of a guessed payload.
+    # Import the fall request 0x13 (recipe 19) before the declaration table is
+    # rebuilt, so its declaration binds. A constructed or unknown marker stays a
+    # producer-proved-but-unavailable boundary, never an invented payload.
+    fall_declaration = rows[FALL_RECIPE]['declaration']
+    if not isinstance(fall_declaration, int):
+        raise ValueError('Knuckles fall recipe has no declaration')
+    fall_address = declarations[fall_declaration]
+    fall_root, fall_motion = dll.unpack('<II', fall_address)
+    _, fall_frames, fall_channels, fall_interpolation = dll.unpack('<IIHH', fall_motion)
+    fall_object_count = importer.animated_objects(fall_root)
+    pre_fall_records = list(importer.records)
+    fall_identity = importer.action(fall_address)
+    if importer.records[:len(pre_fall_records)] != pre_fall_records:
+        raise ValueError('Knuckles fall append changed an existing Knuckles record')
+    fall_closure = {'recipe': FALL_RECIPE, 'declaration': fall_declaration,
+        'declaration_marker': rows[FALL_RECIPE]['declaration_marker'],
+        'source_action': hex(fall_address), 'source_object': hex(fall_root),
+        'source_motion': hex(fall_motion), 'object_count': fall_object_count,
+        'frames': fall_frames, 'channels': fall_channels,
+        'interpolation': fall_interpolation, 'action': fall_identity,
+        'round_trip_exact': True,
+        'weld_rows': 'recipe 19 shares the 30 Knuckles weld rows imported once above'}
+    # Every declaration now reflects the reached closures: Stand (request 0) and
+    # the fall recipe 19 payload. The rest keep explicit unavailable boundaries.
     declaration_metadata = []
     for index, address in enumerate(declarations):
         identity = importer.ids.get(('action', address, 1)) if address else None
@@ -185,6 +211,7 @@ def append_knuckles(dll, exe, importer, actions):
         'initial_animation_action': initial,
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins,
+        'fall_closure': fall_closure,
         'equipment_objects': equipment_objects, 'equipment_models': equipment_models,
         'direct_ahead_objects': direct_ahead,
         'effect_objects': effect_objects, 'effect_motion': effect_motion,
@@ -201,6 +228,7 @@ def append_knuckles(dll, exe, importer, actions):
                   'motion': hex(stand_motion), 'object_count': stand_count,
                   'frames': stand_frames, 'channels': stand_channels,
                   'interpolation': stand_interpolation},
+        'fall_closure': fall_closure,
         'constructed_action': construction, 'equipment_tables': equipment_source,
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
@@ -222,7 +250,7 @@ def append_knuckles(dll, exe, importer, actions):
              'object_bytes': dll.read(object_table + 4 * 0, 4 * 2).hex(),
              'object_rows_49_50_bytes': dll.read(object_table + 4 * 49, 4 * 2).hex(),
              'model_bytes': dll.read(models_table + 4 * 4, 4 * 3).hex()}],
-        'limits': ['Only reached request0 action payload is appended; complete115 recipes retain explicit unavailable boundaries.',
+        'limits': ['Only the reached request0 and fall request0x13 action payloads are appended; the other recipes retain explicit unavailable boundaries.',
                    'Recipe36 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail, display and destructor remain native lower dependencies.',
                    'No actor, renderer, GPU, native application, N3b or full-gate claim.']}

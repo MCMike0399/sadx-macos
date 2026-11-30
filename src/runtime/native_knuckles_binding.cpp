@@ -15,6 +15,18 @@
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/selection_player_queries.hpp"
+#include "player/player_input.hpp"
+#include "player/player_movement.hpp"
+#include "player/player_acceleration_air.hpp"
+#include "player/player_animation_state.hpp"
+#include "player/player_physics_constants.hpp"
+#include "player/player_position.hpp"
+#include "player/player_projection.hpp"
+#include "player/player_scene_position_composition.hpp"
+#include "player/player_ground_physics.hpp"
+#include "player/player_reset_angle.hpp"
+#include "player/floor_angles.hpp"
+#include "player/sonic_player_internal.hpp"
 #include "runtime/native_character_shadow_draw.hpp"
 #include "runtime/native_player_system.hpp"
 #include "runtime/native_sonic_fields.hpp"
@@ -25,6 +37,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -103,8 +116,22 @@ constexpr unsigned kMotionPlayerField = 0, kCollisionField = 56;
 constexpr std::uint16_t kHurt = 4;
 constexpr std::uint32_t kDamageAttribute = 0x10000;
 constexpr std::uint8_t kRollMode = 4;
-// KnucklesCheckDig's playerwk+0x10 Status_Unknown4 gate.
-constexpr std::uint16_t kDigStatus = 0x40;
+// KnucklesCheckNextAction's event prefix and kNextAction sub-mode table.
+constexpr std::uint16_t kNextAction = 0x1000;
+constexpr std::uint16_t kEventRetainedFlags = 0xdaff; // byte taskwk+5 & 0xda
+constexpr std::uint8_t kEventMode = 0x31;
+constexpr std::uint8_t kClearedMode = 0x10;
+constexpr std::uint8_t kClearedSubMode = 0x0c;
+// KnucklesCheckFall's status branches and the reached fall store.
+constexpr std::uint16_t kSoftLandingStatus = 0x100;
+constexpr std::uint16_t kHoldingStatus = 0x800;
+constexpr std::uint8_t kSoftLandingMode = 6;
+constexpr std::uint8_t kFallMode = 9;
+constexpr std::uint16_t kFallAnimation = 0x13;
+// JumpAllowed's disable-control guard and the jump/grab button masks.
+constexpr std::uint16_t kDisableControl = 0x4000;
+// KnucklesCheckDig's playerwk+0x04 equipment bit.
+constexpr std::uint16_t kDigEquipment = 0x40;
 // Knuckles_CollisionShape's glide range, item/status gates and damage nibble.
 constexpr std::uint16_t kFirstGlideAnimation = 0x36;
 constexpr std::uint16_t kLastGlideAnimation = 0x45;
@@ -278,10 +305,28 @@ std::uint32_t held_buttons(Context &context, std::uint8_t player_index) {
         missing("native_knuckles_held_buttons");
     return context.held_buttons(player_index);
 }
+std::uint32_t jump_buttons(Context &context) {
+    if (!context.jump_buttons)
+        missing("native_knuckles_jump_buttons");
+    return context.jump_buttons();
+}
 std::uint32_t attack_buttons(Context &context) {
     if (!context.attack_buttons)
         missing("native_knuckles_attack_buttons");
     return context.attack_buttons();
+}
+std::uint32_t grab_buttons(Context &context) {
+    if (!context.grab_buttons)
+        missing("native_knuckles_grab_buttons");
+    return context.grab_buttons();
+}
+std::uint8_t secondary_mode(Context &context) {
+    if (!context.task || !context.task->primary_state)
+        missing("native_knuckles_secondary_mode_primary");
+    const auto mode = player_initialization::secondary_mode(*context.task->primary_state);
+    if (!mode)
+        missing("native_knuckles_secondary_mode");
+    return *mode;
 }
 float &speed_x(Context &, const Player &player) { return physics(player).motion.speed.x; }
 bool has_held_task(Context &, const Player &player) {
@@ -554,30 +599,83 @@ void hurt_reaction(Context &, const TaskWorkHandle &) {
     missing("native_knuckles_hurt_reaction");
 }
 void scatter_rings(Context &, std::uint8_t) { missing("native_knuckles_scatter_rings"); }
-bool check_next_action(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // The next-action checker's ewp move/path prefix and its kNextAction/smode table can both
-    // store a new mode, including the smode 0x0c case the preview injects.
-    missing("native_knuckles_check_next_action");
+bool check_next_action(Context &context, Primary task, const TaskWorkHandle &,
+                       const Player &player) {
+    // KnucklesCheckNextAction. The event move-mode/path prefix guards the
+    // kNextAction bit; the reached sub-mode 0x0c stores MD_KNUCK_GLID (0x10),
+    // request zero, clears the task pitch/roll and both speed owners. Every
+    // other sub-mode and a nonzero event move stay named seams.
+    auto &memory = arena(context);
+    const auto primary_work = context.task->primary_work;
+    std::uint8_t move = 0;
+    try {
+        move = event_actions::move_mode(memory, primary_work);
+    } catch (...) {
+        missing("native_knuckles_check_next_action_event_mode");
+    }
+    if (move != 0)
+        missing("native_knuckles_check_next_action_event_move");
+    bool path = false;
+    try {
+        path = event_actions::has_path(memory, primary_work);
+    } catch (...) {
+        missing("native_knuckles_check_next_action_event_path");
+    }
+    if (path) {
+        task.status = static_cast<std::uint16_t>(task.status & kEventRetainedFlags);
+        task.mode = kEventMode;
+        return true;
+    }
+    if ((task.status & kNextAction) == 0)
+        return false;
+    if (secondary_mode(context) != kClearedSubMode)
+        missing("native_knuckles_check_next_action_submode");
+    task.mode = kClearedMode;
+    requested_animation(context, player) = 0;
+    task.rotation[0] = 0;
+    task.rotation[2] = 0;
+    if (!player || !player->motion)
+        missing("native_knuckles_check_next_action_motion");
+    clear_speed(&player->motion->motion, &physics(player).motion);
+    return true;
 }
-bool check_fall(Context &, const TaskWorkHandle &) {
-    // The fall checker stores MD_KNUCK_FALL and reqaction 0x13 whenever the status low
-    // bits are clear, which is the preview's first stand condition.
-    missing("native_knuckles_check_fall");
+bool check_fall(Context &context, Primary task, const TaskWorkHandle &, const Player &player) {
+    // KnucklesCheckFall. The grounded low bits return zero; the 0x100 status
+    // selects the soft landing and the reached clear-low-bits branch stores
+    // MD_KNUCK_FALL plus request 0x13. The held-object branch stays a seam.
+    if ((task.status & 3) != 0)
+        return false;
+    if ((task.status & kSoftLandingStatus) != 0) {
+        task.mode = kSoftLandingMode;
+        return true;
+    }
+    if ((task.status & kHoldingStatus) != 0)
+        missing("native_knuckles_check_fall_holding");
+    task.mode = kFallMode;
+    requested_animation(context, player) = kFallAnimation;
+    return true;
 }
 bool check_dig(Context &context, const TaskWorkHandle &, const Player &player) {
-    // The dig checker's whole body is gated on playerwk+0x10 bit 0x40; the preview's
-    // status word starts at zero and no contact owner sets that bit.
-    if ((player_flags(context, player) & kDigStatus) == 0)
+    // KnucklesCheckDig's whole body is gated on playerwk+0x04 equipment bit
+    // 0x40; the preview's equipment word does not set that bit.
+    if ((equipment(context, player) & kDigEquipment) == 0)
         return false;
     missing("native_knuckles_check_dig");
 }
-bool check_jump(Context &, Primary, const Player &) {
-    // The jump checker calls JumpAllowed and stores MD_KNUCK_JUMP / HJMP / PNJP.
+bool check_jump(Context &context, Primary task, const Player &) {
+    // JumpAllowed returns zero under the task disable-control bit or when the
+    // held word has no JumpButtons bit; the preview holds neither.
+    if ((task.status & kDisableControl) != 0)
+        return false;
+    if ((held_buttons(context, task.player_index) & jump_buttons(context)) == 0)
+        return false;
     missing("native_knuckles_check_jump");
 }
-bool check_grab(Context &, Primary, const TaskWorkHandle &) {
-    // The grab checker reads the grab mask, PCheckHoldObject and the wall form, then
-    // stores MD_KNUCK_TOCH / PICK.
+bool check_grab(Context &context, Primary task, const TaskWorkHandle &) {
+    // KnucklesCheckGrab tests GrabButtons before any holder query; the preview
+    // holds no grab button.
+    if ((held_buttons(context, task.player_index) & grab_buttons(context)) == 0)
+        return false;
     missing("native_knuckles_check_grab");
 }
 bool check_attack(Context &context, Primary task) {
@@ -600,10 +698,19 @@ bool stage_action(Context &context, Primary, const TaskWorkHandle &, const Playe
         return false;
     missing("native_knuckles_stage_action");
 }
-bool analog_input(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // The recovered GetAnalog owner exists, but this path's normalized-input
-    // and event-work facts are not composed in the Knuckles context yet.
-    missing("native_knuckles_analog_input");
+// NOTSA: binds GetAnalog to the canonical recovered input owner. The source
+// passes null angle and magnitude outputs, so only activity is returned.
+bool analog_input(Context &context, Primary, const TaskWorkHandle &, const Player &) {
+    if (!context.task || !context.task->primary_state)
+        missing("native_knuckles_analog_primary");
+    if (!context.input_runtime)
+        missing("native_knuckles_analog_input_runtime");
+    const auto result = get_player_input(input_task_view(*context.task->primary_state),
+                                         *context.input_runtime, context.rendering.arithmetic(),
+                                         nullptr, nullptr, {});
+    if (!result)
+        missing("native_knuckles_analog_input");
+    return result.active.value_or(false);
 }
 // NOTSA: live player, event and scene owners for the direct-ahead child. The
 // child runs after the parent callback returns, so this borrows the session
@@ -1350,20 +1457,417 @@ void draw_table_action(Context &context, const Player &player, std::uint16_t ani
 }
 
 void destroy(Context &, const TaskHandle &) { missing("native_knuckles_destruct"); }
-void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_knuckles_get_rotation");
+// NOTSA: the shared ground-physics adapter over the Knuckles task/player/motion/
+// display owners. Every value is a borrow; a missing fact names its boundary.
+namespace {
+class KnucklesGroundAdapter {
+  public:
+    using Site = sonic::Site;
+    using Operation = sonic::Operation;
+    struct Reply {
+        std::optional<std::uint32_t> value;
+    };
+    using Result = Reply;
+    KnucklesGroundAdapter(Context &context, Primary, const TaskWorkHandle &, const Player &player)
+        : context(context), record(player) {
+        if (!context.task || !context.task->primary_state)
+            missing("native_knuckles_ground_primary");
+        if (!record || !record->physics)
+            missing("native_knuckles_ground_player");
+        if (!record->motion)
+            missing("native_knuckles_ground_motion");
+        if (!context.input_runtime)
+            missing("native_knuckles_ground_input_runtime");
+        const auto &gravity = context.bootstrap.gravity;
+        gravity_value = NinjaVector{gravity[0], gravity[1], gravity[2]};
+    }
+    struct Scope {
+        ~Scope() {}
+    };
+    Scope capture_motion() { return {}; }
+    Result done(std::optional<std::uint32_t> value = {}) { return {value}; }
+    PlayerTaskState &task() { return *context.task->primary_state; }
+    PlayerMotionState &world() { return *record->motion; }
+    PlayerOrientation &orientation() { return task().orientation; }
+    Player require_player(Site) {
+        if (!record || !record->physics)
+            missing("native_knuckles_ground_player");
+        return record;
+    }
+    Player player_unchecked() { return record; }
+    void require_task(Site) { (void)task(); }
+    void require_world(Site) { (void)world(); }
+    void require_motion(Site, Operation = Operation::SetMotion) { (void)world(); }
+    void require_speed_frame(Site site) {
+        require_task(site);
+        require_world(site);
+    }
+    void require_dispatch_frame(Site site) { require_speed_frame(site); }
+    std::uint8_t index() { return task().player_index; }
+    NinjaVector &speed(const Player &value) {
+        if (!value || !value->physics)
+            missing("native_knuckles_ground_player");
+        return value->physics->motion.speed;
+    }
+    NinjaVector &world_speed() { return world().motion.speed; }
+    std::uint32_t attributes(const Player &value) {
+        if (!value || !value->physics)
+            missing("native_knuckles_ground_player");
+        return value->physics->attributes;
+    }
+    std::uint32_t attributes(const Player &value, Site) { return attributes(value); }
+    std::uint32_t prior_attributes(const Player &value) {
+        if (!value || !value->physics || !value->physics->prior_attributes)
+            missing("native_knuckles_ground_prior_attributes");
+        return *value->physics->prior_attributes;
+    }
+    std::uint32_t prior_attributes(const Player &value, Site) {
+        return prior_attributes(value);
+    }
+    const NinjaVector &floor_normal(const Player &value, Site) {
+        if (!value || !value->physics || !value->physics->floor_normal)
+            missing("native_knuckles_ground_floor_normal");
+        return *value->physics->floor_normal;
+    }
+    const NinjaVector &world_gravity(Site) { return gravity_value; }
+    std::int32_t &target_yaw() { return world().target_yaw; }
+    std::int32_t world_angle(unsigned axis, Site) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle)
+            missing(axis == 0 ? "native_knuckles_ground_angle_x"
+                              : "native_knuckles_ground_angle_z");
+        return *angle;
+    }
+    void world_angle(unsigned axis, std::int32_t value) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle)
+            missing(axis == 0 ? "native_knuckles_ground_angle_x"
+                              : "native_knuckles_ground_angle_z");
+        *angle = value;
+    }
+    void alignment(const Player &value, float alignment) {
+        if (!value || !value->physics)
+            missing("native_knuckles_ground_player");
+        value->physics->dotp = alignment;
+    }
+    PlayerParameters &parameters(const Player &value, Site) {
+        if (!value)
+            missing("native_knuckles_ground_parameters");
+        return value->parameters;
+    }
+    PlayerCoordinates &coordinates() { return context.rendering.player_coordinates(); }
+    auto &fp() { return context.rendering.arithmetic(); }
+    struct Input {
+        bool active = false;
+        bool angle_written = false;
+        std::int32_t angle = 0;
+    };
+    Input input(Site) {
+        std::int32_t angle = 0;
+        const auto result = get_player_input(input_task_view(task()), *context.input_runtime, fp(),
+                                             &angle, nullptr, {});
+        if (!result || !result.active)
+            missing("native_knuckles_ground_input");
+        return {*result.active, (result.outputs_written & 1) != 0, angle};
+    }
+    void require_angle(const Input &value, Site) {
+        if (!value.angle_written)
+            missing("native_knuckles_ground_input_angle");
+    }
+    std::array<std::int16_t, 2> raw_axes(Site) { missing("native_knuckles_ground_raw_axes"); }
+    std::array<std::int32_t, 2> camera_angles(Site) {
+        missing("native_knuckles_ground_camera_angles");
+    }
+    const CoordinateAxisConstants &axis() { return player_coordinate_axis_constants(); }
+    double surface_angle_units() { return player_position_constants().angle_units; }
+    double surface_positive_factor() { return player_position_constants().positive_factor; }
+    std::int32_t project_angle(NinjaVector first, NinjaVector second, const NinjaVector &normal,
+                               Site) {
+        const auto result = projection_vector_angle(
+            first, second, &normal, player_coordinate_axis_constants(),
+            player_projection_angle_constants(), player_inverse_math(), fp());
+        if (!result)
+            missing("native_knuckles_ground_projection");
+        return *result.angle;
+    }
+    void coordinate_result(const CoordinateResult &result, Site) {
+        if (!result)
+            missing("native_knuckles_ground_coordinate");
+    }
+    void world_to_player(NinjaVector &vector, Site site) {
+        coordinate_result(coordinates().world_to_player(orientation(), vector, fp()), site);
+    }
+    void task_to_world(NinjaVector &vector, Site site) {
+        coordinate_result(coordinates().task_to_world(&orientation(), vector, fp()), site);
+    }
+    NormalAngles floor_angles(const NinjaVector &normal, Site) {
+        const auto result = floor_normal_angles(normal, player_floor_angle_constants(),
+                                                player_inverse_math(), fp());
+        if (!result.angles || result.failure != CrtAsinFailure::none)
+            missing("native_knuckles_ground_floor_angles");
+        return *result.angles;
+    }
+    void reset_ground_direction(const Player &, Site) {
+        missing("native_knuckles_ground_reset_direction");
+    }
+    void passive_rotation(const Player &, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_passive(owners, fp()))
+            missing("native_knuckles_ground_passive_rotation");
+    }
+    void blended_rotation(const Player &, std::int32_t target, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_blended(owners, target, fp()))
+            missing("native_knuckles_ground_blended_rotation");
+    }
+    void regular_rotation(const Player &, std::int32_t target, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_regular(owners, target, fp()))
+            missing("native_knuckles_ground_regular_rotation");
+    }
+
+  private:
+    PlayerGroundPhysics physics_owners() {
+        return PlayerGroundPhysics{task(),
+                                   world(),
+                                   *record->physics,
+                                   record->parameters,
+                                   coordinates(),
+                                   *context.input_runtime,
+                                   gravity_value,
+                                   ForcedInputAngleConversion{}};
+    }
+    Context &context;
+    Player record;
+    NinjaVector gravity_value{};
+};
+} // namespace
+// NOTSA: PGetRotation via the shared ground-input template.
+void get_rotation(Context &context, Primary task, const TaskWorkHandle &motion,
+                  const Player &player) {
+    KnucklesGroundAdapter adapter(context, task, motion, player);
+    (void)sonic::detail::ground_input(adapter);
 }
-void get_acceleration(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_knuckles_get_acceleration");
+// NOTSA: PGetAcceleration over the shared rotation owners.
+void get_acceleration(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime)
+        missing("native_knuckles_ground_acceleration_owner");
+    PlayerGroundPhysics owners{*context.task->primary_state,
+                               *player->motion,
+                               *player->physics,
+                               player->parameters,
+                               context.rendering.player_coordinates(),
+                               *context.input_runtime,
+                               NinjaVector{context.bootstrap.gravity[0],
+                                           context.bootstrap.gravity[1],
+                                           context.bootstrap.gravity[2]},
+                               {}};
+    if (!ground_calculate_acceleration(owners, context.rendering.arithmetic()))
+        missing("native_knuckles_ground_acceleration");
 }
-void get_speed(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_knuckles_get_speed");
+// NOTSA: PGetSpeed over the shared movement owner.
+void get_speed(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime ||
+        !context.task || !context.task->primary_state)
+        missing("native_knuckles_ground_speed_owner");
+    const auto result = run_player_movement(
+        *context.task->primary_state, *context.input_runtime, player->motion->motion,
+        *player->physics, player->parameters, context.rendering.player_coordinates(),
+        player_floor_angle_constants(), player_inverse_math(), context.rendering.arithmetic());
+    if (!result)
+        missing("native_knuckles_ground_speed");
 }
-std::int32_t set_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_knuckles_set_position");
+// NOTSA: PSetPosition over the shared set_player_position and position-scene
+// owners. The collision work borrows the canonical primary allocation; the
+// CharacterSelect preview has no loaded stage land table, so the empty
+// landscape path runs the recovered initial/early exit.
+std::int32_t set_position(Context &context, Primary, const TaskWorkHandle &,
+                          const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.task ||
+        !context.task->primary_state)
+        missing("native_knuckles_ground_position_owner");
+    PlayerTaskState &task = *context.task->primary_state;
+    PlayerPhysicsState &body = *player->physics;
+    PlayerMotionState &world = *player->motion;
+
+    auto component = collision(context, context.task->primary_work);
+    PlayerPositionCollisionScene scene;
+    scene.task_collision = PositionResourceRef{std::size_t{0}};
+    PositionCollisionWork own;
+    own.flags = component->flags;
+    own.hit_count = component->hit_count;
+    own.my_info_index = component->own_number;
+    own.info_count = component->info_count;
+    own.info = PositionResourceRef{std::size_t{0}};
+    if (component->other.lock()) {
+        own.hit_work = PositionResourceRef{std::size_t{1}};
+        auto &other = *component->other.lock();
+        PositionCollisionWork hit;
+        hit.flags = other.flags;
+        hit.hit_count = other.hit_count;
+        hit.my_info_index = other.own_number;
+        hit.info_count = other.info_count;
+        scene.works[1] = hit;
+    }
+    scene.works[0] = own;
+    PositionInfoTable table;
+    for (std::size_t index = 0; index < component->info.size(); ++index) {
+        const auto &source = component->info[index];
+        PositionCollisionInfo info;
+        info.form = static_cast<std::uint8_t>(source.form);
+        info.push = source.push;
+        info.damage = source.damage;
+        info.attributes = source.attributes;
+        info.a = source.a;
+        info.center = source.center;
+        info.c = source.c;
+        info.angle_y = source.angles[1];
+        table.records[static_cast<std::int16_t>(index)] = info;
+    }
+    scene.info_tables[0] = std::move(table);
+
+    PlayerSceneLandscape landscape;
+    landscape.dynamic_count = 0;
+    landscape.static_enabled = 0;
+    landscape.mesh_groups = SceneResourceReference{};
+    landscape.candidate_count = 0;
+
+    auto &coordinates = context.rendering.player_coordinates();
+    auto &fp = context.rendering.arithmetic();
+    NativeScenePositionOwners owners;
+    owners.task = &task;
+    owners.world = &world;
+    owners.player = &body;
+    owners.parameters = &player->parameters;
+    owners.landscape = &landscape;
+    owners.coordinates = &coordinates;
+    owners.fp = &fp;
+    owners.special_surface = &context.bootstrap.special_surface;
+    owners.gravity = NinjaVector{context.bootstrap.gravity[0], context.bootstrap.gravity[1],
+                                 context.bootstrap.gravity[2]};
+    owners.initializer = &player_contact_initializer_constants();
+    owners.rotation = &player_rotation_constants();
+    owners.parameter_defaults = &player_contact_parameter_defaults();
+    owners.attribute_constants = &player_contact_attribute_constants();
+    owners.broadphase_constants = &player_scene_broadphase_constants();
+
+    const char *seam = nullptr;
+    const auto collide = [&owners, &seam](bool alternate, PlayerTaskState &caller_task,
+                                          PlayerMotionState *caller_world,
+                                          PlayerPhysicsState &caller_player,
+                                          PlayerParameters &caller_parameters,
+                                          PlayerCoordinates *caller_coordinates, auto &caller_fp) {
+        NativeScenePositionOwners live = owners;
+        live.task = &caller_task;
+        live.world = caller_world;
+        live.player = &caller_player;
+        live.parameters = &caller_parameters;
+        live.coordinates = caller_coordinates;
+        live.fp = &caller_fp;
+        const auto result = alternate ? position_player_in_scene_alternate(live)
+                                      : position_player_in_scene(live);
+        if (!result) {
+            seam = result.seam;
+            return PositionCollisionResult{PlayerPositionFailure::collision_owner_failed, {}, 0, {}};
+        }
+        return PositionCollisionResult{PlayerPositionFailure::none, result.outcome, 0, {}};
+    };
+    PlayerPositionCallees callees;
+    callees.ordinary_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                            PlayerPhysicsState &p, PlayerParameters &params,
+                                            PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                            auto &f) {
+        return collide(false, t, m, p, params, c, f);
+    };
+    callees.alternate_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                             PlayerPhysicsState &p, PlayerParameters &params,
+                                             PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                             auto &f) {
+        return collide(true, t, m, p, params, c, f);
+    };
+
+    const PlayerPositionRuntime runtime{context.stage, context.act, player_inverse_math()};
+    const auto result = set_player_position(task, &world, body, player->parameters, scene,
+                                            player_position_constants(), player_rotation_constants(),
+                                            runtime, callees, &coordinates, fp);
+    if (!result)
+        missing(seam ? seam : "native_knuckles_ground_position");
+    if (!result.outcome)
+        missing("native_knuckles_ground_position_outcome");
+    return *result.outcome;
 }
-void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_knuckles_reset_position");
+// NOTSA: PResetPosition via the shared copy-local-speed template.
+void reset_position(Context &context, Primary primary, const TaskWorkHandle &motion,
+                    const Player &player) {
+    KnucklesGroundAdapter adapter(context, primary, motion, player);
+    (void)sonic::detail::copy_local_speed(adapter);
+}
+// NOTSA: PResetAngle over the shared reset-angle owner. The source orientation
+// is the task rotation; the transform callees are the canonical PConvertVector
+// pair and the gravity targets are the bootstrap owner.
+void reset_angle(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !context.task || !context.task->primary_state)
+        missing("native_knuckles_fall_reset_angle_owner");
+    ResetAngleCallees callees;
+    callees.player_to_world = [&context](const PlayerOrientation *orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().task_to_world(orientation, vector, fp);
+    };
+    callees.world_to_player = [&context](const PlayerOrientation &orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().world_to_player(orientation, vector, fp);
+    };
+    auto &orientation = context.task->primary_state->orientation;
+    switch (reset_player_angle(physics(player), player->parameters, orientation,
+                               context.bootstrap.gravity_angle_x, context.bootstrap.gravity_angle_z,
+                               callees, context.rendering.arithmetic())) {
+    case ResetAngleResult::skipped:
+    case ResetAngleResult::reset:
+        return;
+    case ResetAngleResult::unavailable_speed:
+        missing("native_knuckles_fall_reset_angle_speed");
+    case ResetAngleResult::unavailable_equipment:
+        missing("native_knuckles_fall_reset_angle_equipment");
+    case ResetAngleResult::unavailable_transform:
+        missing("native_knuckles_fall_reset_angle_transform");
+    }
+}
+// NOTSA: PResetAccelerationAir. The source declines while the signed player
+// island number is not positive; the reached preview is zero, so it returns
+// zero and PGetAccelerationAir runs. The positive-island body stays a seam.
+std::int32_t reset_acceleration_air(Context &, Primary, const TaskWorkHandle &,
+                                    const Player &player) {
+    if (!player || !player->physics)
+        missing("native_knuckles_fall_reset_acceleration_air_owner");
+    const auto island = player_initialization::bind_underwater_player(player).island_number;
+    if (static_cast<std::int16_t>(island) <= 0)
+        return 0;
+    missing("native_knuckles_fall_reset_acceleration_air_body");
+}
+// NOTSA: PGetAccelerationAir through the shared air-acceleration owner. The
+// reached preview has clear gravity-flag and inactive input, so only the
+// gravity term, world transform and inactive-input store are consumed.
+void get_acceleration_air(Context &context, Primary, const TaskWorkHandle &,
+                          const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime ||
+        !context.task || !context.task->primary_state)
+        missing("native_knuckles_fall_acceleration_air_owner");
+    PlayerAccelerationRuntime runtime;
+    const auto &gravity = context.bootstrap.gravity;
+    runtime.world_gravity = NinjaVector{gravity[0], gravity[1], gravity[2]};
+    runtime.input = *context.input_runtime;
+    AirAccelerationCallees callees;
+    callees.world_to_player = [&context](const PlayerOrientation &orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().world_to_player(orientation, vector, fp);
+    };
+    const AirAccelerationConstants constants{0.0f}; // observed source zero word
+    const auto result =
+        get_player_acceleration_air(*context.task->primary_state, *player->motion, *player->physics,
+                                    player->parameters, constants, runtime, callees,
+                                    context.rendering.arithmetic());
+    if (!result)
+        missing("native_knuckles_fall_acceleration_air");
 }
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t) {
     missing("native_knuckles_unrecovered_mode");

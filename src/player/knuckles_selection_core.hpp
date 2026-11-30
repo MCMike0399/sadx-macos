@@ -277,6 +277,12 @@ void get_speed(Context &, Primary, const TaskWorkHandle &, const Player &);
 std::int32_t set_position(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: native/reference binding to the canonical PResetPosition owner.
 void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: the MD_KNUCK_FALL body's PResetAngle, PResetAccelerationAir and
+// PGetAccelerationAir leaves. PResetAngle and PGetAccelerationAir reuse their
+// canonical owners; the conditional air-reset names its positive-island seam.
+void reset_angle(Context &, Primary, const TaskWorkHandle &, const Player &);
+std::int32_t reset_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
+void get_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: the reached display prefix checks the view through the shared owner.
 bool check_view(Context &, Primary, float radius);
 // NOTSA: marks an unrecovered source mode body; must fail loudly.
@@ -311,7 +317,7 @@ void start_held_camera_effect(Context &);
 void update_action_state(Context &, Primary, const TaskWorkHandle &, const Player &);
 // STUB: SONIC 0x471f70 KnucklesChaoSetup
 void chao_setup(Context &, const TaskWorkHandle &motion, const Player &, std::uint8_t index);
-// STUB: SONIC 0x4735b0 KnucklesCheckDamage
+// FUNCTION: SONIC 0x4735b0 KnucklesCheckDamage
 bool check_damage(Context &, Primary, const Player &);
 // Source seam owned by the Sonic core's identical drop_held declaration.
 void hurt_reaction(Context &, const TaskWorkHandle &motion);
@@ -320,17 +326,17 @@ void scatter_rings(Context &, std::uint8_t index);
 // The stand chain stops at the first nonzero transition. Only the checkers
 // whose preview branch a source guard proves stay zero; transition bodies are
 // missing() seams.
-// STUB: SONIC 0x476970 KnucklesCheckNextAction
+// FUNCTION: SONIC 0x476970 KnucklesCheckNextAction
 bool check_next_action(Context &, Primary, const TaskWorkHandle &motion, const Player &);
-// STUB: SONIC 0x473b90 KnucklesCheckFall
-bool check_fall(Context &, const TaskWorkHandle &motion);
-// STUB: SONIC 0x474d30 KnucklesCheckDig
+// FUNCTION: SONIC 0x473b90 KnucklesCheckFall
+bool check_fall(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+// FUNCTION: SONIC 0x474d30 KnucklesCheckDig
 bool check_dig(Context &, const TaskWorkHandle &motion, const Player &);
-// STUB: SONIC 0x476830 KnucklesCheckJump
+// FUNCTION: SONIC 0x476830 KnucklesCheckJump
 bool check_jump(Context &, Primary, const Player &);
-// STUB: SONIC 0x4737e0 KnucklesCheckGrab
+// FUNCTION: SONIC 0x4737e0 KnucklesCheckGrab
 bool check_grab(Context &, Primary, const TaskWorkHandle &motion);
-// STUB: SONIC 0x473c50 KnucklesCheckAttack
+// FUNCTION: SONIC 0x473c50 KnucklesCheckAttack
 bool check_attack(Context &, Primary);
 // NOTSA: native/reference bindings to the canonical stage pickup/action owners.
 bool stage_pickup(Context &, Primary, const TaskWorkHandle &motion, const Player &);
