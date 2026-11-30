@@ -767,6 +767,14 @@ inline unsigned source_site(sonic::Site site) {
         return 0x4960d9;
     case sonic::Site::EventPlonSpeed:
         return 0x4960e8;
+    case sonic::Site::PlonEquipmentPlayer:
+        return 0x497ff2;
+    case sonic::Site::PlonEquipment:
+        return 0x497ff2;
+    case sonic::Site::PlonSuperNextAction:
+        return 0x498000;
+    case sonic::Site::PlonHeldNextAction:
+        return 0x498026;
     case sonic::Site::FallLanding:
         return 0x4979eb;
     }

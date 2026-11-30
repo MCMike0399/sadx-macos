@@ -17,6 +17,7 @@ constexpr std::uint16_t kBall = 256;
 constexpr std::uint16_t kLightDash = 512;
 constexpr std::uint16_t kAttack = 1024;
 constexpr std::uint16_t kHolding = 2048;
+constexpr std::uint16_t kSuperSonicUpgrade = 0x8000; // Upgrades_SuperSonic
 constexpr std::uint16_t kNextAction = 4096;
 constexpr std::uint16_t kOnPath = 8192;
 constexpr std::uint16_t kDisableControl = 16384;
@@ -319,6 +320,25 @@ template <class C> auto action_checks(C &c) {
         c.unrecovered(Site::FallLanding, Operation::StageApply);
         return c.done();
     }
+    // Source case 20 (MD_SONIC_PLON) tests the SuperSonic upgrade first, then the
+    // held-object status, then falls to the shared next-action re-check. The two
+    // alternative branches call their own 50-entry sub-mode tables and remain
+    // named seams; the reached preview state takes the shared check, which can
+    // re-run its sub-mode stores while status 0x1000 stays set.
+    if (mode == static_cast<std::uint8_t>(Mode::Plon)) {
+        auto p = c.require_player(Site::PlonEquipmentPlayer);
+        if (c.word(p, Word::Equipment, Site::PlonEquipment) & kSuperSonicUpgrade) {
+            c.unrecovered(Site::PlonSuperNextAction, Operation::EventEffect);
+            return c.done();
+        }
+        if (flags & kHolding) {
+            c.unrecovered(Site::PlonHeldNextAction, Operation::EventEffect);
+            return c.done();
+        }
+        auto result = predicate(c, Predicate::Event);
+        c.require_value(result, c.predicate_site(Predicate::Event));
+        return c.done();
+    }
     c.unrecovered(Site::RemainingChecks, Operation::StageApply);
     return c.done();
 }
@@ -532,7 +552,7 @@ template <class C> auto event_action(C &c) {
     // shared tail that drops the 0x500 pair and 0x2000.
     if (submode == 12) {
         auto p = c.require_player(Site::EventPlonPlayer);
-        set_mode(c, Mode::PlaceOn);
+        set_mode(c, Mode::Plon);
         c.word(p, Word::RequestedAnimation, 0);
         c.orientation().angles[0] = 0;
         c.orientation().angles[2] = 0;

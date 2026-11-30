@@ -27,7 +27,7 @@ Body body(std::uint8_t mode) {
     case Mode::Fall:
     case Mode::HoldFall:
         return Body::Fall;
-    case Mode::PlaceOn:
+    case Mode::Plon:
     case Mode::PanelWait:
     case Mode::Cart:
     case Mode::SnowWait:

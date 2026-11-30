@@ -3,7 +3,8 @@
 // reached ground or fall body over the shared physics owners, then the shared
 // common tail in source order. The airborne scenario adds a third tick with the
 // preview's next-action sub-mode 12, reaching the fall action case and the
-// MD_SONIC_PLON transition. It is a native callback witness, not a presented
+// MD_SONIC_PLON transition, and a fourth tick that runs the mode-20
+// action-update case itself. It is a native callback witness, not a presented
 // CharacterSelect frame or a full gameplay claim.
 #include "apps/native_gamma_actor_assets.hpp"
 #include "apps/native_regular_texture_assets.hpp"
@@ -100,6 +101,14 @@ struct SonicCallbackProbe {
             task->primary_state->secondary_mode_at_1 = 12;
             const auto third = tick("next-action");
             assert(third == "sonic_display_palette");
+            assert(*task->primary_state->action_at_0 == 20U); // MD_SONIC_PLON
+            assert(fields.requested_animation == 0);
+            // Fourth tick: the mode-20 action-update case tests the SuperSonic
+            // upgrade, then the held-object status, then re-runs the shared
+            // next-action check. The preview has no upgrade and no held status,
+            // so the sub-mode 12 store fires again and the mode stays PLON.
+            const auto fourth = tick("plon-update");
+            assert(fourth == "sonic_display_palette");
             assert(*task->primary_state->action_at_0 == 20U); // MD_SONIC_PLON
             assert(fields.requested_animation == 0);
         }

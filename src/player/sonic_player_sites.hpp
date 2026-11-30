@@ -384,6 +384,10 @@ enum class Site {
     RegisteredMotionNull,
     EventPlonPlayer,
     EventPlonSpeed,
+    PlonEquipmentPlayer,
+    PlonEquipment,
+    PlonSuperNextAction,
+    PlonHeldNextAction,
     FallLanding,
 };
 } // namespace sadx::sonic

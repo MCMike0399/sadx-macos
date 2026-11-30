@@ -36,7 +36,7 @@ enum class Mode : std::uint8_t {
     Back,
     Crash,
     Slide,
-    PlaceOn,
+    Plon, // MD_SONIC_PLON
     Pick,
     Put,
     Hold,

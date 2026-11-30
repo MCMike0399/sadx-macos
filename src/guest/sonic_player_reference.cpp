@@ -837,6 +837,10 @@ struct Context {
             target = 0x492d70;
         if (site == Site::EventRemaining)
             target = 0x495fa0;
+        if (site == Site::PlonSuperNextAction)
+            target = 0x494cd0;
+        if (site == Site::PlonHeldNextAction)
+            target = 0x496880;
         stop(SonicPlayerFailure::unimplemented_action, site, target);
     }
     // The non-initialize common tail keeps the reference's previous stop: the
