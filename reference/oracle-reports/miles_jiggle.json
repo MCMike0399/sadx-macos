@@ -1,0 +1,93 @@
+{
+ "profile": "Tails_Jiggle_Main speed magnitude, vertical-speed clamp, dead-zone damping, phase advance and tail angle; the vertex deformation is not run",
+ "source_sha256": "6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74",
+ "native_library_sha256": "cd70dd014e8e580381ac763179cddc6e39867ab4dfedaf2d884522d63bab19e1",
+ "source_function": {
+  "entry": "0x45b840",
+  "end": "0x45b9df",
+  "bytes_sha256": "a4f079742a96aa136b3cddc3506845b8acdfdea9e5a0f1c4cc06035e7d82a595"
+ },
+ "seed": "0x4a494747",
+ "development": {
+  "cases": 572,
+  "output_mismatches": 0,
+  "flag_mismatches": 566,
+  "examples": [],
+  "flag_examples": [
+   {
+    "case": 2,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 3,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 4,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 5,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 6,
+    "original": "0x0",
+    "native": "0x20"
+   }
+  ]
+ },
+ "holdout": {
+  "cases": 200,
+  "output_mismatches": 0,
+  "flag_mismatches": 200,
+  "examples": [],
+  "flag_examples": [
+   {
+    "case": 0,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 1,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 2,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 3,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 4,
+    "original": "0x0",
+    "native": "0x20"
+   }
+  ]
+ },
+ "values_match": true,
+ "flag_mismatches": 766,
+ "passed": false,
+ "limits": [
+  "The tail vertex deformation after 0x45b9df is not executed.",
+  "njCos loads a case value; its own implementation is judged separately.",
+  "njSqrt and the CRT _ftol are the pinned source callees, not scripted.",
+  "The action-object source selection is exercised but not compared: both branches perform the same arithmetic.",
+  "Unicorn 2.1.4 x87 flag behaviour is emulator-specific; values are the strict claim."
+ ],
+ "tracked_summary": {
+  "full_sha256": "eb627cb7a985d078fcbcb33e5c8307b9014e4df25cc98c4bcd7c95454f39411f",
+  "full_bytes": 2212,
+  "lists_cut_to": 10,
+  "cut_lists": {}
+ }
+}
