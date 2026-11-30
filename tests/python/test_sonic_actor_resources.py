@@ -17,7 +17,7 @@ class Tests(unittest.TestCase):
  @classmethod
  def tearDownClass(cls):cls.temp.cleanup()
  def test_all_records_inverse_and_existing_namespace(self):
-  p=self.result['proof'];self.assertEqual(self.result['records'],3302);self.assertEqual(self.result['bytes'],760168);self.assertTrue(p['round_trip_exact']);self.assertEqual(sum(not r['direct_image_bytes'] for r in p['records']),7)
+  p=self.result['proof'];self.assertEqual(self.result['records'],3460);self.assertEqual(self.result['bytes'],772476);self.assertTrue(p['round_trip_exact']);self.assertEqual(sum(not r['direct_image_bytes'] for r in p['records']),7)
   # Previously qualified SDXACT03 selection graph2949 records, excluding its368-byte descriptor header.
   self.assertEqual(hashlib.sha256(self.output.read_bytes()[368:687528]).hexdigest(),'58541b2d3367502c2221269512eed05d5c894eea99003334315ccc188433d045')
  def test_exact_requested_model_slots_and_initial_action(self):
@@ -25,6 +25,7 @@ class Tests(unittest.TestCase):
   for row in m['objects']:self.assertEqual(int(proof[row['object']]['source_address'],16),self.dll.unpack('<I',table+row['index']*4)[0])
   action=self.dll.unpack('<I',s.export(self.dll,'___SONIC_ACTIONS')+4)[0];self.assertEqual(int(proof[m['initial_animation_action']]['source_address'],16),action)
   self.assertEqual([int(proof[i]['source_address'],16) for i in m['direct_ahead_objects']],[self.dll.unpack('<I',table+4*i)[0] for i in [50,52,51]])
+  self.assertEqual(int(proof[m['action_model_object']]['source_address'],16),self.dll.unpack('<I',table+4*55)[0])
  def test_whole_declarations_inverse(self):
   records={r['id']:r for r in self.result['proof']['records']};pairs={r['id']:r for r in self.result['proof']['vertex_pair_sources']}
   for spec in s.CONSTRUCTORS:

@@ -320,6 +320,23 @@ struct SonicCallbackProbe {
         assert(work->objects == model->state().direct_ahead);
         assert(player_initialization::bind_primary_view(direct).player_index ==
                (scenario >= 4 ? 3 : 0));
+        if (model && scenario < 4) {
+            // SonicDirectAhead 0x494001..0x494027 copies the first sensor's
+            // yaw and pitch words into the imported aura transform root.
+            auto &sensor = session.character_scene_.objects.object(work->objects[0]).rotation;
+            auto &aura =
+                session.character_scene_.objects.object(model->action_model()).rotation;
+            const auto prior_sensor = sensor;
+            const auto prior_aura = aura;
+            sensor[1] = 0x1234;
+            sensor[2] = -0x2345;
+            sonic_model::collision_task(scheduler, direct);
+            assert(aura[1] == 0x1234 && aura[2] == -0x2345 && aura[0] == prior_aura[0]);
+            assert(work->state.saved_angles[0] == sensor);
+            sensor = prior_sensor;
+            aura = prior_aura;
+            work->state.saved_angles[0] = prior_sensor;
+        }
         for (auto slot : {0U, 8U}) {
             if (slot == 8 && scenario != 1 && scenario != 4 && scenario != 6)
                 continue;
