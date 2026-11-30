@@ -106,6 +106,18 @@ int main(int argc, char **argv) {
                 require(model != 0 &&
                             pack.record(model).kind == character_pack::ResourceKind::Model,
                         "tail model identities bind");
+            require(assets.morph_models.size() == 7, "seven morph models");
+            for (const auto model : assets.morph_models)
+                require(model != 0 &&
+                            pack.record(model).kind == character_pack::ResourceKind::Model,
+                        "morph model identities bind");
+            for (const auto *objects : {&assets.fade_objects, &assets.fade_branch_objects})
+                for (const auto object : *objects)
+                    require(object != 0 &&
+                                pack.record(object).kind == character_pack::ResourceKind::Object,
+                            "fade object identities bind");
+            require(assets.fade_objects[0] != assets.fade_branch_objects[0],
+                    "the fade tail and fade-driven object rows are distinct");
             for (const auto *objects : {&assets.direct_ahead_objects,
                                         &assets.direct_ahead_objects_b})
                 for (const auto object : *objects)
