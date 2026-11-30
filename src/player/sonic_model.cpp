@@ -400,6 +400,12 @@ float damp_spring(float value, fidelity::Context &arithmetic) {
     return (fidelity::ExactFloat(arithmetic, value) * kDamping).rounded();
 }
 
+// The source advances and masks a 32-bit angle with wrapping arithmetic.
+std::int32_t advance_phase(std::int32_t phase) {
+    const auto advanced = static_cast<std::uint32_t>(phase) + std::uint32_t{kPhaseStep};
+    return static_cast<std::int32_t>(advanced & std::uint32_t{kPhaseMask});
+}
+
 std::int32_t scale_angle(float motion, float trig, float scale, fidelity::Context &arithmetic) {
     auto value = fidelity::ExactFloat(arithmetic, motion) * kAmplitudeScale;
     value = value * fidelity::ExactFloat(arithmetic, trig);
@@ -435,13 +441,13 @@ JiggleCoreResult advance_jiggle(JiggleWorkState &state, float vertical_speed, Ji
     }
     // Damping with a dead zone: values inside the zone snap to zero, others decay.
     state.roll_motion = damp_spring(state.roll_motion, arithmetic);
-    state.roll_phase = (state.roll_phase + kPhaseStep) & kPhaseMask;
+    state.roll_phase = advance_phase(state.roll_phase);
     JiggleCoreResult result;
     result.roll_cosine_angle = state.roll_phase;
     result.rotation.z =
         scale_angle(state.roll_motion, trig.cosine(state.roll_phase), kRollAngleScale, arithmetic);
     state.swing_motion = damp_spring(state.swing_motion, arithmetic);
-    state.swing_yaw_phase = (state.swing_yaw_phase + kPhaseStep) & kPhaseMask;
+    state.swing_yaw_phase = advance_phase(state.swing_yaw_phase);
     result.yaw_cosine_angle = state.swing_yaw_phase;
     result.rotation.y =
         scale_angle(state.swing_motion, trig.cosine(state.swing_yaw_phase), kYawAngleScale,
