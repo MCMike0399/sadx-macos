@@ -1493,3 +1493,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Judge: fix(judge) registers the batch test and pack count changes with evidence at reference/production-integration-20261110/display-batch-judge-evidence.json. The fresh Sonic model oracle is partial with values matching and 34 FP partials, identical to the tracked baseline.
 * Gate: make -j10 gate exit 0, 353 native programs, 658 Python tests, recorded at reference/production-integration-20261110/display-batch-gate.json. The first run failed only on save-warning stub evidence in the refactor inventory; that fingerprint was rebound after proving the stubs unchanged.
 * Next: the CharBubble player auxiliary initializer, then Sonic initialization effect and jiggle children, toward the first presented CharacterSelect frame.
+
+### 2026-11-29 — Sonic initialization effect and jiggle children recovered (J/S, no gate)
+
+* Outcome: the two Sonic initialization children now execute recovered bodies through the scheduler; the connected frontier is unchanged at exit 1, frame 1332, stop native_player_auxiliary_initializer, title hash c7d02f64, semantic state passing. No CharacterSelect frame is presented.
+* Changed: SonicInitializationEffect allocates the 32-byte work, copies SONIC_OBJECTS slots 45, 46 and 47 and SONIC_MOTIONS slot 0, then installs the shared executor seam and the recovered destructor. Sonic_Jiggle_Main switches on the action byte, runs the vertical-speed clamp, spring damping, phase advance and the three rotation words, and Sonic_Jiggle_Delete restores the quill model. The camera swing and the three vertex-deformation passes are named seams.
+* Fields: the jiggle motion work is 64 zeroed bytes, read at +0x08, +0x0c, +0x28, +0x2c and +0x30; the effect work is 32 zeroed bytes, read at +0x0c, +0x10, +0x14, +0x18 and +0x1c. Both layouts have static offset proofs.
+* Asm correction: CreateElementalTask image 2 allocates only the task work and image 3 allocates task plus motion work, so the effect allocates its own 32-byte block. 0x440560 is not Sonic-specific; every character initialization effect installs it.
+* Verified: the new oracle matches 694 development and 200 holdout cases with zero value mismatches; it is partial only because the native x87 model records the precision flag (887 flag differences).
+* Verified: 7 of 7 mutants caught. make -j10 build/sadx-native exits 0. sonic-initialization-native (new bodies), sonic-model-native, sonic-animation-integration and native-editor-binding exit 0.
+* Verified: provenance, readability, layers, profile patches, global owners, constexpr tables and repository hygiene report no problems.
+* Not run: full gate. New judge inputs need root registration: tools/oracles/verify_original_sonic_jiggle.py, tests/probes/native_sonic_jiggle_probe.cpp, tests/fixtures/sonic_jiggle_mutants.json and the changed tests/unit/sonic_initialization_native.mm. The private-asset frontier used copied ignored inputs.
+* Next: the camera-relative swing callees, the three vertex-deformation passes and the shared executor 0x440560, then the CharBubble packet.

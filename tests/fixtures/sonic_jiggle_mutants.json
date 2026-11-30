@@ -1,0 +1,9 @@
+[
+  ["damping 0.98 -> 0.97", "constexpr float kDamping = 0.98f;", "constexpr float kDamping = 0.97f;"],
+  ["dead zone 0.2 -> 0.25", "constexpr float kSpringDeadZone = 0.2f;", "constexpr float kSpringDeadZone = 0.25f;"],
+  ["amplitude scale 0.2 -> 0.3", "constexpr float kAmplitudeScale = 0.2f;", "constexpr float kAmplitudeScale = 0.3f;"],
+  ["phase step 0x1000 -> 0x0800", "constexpr std::int32_t kPhaseStep = 0x1000;", "constexpr std::int32_t kPhaseStep = 0x0800;"],
+  ["phase mask 0xfe00 -> 0xff00", "constexpr std::int32_t kPhaseMask = 0xfe00;", "constexpr std::int32_t kPhaseMask = 0xff00;"],
+  ["roll angle scale 4096 -> 2048", "constexpr float kRollAngleScale = 4096.0f;", "constexpr float kRollAngleScale = 2048.0f;"],
+  ["clamp half turn -> 0", "state.roll_phase = kHalfTurn;", "state.roll_phase = 0;"]
+]

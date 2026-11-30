@@ -1,8 +1,10 @@
 #pragma once
+#include "cpu/fidelity_float.hpp"
 #include "engine/character_pack.hpp"
 #include "engine/task.hpp"
 #include "player/player_join_vertices.hpp"
 #include <array>
+#include <cstddef>
 
 namespace sadx::sonic_model {
 using ObjectId = character_pack::ResourceId;
@@ -129,10 +131,120 @@ struct CollisionTaskWork {
 void collision_task(TaskScheduler &, const TaskHandle &);
 // FUNCTION: SONIC 0x7b3820 RestoreDirectAheadAngles
 void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
-// STUB: SONIC 0x493730 SonicInitializationEffect unrecovered effect callback
+// NOTSA: the source's zeroed 64-byte task motion work allocated for the jiggle
+// child (CreateElementalTask image 3). Sonic_Jiggle_Main reads and writes only the
+// two spring displacements and the three phase accumulators; the reported offsets
+// are the source operands.
+struct JiggleWorkState {
+    std::array<std::uint8_t, 8> reserved_00{};
+    float roll_motion = 0;                        // +0x08 spring displacement
+    float swing_motion = 0;                       // +0x0c spring displacement
+    std::array<std::uint8_t, 24> reserved_10{}; // +0x10..+0x27
+    std::int32_t swing_pitch_phase = 0;           // +0x28 njSin phase, not advanced
+    std::int32_t swing_yaw_phase = 0;             // +0x2c njCos phase
+    std::int32_t roll_phase = 0;                  // +0x30 njCos phase
+    std::array<std::uint8_t, 12> reserved_34{}; // +0x34..+0x3f
+};
+static_assert(sizeof(JiggleWorkState) == 64);
+static_assert(offsetof(JiggleWorkState, roll_motion) == 8);
+static_assert(offsetof(JiggleWorkState, swing_motion) == 12);
+static_assert(offsetof(JiggleWorkState, swing_pitch_phase) == 40);
+static_assert(offsetof(JiggleWorkState, swing_yaw_phase) == 44);
+static_assert(offsetof(JiggleWorkState, roll_phase) == 48);
+struct JiggleRotation {
+    std::int32_t x = 0, y = 0, z = 0; // EntityData1 Rotation +0x14, +0x18, +0x1c
+};
+// NOTSA: the source trigonometric callees; the oracle scripts them and records
+// the angle each one receives.
+struct JiggleTrig {
+    virtual ~JiggleTrig() = default;
+    virtual float cosine(std::int32_t angle) = 0;
+    virtual float sine(std::int32_t angle) = 0;
+};
+struct JiggleCoreResult {
+    JiggleRotation rotation{};
+    std::int32_t roll_cosine_angle = 0;
+    std::int32_t yaw_cosine_angle = 0;
+    std::int32_t pitch_sine_angle = 0;
+};
+// NOTSA: Sonic_Jiggle_Main's arithmetic core: vertical-speed clamp, spring
+// damping, phase advance and the three rotation words. The camera-relative swing
+// and vertex deformation are supplied by the caller.
+JiggleCoreResult advance_jiggle(JiggleWorkState &, float vertical_speed, JiggleTrig &,
+                                fidelity::Context &arithmetic);
+// NOTSA: live player facts the jiggle callback reads. present is false when the
+// source playertwp slot is null.
+struct JigglePlayer {
+    bool present = false;
+    float vertical_speed = 0; // motionwk2 +0x08, spd.y
+    NinjaVector position{};   // taskwk +0x20
+};
+// NOTSA: the camera-relative swing the source writes from unrecovered callees.
+struct JiggleSwing {
+    bool applied = false;
+    float motion = 0;             // work +0x0c
+    std::int32_t pitch_phase = 0; // work +0x28
+    std::int32_t yaw_phase = 0;   // work +0x2c
+};
+// NOTSA: callees and unrecovered inline steps of Sonic_Jiggle_Main. The
+// camera-relative swing and vertex deformation are scripted; the quill model
+// swap is the SONIC_OBJECTS slot 49 epilogue.
+struct JiggleCalls {
+    virtual ~JiggleCalls() = default;
+    virtual JigglePlayer player(std::uint8_t index) = 0;
+    virtual JiggleSwing camera_swing(const NinjaVector &position) = 0;
+    virtual void deform(const JiggleRotation &rotation) = 0;
+    virtual void set_quill_model_deformed() = 0;
+    virtual void set_quill_model_original() = 0;
+    virtual JiggleTrig &trig() = 0;
+    virtual fidelity::Context &arithmetic() = 0;
+};
+struct JiggleTaskWork {
+    TaskWorkHandle allocation;
+    JiggleWorkState state{};
+    std::shared_ptr<JiggleCalls> calls;
+};
+// FUNCTION: SONIC 0x493730 SonicInitializationEffect
 void initialize_effect(TaskScheduler &, const TaskHandle &);
-// STUB: SONIC 0x4937b0 Sonic_Jiggle_Main jiggle task execution remains unrecovered
+// FUNCTION: SONIC 0x4937b0 Sonic_Jiggle_Main
 void initialize_jiggle(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x493790 Sonic_Jiggle_Delete
+void destroy_jiggle(TaskScheduler &, const TaskHandle &);
+// NOTSA: the source's zeroed 32-byte CAlloc block stored in the effect task's
+// motion work. The executor variant word and the four model/motion identities are
+// the fields the installation callback writes.
+using EffectHandle = std::uint32_t;
+struct EffectWorkState {
+    std::array<std::uint8_t, 12> reserved_00{};
+    std::int32_t variant = 0;        // +0x0c
+    EffectHandle object = 0;         // +0x10 SONIC_OBJECTS slot 45
+    EffectHandle object_sibling = 0; // +0x14 SONIC_OBJECTS slot 46
+    EffectHandle object_extra = 0;   // +0x18 SONIC_OBJECTS slot 47
+    EffectHandle motion = 0;         // +0x1c SONIC_MOTIONS slot 0
+};
+static_assert(sizeof(EffectWorkState) == 32);
+static_assert(offsetof(EffectWorkState, variant) == 12);
+static_assert(offsetof(EffectWorkState, object) == 16);
+static_assert(offsetof(EffectWorkState, object_sibling) == 20);
+static_assert(offsetof(EffectWorkState, object_extra) == 24);
+static_assert(offsetof(EffectWorkState, motion) == 28);
+struct InitializationEffectCalls {
+    virtual ~InitializationEffectCalls() = default;
+    virtual EffectHandle object_slot(unsigned index) = 0;
+    virtual EffectHandle motion_slot(unsigned index) = 0;
+    virtual void set_object_sibling(EffectHandle object, EffectHandle sibling) = 0;
+};
+struct EffectTaskWork {
+    TaskWorkHandle allocation;
+    EffectWorkState state{};
+    std::shared_ptr<InitializationEffectCalls> calls;
+};
+// FUNCTION: SONIC 0x440540 CharacterInitializationEffectDestruct
+void destroy_initialization_effect(TaskScheduler &, const TaskHandle &);
+// Shared by every character's initialization effect; its object/motion
+// executor body remains unrecovered.
+// STUB: SONIC 0x440560 CharacterInitializationEffectExecutor
+void run_initialization_effect(TaskScheduler &, const TaskHandle &);
 // STUB: SONIC 0x494860 SonicDestruct actor destruction remains unrecovered
 void destroy(TaskScheduler &, const TaskHandle &);
 // NOTSA: live EntityData1 fields SonicDisplay reads. The binding rejects an

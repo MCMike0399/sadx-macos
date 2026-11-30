@@ -1,4 +1,5 @@
 #include "player/sonic_model.hpp"
+#include "engine/sprite_registry.hpp"
 #include "player/player_initialization.hpp"
 #include "player/sonic_player.hpp"
 #include <stdexcept>
@@ -373,5 +374,172 @@ void display(DisplayCalls &calls, DisplayTask task, DisplayPlayer player,
     calls.restore_depth_comparison();
     if (calls.paused())
         calls.draw_shadow();
+}
+
+namespace {
+// Sonic_Jiggle_Main's source literals. The two 0.2 values are distinct roles: a
+// dead-zone threshold and the amplitude-to-angle scale.
+constexpr float kSpringDeadZone = 0.2f;
+constexpr float kAmplitudeScale = 0.2f;
+constexpr float kDamping = 0.98f;
+constexpr std::int32_t kPhaseStep = 0x1000;
+constexpr std::int32_t kPhaseMask = 0xfe00;
+constexpr float kRollAngleScale = 4096.0f;
+constexpr float kYawAngleScale = 8192.0f;
+constexpr float kPitchAngleScale = 2048.0f;
+
+float damp_spring(float value, fidelity::Context &arithmetic) {
+    // The source reloads the word for the second compare and for the damping
+    // multiply; keep the three loads distinct for the signaling-NaN flags.
+    const auto upper = fidelity::ExactFloat(arithmetic, value).compare(kSpringDeadZone);
+    if (upper != X87Comparison::greater && upper != X87Comparison::equal) {
+        const auto lower = fidelity::ExactFloat(arithmetic, value).compare(-kSpringDeadZone);
+        if (lower != X87Comparison::less && lower != X87Comparison::equal)
+            return 0.0f;
+    }
+    return (fidelity::ExactFloat(arithmetic, value) * kDamping).rounded();
+}
+
+std::int32_t scale_angle(float motion, float trig, float scale, fidelity::Context &arithmetic) {
+    auto value = fidelity::ExactFloat(arithmetic, motion) * kAmplitudeScale;
+    value = value * fidelity::ExactFloat(arithmetic, trig);
+    value = value * scale;
+    return static_cast<std::int32_t>(static_cast<std::uint32_t>(value.truncated_integer()));
+}
+
+std::shared_ptr<JiggleTaskWork> jiggle_work(const TaskHandle &task) {
+    if (!task)
+        return {};
+    return std::static_pointer_cast<JiggleTaskWork>(task->auxiliary_native_work);
+}
+
+std::shared_ptr<EffectTaskWork> effect_work(const TaskHandle &task) {
+    if (!task)
+        return {};
+    return std::static_pointer_cast<EffectTaskWork>(task->auxiliary_native_work);
+}
+} // namespace
+
+JiggleCoreResult advance_jiggle(JiggleWorkState &state, float vertical_speed, JiggleTrig &trig,
+                                fidelity::Context &arithmetic) {
+    // The vertical-speed clamp precedes the camera swing in the source; it touches
+    // only the roll word and the roll phase, which the swing never reads.
+    const auto magnitude =
+        fidelity::ExactFloat(arithmetic, fidelity::absolute_float(state.roll_motion));
+    if (magnitude.compare(vertical_speed) == X87Comparison::less) {
+        state.roll_motion = vertical_speed;
+        state.roll_phase = kHalfTurn;
+    } else if ((-magnitude).compare(vertical_speed) == X87Comparison::greater) {
+        state.roll_motion = vertical_speed;
+        state.roll_phase = 0;
+    }
+    // Damping with a dead zone: values inside the zone snap to zero, others decay.
+    state.roll_motion = damp_spring(state.roll_motion, arithmetic);
+    state.roll_phase = (state.roll_phase + kPhaseStep) & kPhaseMask;
+    JiggleCoreResult result;
+    result.roll_cosine_angle = state.roll_phase;
+    result.rotation.z =
+        scale_angle(state.roll_motion, trig.cosine(state.roll_phase), kRollAngleScale, arithmetic);
+    state.swing_motion = damp_spring(state.swing_motion, arithmetic);
+    state.swing_yaw_phase = (state.swing_yaw_phase + kPhaseStep) & kPhaseMask;
+    result.yaw_cosine_angle = state.swing_yaw_phase;
+    result.rotation.y =
+        scale_angle(state.swing_motion, trig.cosine(state.swing_yaw_phase), kYawAngleScale,
+                    arithmetic);
+    // The pitch phase is sampled but not advanced.
+    result.pitch_sine_angle = state.swing_pitch_phase;
+    result.rotation.x =
+        scale_angle(state.swing_motion, trig.sine(state.swing_pitch_phase), kPitchAngleScale,
+                    arithmetic);
+    return result;
+}
+
+void initialize_jiggle(TaskScheduler &scheduler, const TaskHandle &task) {
+    const auto work = jiggle_work(task);
+    if (!work || !work->calls)
+        throw sonic::Unavailable("sonic_jiggle_work");
+    auto &calls = *work->calls;
+    auto view = player_initialization::bind_primary_view(task);
+    // The source switches on the task action byte: zero installs the destructor,
+    // one runs the spring update, and any other value requests deletion.
+    if (view.mode == 0) {
+        view.mode = 1;
+        task->destructor = destroy_jiggle;
+    } else if (view.mode == 1) {
+        const auto player = calls.player(view.player_index);
+        if (!player.present) {
+            // A missing player only advances the mode; deletion happens next tick.
+            view.mode = 2;
+            return;
+        }
+        const auto swing = calls.camera_swing(player.position);
+        if (swing.applied) {
+            work->state.swing_motion = swing.motion;
+            work->state.swing_pitch_phase = swing.pitch_phase;
+            work->state.swing_yaw_phase = swing.yaw_phase;
+        }
+        const auto result =
+            advance_jiggle(work->state, player.vertical_speed, calls.trig(), calls.arithmetic());
+        view.rotation = {result.rotation.x, result.rotation.y, result.rotation.z};
+        calls.deform(result.rotation);
+    } else {
+        // Source DeleteObjectMaster runs before the epilogue; keep the service
+        // alive across the deferred free and swap the quill model as the source
+        // does after the delete request.
+        const auto services = work->calls;
+        (void)scheduler.free_task(task);
+        services->set_quill_model_deformed();
+        return;
+    }
+    calls.set_quill_model_deformed();
+}
+
+void destroy_jiggle(TaskScheduler &, const TaskHandle &task) {
+    const auto work = jiggle_work(task);
+    if (!work || !work->calls)
+        return;
+    work->calls->set_quill_model_original();
+}
+
+void initialize_effect(TaskScheduler &scheduler, const TaskHandle &task) {
+    const auto work = effect_work(task);
+    if (!work || !work->calls)
+        throw sonic::Unavailable("sonic_initialization_effect_work");
+    auto &calls = *work->calls;
+    const auto arena = scheduler.work_arena();
+    if (!arena)
+        throw sonic::Unavailable("sonic_initialization_effect_arena");
+    // The source CAlloc(1, 0x20) block becomes the task motion work. A null
+    // result returns without installing the executor callbacks.
+    const auto allocation = sprite_registry::allocate_zeroed(*arena, 1, sizeof(EffectWorkState));
+    if (!allocation) {
+        if (allocation.failure != TaskWorkFailure::Exhausted)
+            throw std::runtime_error("sonic_initialization_effect_allocation");
+        return;
+    }
+    task->motion_work = allocation.work;
+    work->allocation = allocation.work;
+    work->state = EffectWorkState{};
+    work->state.object = calls.object_slot(45);
+    work->state.object_sibling = calls.object_slot(46);
+    work->state.object_extra = calls.object_slot(47);
+    work->state.motion = calls.motion_slot(0);
+    task->exec = run_initialization_effect;
+    task->destructor = destroy_initialization_effect;
+}
+
+void destroy_initialization_effect(TaskScheduler &, const TaskHandle &task) {
+    const auto work = effect_work(task);
+    // The source returns for a null motion work or a null first object.
+    if (!work || !work->calls || work->state.object == 0)
+        return;
+    work->calls->set_object_sibling(work->state.object, work->state.object_sibling);
+    work->state.variant = 0;
+}
+
+void run_initialization_effect(TaskScheduler &, const TaskHandle &) {
+    // Shared by every character's initialization effect; its object/motion
+    // executor body is a separate recovery.
+    throw sonic::Unavailable("sonic_initialization_effect_main");
 }
 } // namespace sadx::sonic_model

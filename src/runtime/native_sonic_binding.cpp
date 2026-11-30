@@ -148,6 +148,95 @@ void submit_body(Context &context, sonic_model::ObjectId root, animated_model::M
     animated_model::action_clip_no_scale(
         root, motion, frame, draw.animated(), DisplayContext{*context.rendering}.draw_state(), draw);
 }
+// NOTSA: live owners for the jiggle child. They are copied from the creation
+// callback so the task keeps working on later frames; the stack Context is never
+// captured. The camera swing and vertex deformation remain named seams.
+class JiggleServices final : public sonic_model::JiggleCalls {
+  public:
+    JiggleServices(native::PlayerSystem &players, const NinjaMatrixPrimitives *primitives,
+                   fidelity::Context &arithmetic)
+        : players_(players), arithmetic_(arithmetic) {
+        if (primitives)
+            math_ = std::make_unique<NinjaMath>(primitives->source_math(arithmetic));
+    }
+    sonic_model::JigglePlayer player(std::uint8_t index) override {
+        auto &registry = players_.registry;
+        if (index >= registry.primary.size())
+            missing("sonic_jiggle_player_index");
+        const auto &primary = registry.primary[index];
+        if (!primary)
+            return {};
+        const auto &motion = registry.motion[index];
+        if (!motion)
+            missing("sonic_jiggle_player_motion");
+        if (!primary->position)
+            missing("sonic_jiggle_player_position");
+        return {true, motion->motion.speed.y, *primary->position};
+    }
+    sonic_model::JiggleSwing camera_swing(const NinjaVector &) override {
+        missing("sonic_jiggle_camera_swing");
+    }
+    void deform(const sonic_model::JiggleRotation &) override {
+        missing("sonic_jiggle_deformation");
+    }
+    void set_quill_model_deformed() override { missing("sonic_jiggle_quill_model"); }
+    void set_quill_model_original() override { missing("sonic_jiggle_quill_model_restore"); }
+    sonic_model::JiggleTrig &trig() override { return trig_; }
+    fidelity::Context &arithmetic() override { return arithmetic_; }
+
+  private:
+    struct Trig final : sonic_model::JiggleTrig {
+        explicit Trig(const std::unique_ptr<NinjaMath> &math) : math(math) {}
+        const std::unique_ptr<NinjaMath> &math;
+        float cosine(std::int32_t angle) override {
+            if (!math)
+                missing("sonic_jiggle_trig");
+            return math->cos(angle);
+        }
+        float sine(std::int32_t angle) override {
+            if (!math)
+                missing("sonic_jiggle_trig");
+            return math->sin(angle);
+        }
+    };
+    native::PlayerSystem &players_;
+    fidelity::Context &arithmetic_;
+    std::unique_ptr<NinjaMath> math_;
+    Trig trig_{math_};
+};
+// NOTSA: the imported object/motion declarations and sibling store for the
+// initialization effect. The effect object slots are not imported yet, so each
+// lookup reports its own missing boundary.
+class EffectServices final : public sonic_model::InitializationEffectCalls {
+  public:
+    EffectServices(native::SonicModelAssets *model, character_pack::SceneState *scene)
+        : model_(model), scene_(scene) {}
+    sonic_model::EffectHandle object_slot(unsigned index) override {
+        if (!model_)
+            missing("sonic_initialization_effect_model");
+        const auto slot = model_->common_slot(index);
+        if (!slot) {
+            const auto boundary =
+                "sonic_initialization_effect_object_slot_" + std::to_string(index);
+            throw Unavailable(boundary.c_str());
+        }
+        return *slot;
+    }
+    sonic_model::EffectHandle motion_slot(unsigned index) override {
+        const auto boundary = "sonic_initialization_effect_motion_slot_" + std::to_string(index);
+        throw Unavailable(boundary.c_str());
+    }
+    void set_object_sibling(sonic_model::EffectHandle object,
+                            sonic_model::EffectHandle sibling) override {
+        if (!scene_)
+            missing("sonic_initialization_effect_scene");
+        scene_->objects.object(object).sibling = sibling;
+    }
+
+  private:
+    native::SonicModelAssets *model_;
+    character_pack::SceneState *scene_;
+};
 struct Binding {
     using Result = Reply;
     // NOTSA: a source helper borrows its dependency owner once, while separate
@@ -819,6 +908,22 @@ struct Binding {
                 return;
             player_initialization::establish_zeroed_primary(binding.scheduler(), task);
             player_initialization::bind_primary_view(task).player_index = binding.index();
+            // The source stores the prepared 32-byte effect work in the task's
+            // motion field and the 64-byte jiggle spring work in its own motion
+            // work; both typed owners borrow session services, never the Context.
+            if (flags == 2) {
+                auto work = std::make_shared<sonic_model::EffectTaskWork>();
+                work->calls =
+                    std::make_shared<EffectServices>(binding.context.model, binding.context.scene);
+                task->auxiliary_native_work = std::move(work);
+            } else {
+                auto work = std::make_shared<sonic_model::JiggleTaskWork>();
+                work->allocation = task->motion_work;
+                work->calls = std::make_shared<JiggleServices>(
+                    binding.context.players, binding.context.matrix_primitives,
+                    binding.context.arithmetic);
+                task->auxiliary_native_work = std::move(work);
+            }
         }
         void install_callbacks() override {
             binding.object->destructor = sonic_model::destroy;
@@ -1597,12 +1702,6 @@ void walk_animation(Context &) { throw Unavailable("sonic_walk_animation"); }
 } // namespace sadx::sonic::calls
 
 namespace sadx::sonic_model {
-void initialize_effect(TaskScheduler &, const TaskHandle &) {
-    throw sonic::Unavailable("sonic_initialization_effect_exec");
-}
-void initialize_jiggle(TaskScheduler &, const TaskHandle &) {
-    throw sonic::Unavailable("sonic_jiggle_exec");
-}
 void destroy(TaskScheduler &, const TaskHandle &) {
     throw sonic::Unavailable("sonic_destructor");
 }

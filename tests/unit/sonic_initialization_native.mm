@@ -168,6 +168,118 @@ void check_creation_exhaustion() {
     std::cout << "Four rolled-back exhaustion paths retain call/publication order; "
                  "uninitialized, unavailable-write and rollback failures remain failures\n";
 }
+
+struct FakeJiggleTrig final : sonic_model::JiggleTrig {
+    float cosine(std::int32_t) override { return 1.0f; }
+    float sine(std::int32_t) override { return 0.0f; }
+};
+struct FakeJiggleCalls final : sonic_model::JiggleCalls {
+    fidelity::Context arithmetic_context{0x007f};
+    FakeJiggleTrig trig_impl;
+    sonic_model::JigglePlayer player_state{};
+    sonic_model::JiggleSwing swing{};
+    unsigned quill_deformed = 0, quill_original = 0, deforms = 0;
+    sonic_model::JigglePlayer player(std::uint8_t) override { return player_state; }
+    sonic_model::JiggleSwing camera_swing(const NinjaVector &) override { return swing; }
+    void deform(const sonic_model::JiggleRotation &) override { ++deforms; }
+    void set_quill_model_deformed() override { ++quill_deformed; }
+    void set_quill_model_original() override { ++quill_original; }
+    sonic_model::JiggleTrig &trig() override { return trig_impl; }
+    fidelity::Context &arithmetic() override { return arithmetic_context; }
+};
+struct FakeEffectCalls final : sonic_model::InitializationEffectCalls {
+    unsigned objects = 0, motions = 0;
+    sonic_model::EffectHandle sibling_object = 0, sibling_value = 0;
+    sonic_model::EffectHandle object_slot(unsigned index) override {
+        ++objects;
+        return 0x40 + index;
+    }
+    sonic_model::EffectHandle motion_slot(unsigned) override {
+        ++motions;
+        return 0x90;
+    }
+    void set_object_sibling(sonic_model::EffectHandle object,
+                            sonic_model::EffectHandle sibling) override {
+        sibling_object = object;
+        sibling_value = sibling;
+    }
+};
+
+void check_jiggle_and_effect_bodies() {
+    auto arena = std::make_shared<TaskWorkArena>();
+    TaskScheduler scheduler;
+    assert(scheduler.initialize_source_pool(arena, std::shared_ptr<void>{}));
+
+    // SonicInitializationEffect: allocate the 32-byte block, copy the four
+    // identities, install the shared executor and the recovered destructor.
+    {
+        const auto created = scheduler.create_element(2, 3, nullptr);
+        assert(created && created.task);
+        const auto task = created.task;
+        player_initialization::establish_zeroed_primary(scheduler, task);
+        auto calls = std::make_shared<FakeEffectCalls>();
+        auto work = std::make_shared<sonic_model::EffectTaskWork>();
+        work->calls = calls;
+        task->auxiliary_native_work = work;
+        sonic_model::initialize_effect(scheduler, task);
+        assert(work->allocation && task->motion_work == work->allocation);
+        assert(calls->objects == 3 && calls->motions == 1);
+        assert(work->state.object == 0x6d && work->state.object_sibling == 0x6e &&
+               work->state.object_extra == 0x6f && work->state.motion == 0x90);
+        assert(task->exec == sonic_model::run_initialization_effect);
+        assert(task->destructor == sonic_model::destroy_initialization_effect);
+        work->state.variant = 7;
+        sonic_model::destroy_initialization_effect(scheduler, task);
+        assert(calls->sibling_object == 0x6d && calls->sibling_value == 0x6e);
+        assert(work->state.variant == 0);
+        assert(scheduler.free_task(task));
+    }
+
+    // Sonic_Jiggle_Main: mode zero installs the destructor, mode one advances the
+    // spring core and deforms, mode two frees, and the destructor restores the model.
+    {
+        const auto created = scheduler.create_element(3, 3, nullptr);
+        assert(created && created.task);
+        const auto task = created.task;
+        player_initialization::establish_zeroed_primary(scheduler, task);
+        auto calls = std::make_shared<FakeJiggleCalls>();
+        auto work = std::make_shared<sonic_model::JiggleTaskWork>();
+        work->allocation = task->motion_work;
+        work->calls = calls;
+        task->auxiliary_native_work = work;
+
+        sonic_model::initialize_jiggle(scheduler, task);
+        assert(player_initialization::bind_primary_view(task).mode == 1);
+        assert(task->destructor == sonic_model::destroy_jiggle);
+        assert(calls->quill_deformed == 1);
+        assert(calls->deforms == 0);
+
+        work->state.roll_motion = 0.5f;
+        work->state.swing_motion = 0.5f;
+        work->state.roll_phase = 0x3000;
+        work->state.swing_yaw_phase = 0x2000;
+        work->state.swing_pitch_phase = 0x1000;
+        calls->player_state = {true, 0.0f, NinjaVector{1.0f, 2.0f, 3.0f}};
+        sonic_model::initialize_jiggle(scheduler, task);
+        const auto view = player_initialization::bind_primary_view(task);
+        // Damped 0.5 -> 0.49; cosine 1, sine 0. Rotations are _ftol of the
+        // amplitude-scaled angles with no clamped heading crossing.
+        assert(view.rotation[0] == 0);
+        assert(view.rotation[1] == 802);
+        assert(view.rotation[2] == 401);
+        assert(calls->deforms == 1 && calls->quill_deformed == 2);
+        assert(work->state.roll_phase == 0x4000 && work->state.swing_yaw_phase == 0x3000);
+        assert(work->state.swing_pitch_phase == 0x1000);
+
+        sonic_model::destroy_jiggle(scheduler, task);
+        assert(calls->quill_original == 1);
+
+        player_initialization::bind_primary_view(task).mode = 2;
+        sonic_model::initialize_jiggle(scheduler, task);
+        assert(calls->quill_deformed == 3);
+    }
+    std::cout << "Sonic initialization effect and jiggle children run their recovered bodies\n";
+}
 } // namespace
 
 namespace sadx::native {
@@ -399,6 +511,7 @@ int main(int argc, char **argv) {
     @autoreleasepool {
         assert(argc == 2);
         check_creation_exhaustion();
+        check_jiggle_and_effect_bodies();
         using namespace sadx;
         const std::filesystem::path directory(argv[1]);
         auto assets = native::app::load_assets(directory);
