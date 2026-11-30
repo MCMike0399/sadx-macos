@@ -88,17 +88,17 @@ bool check_damage(Context &, Primary, const TaskWorkHandle &motion, const Player
 void hurt_reaction(Context &, const TaskWorkHandle &);
 // STUB: SONIC 0x4506f0 DamegeRingScatter
 void scatter_rings(Context &, std::uint8_t index);
-// FUNCTION: SONIC 0x48d400 BigStandCheckA
+// FUNCTION: SONIC 0x48d400 BigCheckNextAction
 bool check_next_action(Context &, Primary, const TaskWorkHandle &motion, const Player &);
-// FUNCTION: SONIC 0x48c190 BigStandCheckB
+// FUNCTION: SONIC 0x48c190 BigCheckWaterEntry
 bool check_water_entry(Context &, Primary, const Player &);
-// FUNCTION: SONIC 0x48db90 BigStandCheckC
+// FUNCTION: SONIC 0x48db90 BigCheckFall
 bool check_fall(Context &, Primary, const Player &);
-// FUNCTION: SONIC 0x48d2a0 BigStandCheckD
+// FUNCTION: SONIC 0x48d2a0 BigCheckJump
 bool check_jump(Context &, Primary, const Player &);
-// FUNCTION: SONIC 0x48c1c0 BigStandCheckE
+// FUNCTION: SONIC 0x48c1c0 BigCheckGrab
 bool check_grab(Context &, Primary, const Player &);
-// FUNCTION: SONIC 0x48d380 BigStandCheckF
+// FUNCTION: SONIC 0x48d380 BigCheckAttack
 bool check_attack(Context &, Primary, const Player &);
 // NOTSA: BigTheCat's mode-eight ground body; its physics leaves stay a seam.
 [[noreturn]] void fall_mode(Context &, Primary, const TaskWorkHandle &motion, const Player &);
