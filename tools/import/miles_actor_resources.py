@@ -29,6 +29,18 @@ FADE_OBJECT_ROWS = (12, 13)
 FADE_BRANCH_OBJECT_ROWS = (16, 17)
 # Backing1 #0x45d9d0: the fade tail morphs these MILES_MODELS rows (7..13).
 TAIL_MORPH_MODEL_ROWS = (7, 8, 9, 10, 11, 12, 13)
+# MilesInitializationEffect 0x45e470 stores MILES_OBJECTS row 70 and
+# MILES_MOTIONS[0] in the 32-byte face work; its per-tick main 0x45bb80 selects
+# the 66/67 or 68/69 sibling pair before running the shared executor 0x440560.
+EFFECT_OBJECT_ROWS = (66, 67, 68, 69, 70)
+EFFECT_MOTION_ROWS = (0,)
+# Tails_Jiggle_Main 0x45b840 points MILES_OBJECTS rows 4 and 5 at the deformed
+# MILES_MODELS[4]; Tails_Jiggle_Delete restores models 2 and 3. The source
+# vertices come from model 2 or 3 according to the requested action's object,
+# compared against MILES_OBJECTS rows 0 and 1.
+JIGGLE_OBJECT_ROWS = (4, 5)
+JIGGLE_MODEL_ROWS = (2, 3, 4)
+JIGGLE_SOURCE_OBJECT_ROWS = (0, 1)
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -158,6 +170,32 @@ def append_miles(dll, exe, importer, actions):
         {'index': index,
          'model': importer.model(dll.unpack('<I', model_table + 4 * index)[0])}
         for index in TAIL_MORPH_MODEL_ROWS]
+    effect_objects = [
+        {'index': index,
+         'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
+        for index in EFFECT_OBJECT_ROWS]
+    motion_table = export(dll, '___MILES_MOTIONS')
+    effect_motions = []
+    for index in EFFECT_MOTION_ROWS:
+        address = dll.unpack('<I', motion_table + 4 * index)[0]
+        # Row 70 is the morph buffer whose pre-order model vertex counts order
+        # the motion's MDATA2 parts; only the root part carries shape keys.
+        counts = importer.object_vertex_counts(
+            dll.unpack('<I', object_table + 4 * EFFECT_OBJECT_ROWS[-1])[0])
+        effect_motions.append({'index': index,
+                               'motion': importer.shape_motion(address, counts)})
+    jiggle_objects = [
+        {'index': index,
+         'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
+        for index in JIGGLE_OBJECT_ROWS]
+    jiggle_models = [
+        {'index': index,
+         'model': importer.model(dll.unpack('<I', model_table + 4 * index)[0])}
+        for index in JIGGLE_MODEL_ROWS]
+    jiggle_source_objects = [
+        {'index': index,
+         'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
+        for index in JIGGLE_SOURCE_OBJECT_ROWS]
     # The two auxiliary sensor initializers copy MILES_OBJECTS rows 6/9/8 and
     # 7/10/11 into the 0x3c49d78 and 0x3c49d84 tables their children read.
     direct_code_a = bytes.fromhex(
@@ -188,6 +226,9 @@ def append_miles(dll, exe, importer, actions):
         'interpolation_objects': interpolation_objects,
         'fade_objects': fade_objects, 'fade_branch_objects': fade_branch_objects,
         'morph_models': morph_models,
+        'effect_objects': effect_objects, 'effect_motions': effect_motions,
+        'jiggle_objects': jiggle_objects, 'jiggle_models': jiggle_models,
+        'jiggle_source_objects': jiggle_source_objects,
         'direct_ahead_objects': direct_ahead_objects,
         'direct_ahead_objects_b': direct_ahead_objects_b,
         'collision_words': list(struct.unpack('<%dI' % (COLLISION_BYTES // 4), collision)),
@@ -215,5 +256,8 @@ def append_miles(dll, exe, importer, actions):
                    'Recipe89 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',
                    'Interpolation rows 14/15 and fade rows 16/17 are imported; the 0x45d9d0 morph callees stay shared engine seams.',
+                   'Interpolation rows 14/15 are imported; the fade-driven rows 16/17 stay an explicit boundary.',
+                   'Initialization effect rows 66..70 and MILES_MOTIONS[0] are imported; the shared executor morph branches remain named seams.',
+                   'Jiggle models 2/3/4 and source object rows 0/1 are imported; the tail vertex deformation is a native seam.',
                    'No actor, renderer, GPU, native application, N3b or full-gate claim.']}
     return metadata, proof
