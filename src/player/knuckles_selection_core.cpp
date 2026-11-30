@@ -2,6 +2,7 @@
 
 #include "engine/sprite_registry.hpp"
 #include "player/character_initialization_effect.hpp"
+#include "player/player_heading.hpp"
 
 #include <array>
 #include <cstddef>
@@ -566,25 +567,6 @@ constexpr std::int32_t kDirectAheadAngleMask = 0xffff;
 constexpr std::int32_t kDirectAheadAngleSignBit = 0x8000;
 constexpr std::uint32_t kDirectAheadAngleSignExtension = 0xffff0000U;
 
-// Source SubAngle: signed 16-bit difference.
-std::int32_t direct_ahead_sub_angle(std::int32_t a, std::int32_t b) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(a - b));
-}
-
-// Source AdjustAngle: step the low 16-bit angle toward the target by at most
-// step, returning the target when already within range.
-std::int32_t direct_ahead_adjust_angle(std::int32_t current, std::int32_t target,
-                                       std::int32_t step) {
-    const auto from = static_cast<std::uint16_t>(current);
-    const auto to = static_cast<std::uint16_t>(target);
-    const auto difference = static_cast<std::int16_t>(static_cast<std::uint16_t>(to - from));
-    if (difference > step)
-        return static_cast<std::uint16_t>(from + step);
-    if (difference < -step)
-        return static_cast<std::uint16_t>(from - step);
-    return to;
-}
-
 // Source sign-extension of a stored low 16-bit angle, then its limit clamp.
 std::int32_t direct_ahead_limited_angle(std::int32_t value, std::int32_t minimum,
                                         std::int32_t maximum) {
@@ -600,13 +582,12 @@ std::int32_t direct_ahead_limited_angle(std::int32_t value, std::int32_t minimum
 void direct_ahead_adjust_first(DirectAheadWorkState &state, DirectAheadCalls &calls) {
     auto &angles = calls.object_angles(state.objects[0]);
     state.yaw = direct_ahead_limited_angle(
-                    direct_ahead_adjust_angle(state.yaw, state.target_yaw, kDirectAheadYawStep),
+                    adjust_angle(state.yaw, state.target_yaw, kDirectAheadYawStep),
                     state.yaw_min, state.yaw_max) &
                 kDirectAheadAngleMask;
     angles[1] = state.yaw;
     state.pitch = direct_ahead_limited_angle(
-                      direct_ahead_adjust_angle(state.pitch, state.target_pitch,
-                                                kDirectAheadYawStep),
+                      adjust_angle(state.pitch, state.target_pitch, kDirectAheadYawStep),
                       state.pitch_min, state.pitch_max) &
                   kDirectAheadAngleMask;
     angles[2] = state.pitch;
@@ -616,20 +597,17 @@ void direct_ahead_adjust_others(DirectAheadWorkState &state, DirectAheadCalls &c
     auto &first = calls.object_angles(state.objects[1]);
     auto &second = calls.object_angles(state.objects[2]);
     state.first_yaw = direct_ahead_limited_angle(
-                          direct_ahead_adjust_angle(state.first_yaw, state.second_target_yaw,
-                                                    kDirectAheadOtherStep),
+                          adjust_angle(state.first_yaw, state.second_target_yaw, kDirectAheadOtherStep),
                           state.first_yaw_min, state.first_yaw_max) &
                       kDirectAheadAngleMask;
     first[1] = state.first_yaw;
     state.second_yaw = direct_ahead_limited_angle(
-                           direct_ahead_adjust_angle(state.second_yaw, state.second_target_yaw,
-                                                     kDirectAheadOtherStep),
+                           adjust_angle(state.second_yaw, state.second_target_yaw, kDirectAheadOtherStep),
                            state.second_yaw_min, state.second_yaw_max) &
                        kDirectAheadAngleMask;
     second[1] = state.second_yaw;
     const auto shared = direct_ahead_limited_angle(
-                            direct_ahead_adjust_angle(state.first_pitch, state.second_target_pitch,
-                                                      kDirectAheadOtherStep),
+                            adjust_angle(state.first_pitch, state.second_target_pitch, kDirectAheadOtherStep),
                             state.shared_pitch_min, state.shared_pitch_max) &
                         kDirectAheadAngleMask;
     state.first_pitch = shared;
@@ -685,7 +663,7 @@ void collision_task(TaskScheduler &scheduler, const TaskHandle &task) {
         task->destructor = restore_direct_ahead_angles;
         break;
     case 1:
-        work->state.target_yaw = -direct_ahead_sub_angle(player.facing_y, player.aim_y);
+        work->state.target_yaw = -sub_angle(player.facing_y, player.aim_y);
         work->state.target_pitch = 0;
         work->state.second_target_yaw = 0;
         work->state.second_target_pitch = 0;

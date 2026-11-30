@@ -8,8 +8,9 @@ namespace sadx {
 // difference and apply the caller's signed step with original NEG/ADD/SUB
 // wrapping. Half-turn ties choose the negative direction.
 std::int32_t adjust_angle(std::int32_t from,std::int32_t to,std::int32_t step) noexcept;
-// NOTSA: same source function as animation_engine's animation_angle_delta;
-// signed 16-bit difference of the masked low words.
+// NOTSA: signed 16-bit difference, first - second. This is the negation of the
+// raw source SubAngle that animation_engine's animation_angle_delta computes
+// (second - first); the direct-ahead call sites use this operand order.
 std::int32_t sub_angle(std::int32_t first,std::int32_t second) noexcept;
 // Source 0x4383b0: unsigned size of the shortest wrapped 16-bit difference.
 std::uint32_t angle_distance(std::int32_t first,std::int32_t second) noexcept;

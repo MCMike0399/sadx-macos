@@ -1,6 +1,7 @@
 #include "player/miles_selection_core.hpp"
 
 #include "engine/sprite_registry.hpp"
+#include "player/player_heading.hpp"
 
 #include <array>
 #include <cstddef>
@@ -449,7 +450,7 @@ void display_tails(Context &context, const Player &player) {
 // NOTSA: the fade tail. It advances the shape-key counter, morphs the two
 // imported side-tail models from the shape model, recomputes their normals and
 // points rows 12/13 at them, then applies the post-fade object angles.
-// FUNCTION: SONIC 0x45d9d0 FUN_0045d9d0
+// FUNCTION: SONIC 0x45d9d0 MilesFadeTailDisplay
 void display_tail(Context &context, const Player &player) {
     auto &counter = state(context).tail_morph_counter;
     const auto mode = counter & kMorphCounterMask;
@@ -643,24 +644,6 @@ constexpr float kTailDirectionX = 0.9322850108146667f;
 constexpr float kTailDirectionY = 0.061792999505996704f;
 constexpr float kTailDirectionZ = 0.3564069867134094f;
 constexpr float kTailLengthEpsilon = 1e-6f;
-
-// Source SubAngle: signed 16-bit difference.
-std::int32_t auxiliary_sub_angle(std::int32_t a, std::int32_t b) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(a - b));
-}
-// Source AdjustAngle: step the low 16-bit angle toward the target by at most
-// step, returning the target when already within range.
-std::int32_t auxiliary_adjust_angle(std::int32_t current, std::int32_t target,
-                                    std::int32_t step) {
-    const auto from = static_cast<std::uint16_t>(current);
-    const auto to = static_cast<std::uint16_t>(target);
-    const auto difference = static_cast<std::int16_t>(static_cast<std::uint16_t>(to - from));
-    if (difference > step)
-        return static_cast<std::uint16_t>(from + step);
-    if (difference < -step)
-        return static_cast<std::uint16_t>(from - step);
-    return to;
-}
 // The first-sensor adjust sign-extends only a value strictly above 0x8000.
 std::int32_t auxiliary_extend_above(std::int32_t value) {
     if (value > kAuxiliarySignBit)
@@ -684,11 +667,11 @@ void auxiliary_adjust_first(AuxiliarySensorState &state, const AuxiliarySavedObj
                             AuxiliaryCalls &calls) {
     auto &root = calls.rotation(saved.objects[0]);
     state.yaw = auxiliary_extend_above(
-                    auxiliary_adjust_angle(state.yaw, state.target_yaw, kAuxiliaryYawStep));
+                    adjust_angle(state.yaw, state.target_yaw, kAuxiliaryYawStep));
     state.yaw = auxiliary_clamp(state.yaw, state.yaw_min, state.yaw_max) & kAuxiliaryAngleMask;
     root[1] = state.yaw;
     state.pitch = auxiliary_extend_above(
-                      auxiliary_adjust_angle(state.pitch, state.target_pitch, kAuxiliaryYawStep));
+                      adjust_angle(state.pitch, state.target_pitch, kAuxiliaryYawStep));
     state.pitch =
         auxiliary_clamp(state.pitch, state.pitch_min, state.pitch_max) & kAuxiliaryAngleMask;
     root[2] = state.pitch;
@@ -697,17 +680,17 @@ void auxiliary_adjust_others(AuxiliarySensorState &state, const AuxiliarySavedOb
                              AuxiliaryCalls &calls) {
     auto &first = calls.rotation(saved.objects[1]);
     auto &second = calls.rotation(saved.objects[2]);
-    state.first_yaw = auxiliary_extend_bit15(auxiliary_adjust_angle(
+    state.first_yaw = auxiliary_extend_bit15(adjust_angle(
         state.first_yaw, state.second_target_yaw, kAuxiliaryOtherStep));
     state.first_yaw = auxiliary_clamp(state.first_yaw, state.first_yaw_min,
                                       state.first_yaw_max);
     first[1] = state.first_yaw;
-    state.second_yaw = auxiliary_extend_bit15(auxiliary_adjust_angle(
+    state.second_yaw = auxiliary_extend_bit15(adjust_angle(
         state.second_yaw, state.second_target_yaw, kAuxiliaryOtherStep));
     state.second_yaw = auxiliary_clamp(state.second_yaw, state.second_yaw_min,
                                        state.second_yaw_max);
     second[1] = state.second_yaw;
-    state.first_pitch = auxiliary_extend_bit15(auxiliary_adjust_angle(
+    state.first_pitch = auxiliary_extend_bit15(adjust_angle(
         state.first_pitch, state.second_target_pitch, kAuxiliaryOtherStep));
     state.first_pitch = auxiliary_clamp(state.first_pitch, state.shared_pitch_min,
                                         state.shared_pitch_max);
@@ -755,7 +738,7 @@ void update_tail_positions(AuxiliaryCalls &calls, const AuxiliarySavedObjects &s
         calls.rotate_y(first_yaw);
     auto first = calls.calculate_vector(first_saved);
     auxiliary_normalize(calls, first);
-    calls.position(saved.objects[1]) = auxiliary_array(calls.line_plane(
+    calls.position(saved.objects[1]) = auxiliary_array(calls.line_plane_intersection(
         origin, first, first_saved,
         {kTailDirectionX, kTailDirectionY, kTailDirectionZ}));
     calls.set_unit_matrix();
@@ -765,7 +748,7 @@ void update_tail_positions(AuxiliaryCalls &calls, const AuxiliarySavedObjects &s
         calls.rotate_y(second_yaw);
     auto second = calls.calculate_vector(second_saved);
     auxiliary_normalize(calls, second);
-    calls.position(saved.objects[2]) = auxiliary_array(calls.line_plane(
+    calls.position(saved.objects[2]) = auxiliary_array(calls.line_plane_intersection(
         origin, second, second_saved,
         {kTailDirectionX, kTailDirectionY, -kTailDirectionZ}));
     calls.pop_matrix();
@@ -815,10 +798,10 @@ void auxiliary_a_task(TaskScheduler &scheduler, const TaskHandle &task) {
         task->destructor = restore_auxiliary_objects;
         break;
     case 1:
-        // SubAngle receives the motion aim first and the body yaw second; the
-        // source negates that result, so the target is body minus aim.
-        work->state.target_yaw =
-            auxiliary_sub_angle(player.facing_y, player.aim_y);
+        // The source calls SubAngle with the body yaw first and the motion aim
+        // second and negates it; this negated-difference helper keeps that
+        // body-first operand order.
+        work->state.target_yaw = sub_angle(player.facing_y, player.aim_y);
         work->state.target_pitch = 0;
         work->state.second_target_yaw = 0;
         work->state.second_target_pitch = 0;
@@ -865,20 +848,20 @@ void auxiliary_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
             target = 0;
         else
             target = kTailRisingPitch;
-        work->state.root_pitch = auxiliary_adjust_angle(
+        work->state.root_pitch = adjust_angle(
             work->state.root_pitch, static_cast<std::uint16_t>(target), kTailRootStep);
         calls.rotation(work->saved.objects[0])[2] = work->state.root_pitch;
         work->state.target_yaw = 0;
         work->state.target_pitch = 0;
         work->state.first_yaw = auxiliary_clamp(
-            auxiliary_extend_bit15(auxiliary_adjust_angle(
+            auxiliary_extend_bit15(adjust_angle(
                 work->state.first_yaw, 0, kTailOtherStep)),
             kAuxiliaryFirstYawMin, kAuxiliaryFirstYawMax);
         work->state.second_yaw = auxiliary_clamp(
-            auxiliary_extend_bit15(auxiliary_adjust_angle(
+            auxiliary_extend_bit15(adjust_angle(
                 work->state.second_yaw, work->state.target_yaw, kTailOtherStep)),
             kAuxiliarySecondYawMin, kAuxiliarySecondYawMax);
-        std::int32_t shared = auxiliary_extend_bit15(auxiliary_adjust_angle(
+        std::int32_t shared = auxiliary_extend_bit15(adjust_angle(
             work->state.root_pitch, work->state.target_pitch, kTailOtherStep));
         shared >>= 1;
         work->state.root_pitch =

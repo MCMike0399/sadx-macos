@@ -78,8 +78,9 @@ struct TaskWork {
 };
 // NOTSA: borrow the typed effect work stored on the task.
 std::shared_ptr<TaskWork> task_work(const TaskHandle &);
-// NOTSA: the shared installer every character initialization effect uses. The
-// four source object/motion table rows come from the character's asset table.
+// NOTSA: the installer Amy's and Big's initialization effects use. Sonic,
+// Knuckles and Miles install the same allocation inline. The four source
+// object/motion table rows come from the character's asset table.
 void initialize(TaskScheduler &, const TaskHandle &, unsigned sibling, unsigned original,
                 unsigned morphed, unsigned motion);
 // FUNCTION: SONIC 0x440540 CharacterInitializationEffectDestruct

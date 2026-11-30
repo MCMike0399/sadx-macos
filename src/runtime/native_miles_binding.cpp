@@ -711,9 +711,13 @@ struct MilesAuxiliaryCalls final : AuxiliaryCalls {
     void normalize(NinjaVector &value) override {
         (void)sadx::normalize_vector_extended(value, {0.0f, 1.0f}, rendering.arithmetic());
     }
-    NinjaVector line_plane(const NinjaVector &line_point, const NinjaVector &line_direction,
-                           const NinjaVector &plane_point,
-                           const NinjaVector &plane_normal) override {
+    // NOTSA: the Miles tail line/plane intersection (the source helper that also
+    // runs the parallel test), not the standalone LinePlaneParallel predicate
+    // owned by BigDirectAhead. Plain float is this adapter's arithmetic tier.
+    NinjaVector line_plane_intersection(const NinjaVector &line_point,
+                                        const NinjaVector &line_direction,
+                                        const NinjaVector &plane_point,
+                                        const NinjaVector &plane_normal) override {
         const auto dot = [](const NinjaVector &a, const NinjaVector &b) {
             return a.x * b.x + a.y * b.y + a.z * b.z;
         };

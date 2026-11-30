@@ -329,9 +329,13 @@ struct AuxiliaryCalls {
     virtual NinjaVector calculate_vector(const NinjaVector &) = 0;
     virtual fidelity::ExactFloat vector_length(const NinjaVector &) = 0;
     virtual void normalize(NinjaVector &) = 0;
-    virtual NinjaVector line_plane(const NinjaVector &line_point, const NinjaVector &line_direction,
-                                   const NinjaVector &plane_point,
-                                   const NinjaVector &plane_normal) = 0;
+    // NOTSA: the line/plane intersection the tail update calls (the source
+    // helper that also performs the parallel test); not the standalone
+    // LinePlaneParallel predicate.
+    virtual NinjaVector line_plane_intersection(const NinjaVector &line_point,
+                                                const NinjaVector &line_direction,
+                                                const NinjaVector &plane_point,
+                                                const NinjaVector &plane_normal) = 0;
     // The camera and event branches read owners the preview does not have.
     [[noreturn]] virtual void unrecovered(std::uint8_t mode) = 0;
 };

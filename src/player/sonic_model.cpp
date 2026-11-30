@@ -1,6 +1,7 @@
 #include "player/sonic_model.hpp"
 #include "engine/sprite_registry.hpp"
 #include "player/character_initialization_effect.hpp"
+#include "player/player_heading.hpp"
 #include "player/player_initialization.hpp"
 #include "player/sonic_player.hpp"
 #include <stdexcept>
@@ -25,22 +26,6 @@ constexpr std::int32_t kSpareMax = 0x800, kSpareMin = -0xd00;
 constexpr std::int32_t kAngleMask = 0xffff;
 constexpr std::int32_t kAngleSignBit = 0x8000;
 constexpr std::uint32_t kAngleSignExtension = 0xffff0000U;
-// Source SubAngle: signed 16-bit difference.
-std::int32_t sub_angle(std::int32_t a, std::int32_t b) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(a - b));
-}
-// Source AdjustAngle: step the low 16-bit angle toward the target by at most
-// step, returning the target when already within range.
-std::int32_t adjust_angle(std::int32_t current, std::int32_t target, std::int32_t step) {
-    const auto from = static_cast<std::uint16_t>(current);
-    const auto to = static_cast<std::uint16_t>(target);
-    const auto difference = static_cast<std::int16_t>(static_cast<std::uint16_t>(to - from));
-    if (difference > step)
-        return static_cast<std::uint16_t>(from + step);
-    if (difference < -step)
-        return static_cast<std::uint16_t>(from - step);
-    return to;
-}
 // Source sign-extension of a stored low 16-bit angle, then its limit clamp.
 std::int32_t limited_angle(std::int32_t value, std::int32_t minimum, std::int32_t maximum) {
     if (value > kAngleSignBit)
