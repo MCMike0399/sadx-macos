@@ -735,19 +735,17 @@ struct KnucklesDirectAheadCalls final : DirectAheadCalls {
     }
     std::uint8_t event_flag(std::uint8_t index) override {
         auto &registry = players.registry;
-        if (index >= registry.players.size())
+        if (index >= registry.tasks.size())
             missing("native_knuckles_direct_ahead_player_index");
-        const auto &record = registry.players[index];
-        if (!record)
-            missing("native_knuckles_direct_ahead_player_allocation");
+        // The source reads playertwp[index]->ewp (taskwk +0x3c), so borrow
+        // the primary task's event owner rather than the playerwk block.
+        const auto &task = registry.tasks[index];
+        if (!task)
+            missing("native_knuckles_direct_ahead_player_task");
         const auto arena = scheduler.work_arena();
         if (!arena)
             missing("native_knuckles_direct_ahead_task_arena");
-        const auto event = event_actions::event_work(*arena, record->allocation);
-        std::uint8_t flag = 0;
-        if (!arena->read(event, 4, &flag, sizeof(flag)))
-            missing("native_knuckles_direct_ahead_event_flag");
-        return flag;
+        return event_actions::look_mode(*arena, task->primary_work);
     }
     std::array<std::int32_t, 3> &object_angles(character_pack::ResourceId id) override {
         if (!scene)
