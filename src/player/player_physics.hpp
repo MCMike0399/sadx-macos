@@ -10,6 +10,8 @@
 
 namespace sadx {
 
+namespace character_initialization_effect { struct FaceWork; }
+
 // One native owner shared by acceleration, heading and speed. Source routines
 // consume only their own fields; an unavailable optional collision/floor fact
 // is never silently supplied by a zero vector or another independent snapshot.
@@ -33,6 +35,8 @@ struct PlayerPhysicsState {
     std::optional<std::uint16_t> flags_at_10 = {};
     std::optional<std::int16_t> no_control_time_at_a = {};
     std::optional<TaskHandle> moving_task_at_6c = {};
+    // playerwk +0x70 (pfp); the source stores the player face work pointer here.
+    const character_initialization_effect::FaceWork *face_work = nullptr;
     std::optional<SceneResourceReference> cached_land_object_at_74 = {};
     std::optional<std::uint16_t> source_flags_at_6 = {},timer_at_7e = {};
     std::optional<std::uint16_t> requested_animation_at_124 = {},current_animation_at_126 = {},previous_animation_at_128 = {};

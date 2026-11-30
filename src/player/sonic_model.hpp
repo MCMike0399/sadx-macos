@@ -210,41 +210,6 @@ void initialize_effect(TaskScheduler &, const TaskHandle &);
 void initialize_jiggle(TaskScheduler &, const TaskHandle &);
 // FUNCTION: SONIC 0x493790 Sonic_Jiggle_Delete
 void destroy_jiggle(TaskScheduler &, const TaskHandle &);
-// NOTSA: the source's zeroed 32-byte CAlloc block stored in the effect task's
-// motion work. The executor variant word and the four model/motion identities are
-// the fields the installation callback writes.
-using EffectHandle = std::uint32_t;
-struct EffectWorkState {
-    std::array<std::uint8_t, 12> reserved_00{};
-    std::int32_t variant = 0;        // +0x0c
-    EffectHandle object = 0;         // +0x10 SONIC_OBJECTS slot 45
-    EffectHandle object_sibling = 0; // +0x14 SONIC_OBJECTS slot 46
-    EffectHandle object_extra = 0;   // +0x18 SONIC_OBJECTS slot 47
-    EffectHandle motion = 0;         // +0x1c SONIC_MOTIONS slot 0
-};
-static_assert(sizeof(EffectWorkState) == 32);
-static_assert(offsetof(EffectWorkState, variant) == 12);
-static_assert(offsetof(EffectWorkState, object) == 16);
-static_assert(offsetof(EffectWorkState, object_sibling) == 20);
-static_assert(offsetof(EffectWorkState, object_extra) == 24);
-static_assert(offsetof(EffectWorkState, motion) == 28);
-struct InitializationEffectCalls {
-    virtual ~InitializationEffectCalls() = default;
-    virtual EffectHandle object_slot(unsigned index) = 0;
-    virtual EffectHandle motion_slot(unsigned index) = 0;
-    virtual void set_object_sibling(EffectHandle object, EffectHandle sibling) = 0;
-};
-struct EffectTaskWork {
-    TaskWorkHandle allocation;
-    EffectWorkState state{};
-    std::shared_ptr<InitializationEffectCalls> calls;
-};
-// FUNCTION: SONIC 0x440540 CharacterInitializationEffectDestruct
-void destroy_initialization_effect(TaskScheduler &, const TaskHandle &);
-// Shared by every character's initialization effect; its object/motion
-// executor body remains unrecovered.
-// STUB: SONIC 0x440560 CharacterInitializationEffectExecutor
-void run_initialization_effect(TaskScheduler &, const TaskHandle &);
 // STUB: SONIC 0x494860 SonicDestruct actor destruction remains unrecovered
 void destroy(TaskScheduler &, const TaskHandle &);
 // NOTSA: live EntityData1 fields SonicDisplay reads. The binding rejects an

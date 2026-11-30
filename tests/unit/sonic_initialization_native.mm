@@ -1,4 +1,5 @@
 #include "apps/native_gamma_actor_assets.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "apps/native_regular_texture_assets.hpp"
 #include "apps/native_sonic_animation_assets.hpp"
 #include "runtime/native_display.hpp"
@@ -187,21 +188,40 @@ struct FakeJiggleCalls final : sonic_model::JiggleCalls {
     sonic_model::JiggleTrig &trig() override { return trig_impl; }
     fidelity::Context &arithmetic() override { return arithmetic_context; }
 };
-struct FakeEffectCalls final : sonic_model::InitializationEffectCalls {
-    unsigned objects = 0, motions = 0;
-    sonic_model::EffectHandle sibling_object = 0, sibling_value = 0;
-    sonic_model::EffectHandle object_slot(unsigned index) override {
+struct FakeEffectCalls final : character_initialization_effect::Calls {
+    unsigned objects = 0, motions = 0, morphs = 0, face_updates = 0;
+    character_initialization_effect::Handle sibling_object = 0, sibling_value = 0;
+    bool present = true;
+    character_initialization_effect::EventFace event{};
+    character_initialization_effect::FaceTableRow row{};
+    const character_initialization_effect::FaceWork *stored_face = nullptr;
+    character_initialization_effect::Handle object_slot(unsigned index) override {
         ++objects;
         return 0x40 + index;
     }
-    sonic_model::EffectHandle motion_slot(unsigned) override {
+    character_initialization_effect::Handle motion_slot(unsigned) override {
         ++motions;
         return 0x90;
     }
-    void set_object_sibling(sonic_model::EffectHandle object,
-                            sonic_model::EffectHandle sibling) override {
+    void set_object_sibling(character_initialization_effect::Handle object,
+                            character_initialization_effect::Handle sibling) override {
         sibling_object = object;
         sibling_value = sibling;
+    }
+    bool player_present(unsigned) override { return present; }
+    void update_event_face(unsigned) override { ++face_updates; }
+    void store_player_face(unsigned,
+                           const character_initialization_effect::FaceWork *face) override {
+        stored_face = face;
+    }
+    character_initialization_effect::EventFace event_face(unsigned) override { return event; }
+    character_initialization_effect::FaceTableRow
+    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
+        return row;
+    }
+    void apply_face_morph(const character_initialization_effect::FaceWork &,
+                          character_initialization_effect::Handle) override {
+        ++morphs;
     }
 };
 
@@ -211,27 +231,108 @@ void check_jiggle_and_effect_bodies() {
     assert(scheduler.initialize_source_pool(arena, std::shared_ptr<void>{}));
 
     // SonicInitializationEffect: allocate the 32-byte block, copy the four
-    // identities, install the shared executor and the recovered destructor.
+    // face-work identities, install the shared executor and the destructor.
     {
         const auto created = scheduler.create_element(2, 3, nullptr);
         assert(created && created.task);
         const auto task = created.task;
         player_initialization::establish_zeroed_primary(scheduler, task);
         auto calls = std::make_shared<FakeEffectCalls>();
-        auto work = std::make_shared<sonic_model::EffectTaskWork>();
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
         work->calls = calls;
         task->auxiliary_native_work = work;
         sonic_model::initialize_effect(scheduler, task);
         assert(work->allocation && task->motion_work == work->allocation);
         assert(calls->objects == 3 && calls->motions == 1);
-        assert(work->state.object == 0x6d && work->state.object_sibling == 0x6e &&
-               work->state.object_extra == 0x6f && work->state.motion == 0x90);
-        assert(task->exec == sonic_model::run_initialization_effect);
-        assert(task->destructor == sonic_model::destroy_initialization_effect);
-        work->state.variant = 7;
-        sonic_model::destroy_initialization_effect(scheduler, task);
+        assert(work->face.sibling_object == 0x6d && work->face.original_object == 0x6e &&
+               work->face.morphed_object == 0x6f && work->face.motion == 0x90);
+        assert(task->exec == character_initialization_effect::run);
+        assert(task->destructor == character_initialization_effect::destroy);
+        work->face.table = 7;
+        character_initialization_effect::destroy(scheduler, task);
         assert(calls->sibling_object == 0x6d && calls->sibling_value == 0x6e);
-        assert(work->state.variant == 0);
+        assert(work->face.table == 0);
+        assert(scheduler.free_task(task));
+    }
+
+    // CharacterInitializationEffectExecutor: an absent player frees the task;
+    // the reached Sonic-original object, and the event and table faced morphs
+    // advance by source mode.
+    {
+        const auto created = scheduler.create_element(2, 3, nullptr);
+        assert(created && created.task);
+        const auto task = created.task;
+        player_initialization::establish_zeroed_primary(scheduler, task);
+        player_initialization::bind_primary_view(task).player_index = 0;
+        auto calls = std::make_shared<FakeEffectCalls>();
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
+        work->calls = calls;
+        work->face.sibling_object = 0x45;
+        work->face.original_object = 0x46;
+        work->face.morphed_object = 0x47;
+        task->auxiliary_native_work = work;
+
+        calls->present = false;
+        character_initialization_effect::run(scheduler, task);
+        assert(calls->face_updates == 0 && calls->sibling_object == 0 &&
+               task->exec != character_initialization_effect::run);
+    }
+    {
+        const auto created = scheduler.create_element(2, 3, nullptr);
+        assert(created && created.task);
+        const auto task = created.task;
+        player_initialization::establish_zeroed_primary(scheduler, task);
+        player_initialization::bind_primary_view(task).player_index = 0;
+        auto calls = std::make_shared<FakeEffectCalls>();
+        auto work = std::make_shared<character_initialization_effect::TaskWork>();
+        work->calls = calls;
+        work->face.sibling_object = 0x45;
+        work->face.original_object = 0x46;
+        work->face.morphed_object = 0x47;
+        task->auxiliary_native_work = work;
+
+        // Mode zero stores playerwk.pfp and links the original object; an idle
+        // event face leaves mode one linked to the original object with no morph.
+        character_initialization_effect::run(scheduler, task);
+        assert(calls->face_updates == 1 && calls->stored_face == &work->face);
+        assert(calls->sibling_object == 0x45 && calls->sibling_value == 0x46);
+        assert(player_initialization::bind_primary_view(task).mode == 1);
+        assert(calls->morphs == 0);
+        character_initialization_effect::run(scheduler, task);
+        assert(calls->sibling_object == 0x45 && calls->sibling_value == 0x46);
+        assert(player_initialization::bind_primary_view(task).mode == 1);
+        assert(calls->morphs == 0);
+
+        // A face table starts at mode two, advances one quarter per tick and
+        // returns to mode two with the next row after the fourth advance.
+        player_initialization::bind_primary_view(task).mode = 0;
+        work->face.table = 0x100;
+        calls->row = {4, 2};
+        character_initialization_effect::run(scheduler, task);
+        auto view = player_initialization::bind_primary_view(task);
+        assert(view.mode == 3 && work->face.frame == 0.25f);
+        assert(work->face.last_face == 0 && work->face.face == 2);
+        assert(calls->morphs == 1 && calls->sibling_value == 0x47);
+        for (unsigned tick = 0; tick < 3; ++tick)
+            character_initialization_effect::run(scheduler, task);
+        const auto advanced = player_initialization::bind_primary_view(task);
+        assert(calls->morphs == 4 && work->face.frame == 1.0f);
+        assert(advanced.mode == 2 && work->face.table_point == 1);
+
+        // An event-requested face renders at frame / frame_count in mode four.
+        view.mode = 1;
+        calls->event = {1, 3, 5, 2};
+        character_initialization_effect::run(scheduler, task);
+        const auto morphed = player_initialization::bind_primary_view(task);
+        assert(morphed.mode == 4 && calls->morphs == 5);
+        assert(work->face.last_face == 1 && work->face.face == 3);
+        assert(work->face.frame == 0.4f && calls->sibling_value == 0x47);
+
+        work->face.table = 3;
+        calls->event = {};
+        view.mode = 1;
+        character_initialization_effect::run(scheduler, task);
+        assert(player_initialization::bind_primary_view(task).mode == 2);
         assert(scheduler.free_task(task));
     }
 

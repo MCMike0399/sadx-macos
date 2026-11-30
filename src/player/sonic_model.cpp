@@ -1,5 +1,6 @@
 #include "player/sonic_model.hpp"
 #include "engine/sprite_registry.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/player_initialization.hpp"
 #include "player/sonic_player.hpp"
 #include <stdexcept>
@@ -419,11 +420,6 @@ std::shared_ptr<JiggleTaskWork> jiggle_work(const TaskHandle &task) {
     return std::static_pointer_cast<JiggleTaskWork>(task->auxiliary_native_work);
 }
 
-std::shared_ptr<EffectTaskWork> effect_work(const TaskHandle &task) {
-    if (!task)
-        return {};
-    return std::static_pointer_cast<EffectTaskWork>(task->auxiliary_native_work);
-}
 } // namespace
 
 JiggleCoreResult advance_jiggle(JiggleWorkState &state, float vertical_speed, JiggleTrig &trig,
@@ -508,7 +504,7 @@ void destroy_jiggle(TaskScheduler &, const TaskHandle &task) {
 }
 
 void initialize_effect(TaskScheduler &scheduler, const TaskHandle &task) {
-    const auto work = effect_work(task);
+    const auto work = character_initialization_effect::task_work(task);
     if (!work || !work->calls)
         throw sonic::Unavailable("sonic_initialization_effect_work");
     auto &calls = *work->calls;
@@ -517,7 +513,8 @@ void initialize_effect(TaskScheduler &scheduler, const TaskHandle &task) {
         throw sonic::Unavailable("sonic_initialization_effect_arena");
     // The source CAlloc(1, 0x20) block becomes the task motion work. A null
     // result returns without installing the executor callbacks.
-    const auto allocation = sprite_registry::allocate_zeroed(*arena, 1, sizeof(EffectWorkState));
+    const auto allocation = sprite_registry::allocate_zeroed(
+        *arena, 1, sizeof(character_initialization_effect::FaceWork));
     if (!allocation) {
         if (allocation.failure != TaskWorkFailure::Exhausted)
             throw std::runtime_error("sonic_initialization_effect_allocation");
@@ -525,27 +522,12 @@ void initialize_effect(TaskScheduler &scheduler, const TaskHandle &task) {
     }
     task->motion_work = allocation.work;
     work->allocation = allocation.work;
-    work->state = EffectWorkState{};
-    work->state.object = calls.object_slot(45);
-    work->state.object_sibling = calls.object_slot(46);
-    work->state.object_extra = calls.object_slot(47);
-    work->state.motion = calls.motion_slot(0);
-    task->exec = run_initialization_effect;
-    task->destructor = destroy_initialization_effect;
-}
-
-void destroy_initialization_effect(TaskScheduler &, const TaskHandle &task) {
-    const auto work = effect_work(task);
-    // The source returns for a null motion work or a null first object.
-    if (!work || !work->calls || work->state.object == 0)
-        return;
-    work->calls->set_object_sibling(work->state.object, work->state.object_sibling);
-    work->state.variant = 0;
-}
-
-void run_initialization_effect(TaskScheduler &, const TaskHandle &) {
-    // Shared by every character's initialization effect; its object/motion
-    // executor body is a separate recovery.
-    throw sonic::Unavailable("sonic_initialization_effect_main");
+    work->face = {};
+    work->face.sibling_object = calls.object_slot(45);
+    work->face.original_object = calls.object_slot(46);
+    work->face.morphed_object = calls.object_slot(47);
+    work->face.motion = calls.motion_slot(0);
+    task->exec = character_initialization_effect::run;
+    task->destructor = character_initialization_effect::destroy;
 }
 } // namespace sadx::sonic_model

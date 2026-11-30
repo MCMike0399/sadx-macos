@@ -29,7 +29,7 @@ struct Player {
 inline Player player(PlayerPhysicsState &state) {
     auto &[motion, alignment, effect, normal, attributes, shadow_attributes, contact, scratch,
            previous_attributes, path_distance, held, equipment, island, animation_mode, join_mode,
-           shadow_scale, item_flags, no_control_timer, moving, land_object, flags, timer,
+           shadow_scale, item_flags, no_control_timer, moving, player_face, land_object, flags, timer,
            requested_animation, current_animation, previous_animation, charge, release_timer,
            release_phase, jump_timer, idle_timer, animation, breath_timer, shadow_top_y,
            shadow_prior_attributes, shadow_angle_x, shadow_angle_z, shadow_attributes_bottom,

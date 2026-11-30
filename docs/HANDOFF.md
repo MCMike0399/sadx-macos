@@ -1514,3 +1514,17 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: the boundary run passes with exit 1, frame 1332, stop native_miles_auxiliary_b_task, title hash c7d02f64 and semantic state passed. Provenance, readability, layers, profile patches and global owners report no problems.
 * Limits: the exec itself is not reached in the frontier run because the list-1 Amy direct-ahead stub stops the frame first; the char-bubble unit covers the reachable first-tick path. The Miles a/b and Knuckles auxiliary stubs are the next stops in source order.
 * Next: the Miles auxiliary a/b tasks, then the Knuckles auxiliary task, to let the list-2 CharBubble exec reach its chain-update stop.
+
+### 2026-11-29 — Sonic initialization effect slots and shared executor (J, no gate)
+
+* Outcome: the Sonic initialization effect's object and motion identities are imported and its shared executor now runs in unit proof; the connected CharacterSelect frontier still exits 1 at frame 1332 on the title hash, stop native_player_auxiliary_initializer. No CharacterSelect frame is presented.
+* Changed: SONIC_OBJECTS slots 45/46/47 and SONIC_MOTIONS[0] append after every existing Sonic declaration, so the 2949-record prefix digest 58541b2d, the Sonic Stand action and the slot 55 identity stay unchanged. The canonical pack is 3560 records and 938320 bytes, digest 4f418b21.
+* Changed: the selection pack gains MorphTracks and MorphKeys records for the NJS_MKEY_P shape keys; CharacterPack validates the shape motion graph and the Sonic loader types the four effect identities.
+* Changed: CharacterInitializationEffectExecutor 0x440560 and its destructor 0x440540 move into the shared player/character_initialization_effect owner, typed from PL_FACE. Modes zero to four store playerwk pfp, swap the sibling/original/morphed object links, advance a FACETBL row or an eventwk.face frame, and free when the player is absent.
+* Asm correction: the executor issues no draw call; the scene display draws the linked object. The event face update 0x418860, the character face table row and the face morph walk 0x4404d0 with BigMorphVertices 0x4385b0 are named seams.
+* Verified: make -j10 build/sadx-native exits 0. sonic-initialization-native drives absent-player free, mode zero and one idle, the table frame advance and the event face mode. sonic-model-native, sonic-animation-integration, native-editor-binding, selection-pack-append, selection-character-pack, native-character-selection-assets and the Gamma, Big, Amy, Miles and Knuckles asset and display units exit 0.
+* Verified: test_sonic_actor_resources has nine tests, test_gamma_actor_resources fourteen, test_private_native_assets eighteen and test_selection_actions_import ten, all passing. oracle-sonic-jiggle is the unchanged partial with values matching and 887 flag mismatches.
+* Verified: provenance, readability, layers, profile patches, constexpr tables and global owners exit 0. The frontier result is exit 1, frame 1332, stop native_player_auxiliary_initializer, title c7d02f64, semantic state passed.
+* Packs: canonical 3560 records, 938320 bytes, digest 4f418b21; display append 4423 records, 1120990 bytes, digest fdd8a800; private pack 1120990 bytes with the same canonical prefix.
+* Limits: the connected preview does not reach the effect; the event face, table row and morph seams remain. No gate was run and nothing was pushed.
+* Next: recover the event face update and the face morph blend, then the CharBubble auxiliary initializer that stops the connected frame.

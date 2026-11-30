@@ -2,6 +2,7 @@
 #include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
 #include "player/animation/animation_native_access.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
 #include "player/ground_acceleration.hpp"
@@ -204,36 +205,88 @@ class JiggleServices final : public sonic_model::JiggleCalls {
     std::unique_ptr<NinjaMath> math_;
     Trig trig_{math_};
 };
-// NOTSA: the imported object/motion declarations and sibling store for the
-// initialization effect. The effect object slots are not imported yet, so each
-// lookup reports its own missing boundary.
-class EffectServices final : public sonic_model::InitializationEffectCalls {
+// NOTSA: the imported face-work declarations and the live player/scene owners for
+// the shared CharacterInitializationEffect callbacks. Face request and morph
+// branches remain named seams; the reached Sonic path only swaps object links.
+class EffectServices final : public character_initialization_effect::Calls {
   public:
-    EffectServices(native::SonicModelAssets *model, character_pack::SceneState *scene)
-        : model_(model), scene_(scene) {}
-    sonic_model::EffectHandle object_slot(unsigned index) override {
+    EffectServices(native::PlayerSystem &players, TaskScheduler &scheduler,
+                   native::SonicModelAssets *model, character_pack::SceneState *scene)
+        : players_(players), scheduler_(scheduler), model_(model), scene_(scene) {}
+    character_initialization_effect::Handle object_slot(unsigned index) override {
         if (!model_)
-            missing("sonic_initialization_effect_model");
-        const auto slot = model_->common_slot(index);
-        if (!slot) {
-            const auto boundary =
-                "sonic_initialization_effect_object_slot_" + std::to_string(index);
-            throw Unavailable(boundary.c_str());
-        }
-        return *slot;
+            missing("character_initialization_effect_model");
+        if (index < kFirstEffectSlot || index > kLastEffectSlot)
+            missing("character_initialization_effect_object_slot");
+        return model_->effect_object(index - kFirstEffectSlot);
     }
-    sonic_model::EffectHandle motion_slot(unsigned index) override {
-        const auto boundary = "sonic_initialization_effect_motion_slot_" + std::to_string(index);
-        throw Unavailable(boundary.c_str());
+    character_initialization_effect::Handle motion_slot(unsigned index) override {
+        if (!model_)
+            missing("character_initialization_effect_model");
+        if (index != 0)
+            missing("character_initialization_effect_motion_slot");
+        return model_->effect_motion();
     }
-    void set_object_sibling(sonic_model::EffectHandle object,
-                            sonic_model::EffectHandle sibling) override {
+    void set_object_sibling(character_initialization_effect::Handle object,
+                            character_initialization_effect::Handle sibling) override {
         if (!scene_)
-            missing("sonic_initialization_effect_scene");
+            missing("character_initialization_effect_scene");
         scene_->objects.object(object).sibling = sibling;
+    }
+    bool player_present(unsigned index) override {
+        auto &registry = players_.registry;
+        return index < registry.primary.size() && registry.primary[index] != nullptr;
+    }
+    void update_event_face(unsigned) override {
+        missing("character_initialization_effect_event_face_update");
+    }
+    void store_player_face(unsigned index,
+                           const character_initialization_effect::FaceWork *face) override {
+        auto &registry = players_.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("character_initialization_effect_player");
+        auto &player = registry.players[index];
+        if (!player->physics)
+            missing("character_initialization_effect_player_physics");
+        player->physics->face_work = face;
+    }
+    character_initialization_effect::EventFace event_face(unsigned index) override {
+        auto &registry = players_.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("character_initialization_effect_player");
+        auto &player = registry.players[index];
+        const auto arena = scheduler_.work_arena();
+        if (!arena || !player->allocation)
+            missing("character_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, player->allocation);
+        if (!event)
+            missing("character_initialization_effect_event_work");
+        std::array<std::uint8_t, 6> bytes{};
+        if (!arena->read(event, kEventFaceOffset, bytes.data(), bytes.size()))
+            missing("character_initialization_effect_event_face");
+        character_initialization_effect::EventFace face;
+        face.last_face = bytes[0];
+        face.face = bytes[1];
+        face.frame_count = static_cast<std::int16_t>(
+            static_cast<std::uint16_t>(bytes[2] | (bytes[3] << 8)));
+        face.frame = static_cast<std::int16_t>(
+            static_cast<std::uint16_t>(bytes[4] | (bytes[5] << 8)));
+        return face;
+    }
+    character_initialization_effect::FaceTableRow
+    face_table_row(character_initialization_effect::Handle, std::uint8_t) override {
+        missing("character_initialization_effect_face_table");
+    }
+    void apply_face_morph(const character_initialization_effect::FaceWork &,
+                          character_initialization_effect::Handle) override {
+        missing("character_initialization_effect_face_morph");
     }
 
   private:
+    static constexpr unsigned kFirstEffectSlot = 45, kLastEffectSlot = 47;
+    static constexpr std::uint32_t kEventFaceOffset = 0x5c;
+    native::PlayerSystem &players_;
+    TaskScheduler &scheduler_;
     native::SonicModelAssets *model_;
     character_pack::SceneState *scene_;
 };
@@ -912,9 +965,10 @@ struct Binding {
             // motion field and the 64-byte jiggle spring work in its own motion
             // work; both typed owners borrow session services, never the Context.
             if (flags == 2) {
-                auto work = std::make_shared<sonic_model::EffectTaskWork>();
-                work->calls =
-                    std::make_shared<EffectServices>(binding.context.model, binding.context.scene);
+                auto work = std::make_shared<character_initialization_effect::TaskWork>();
+                work->calls = std::make_shared<EffectServices>(
+                    binding.context.players, binding.scheduler(), binding.context.model,
+                    binding.context.scene);
                 task->auxiliary_native_work = std::move(work);
             } else {
                 auto work = std::make_shared<sonic_model::JiggleTaskWork>();
