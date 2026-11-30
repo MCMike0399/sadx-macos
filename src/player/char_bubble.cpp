@@ -200,7 +200,8 @@ void update(TaskScheduler &scheduler, const TaskHandle &task, Services &services
     auto head = arena->reference(task->primary_work, kListOffset);
     if (!head)
         throw Error(Boundary::ListHead);
-    // The empty-list walk reaches the source wait increment. A non-empty list
+    // The source computes the bubble anchor before this check; its outputs feed
+    // only the node body, so an empty list returns without it. A non-empty list
     // enters the inline node body, which scales the node velocity by an
     // uninitialised caller stack slot (no store to that slot exists in the
     // main callback) after the anchor transform; both remain a named stop.
