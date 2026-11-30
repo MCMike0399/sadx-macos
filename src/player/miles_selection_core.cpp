@@ -83,6 +83,7 @@ enum class Mode : std::uint8_t { // MD_MILES, SADXEnumsNew.h names
     Initialize = 0,  // MD_MILES_INIT
     Stand = 1,       // MD_MILES_STND
     Walk = 2,        // MD_MILES_WALK
+    Fall = 10,       // MD_MILES_FALL
     Slide = 17,      // MD_MILES_SLID
     CnadeStart = 63, // MD_MILES_CNADE_START
     Kill = 60,       // MD_MILES_KILL
@@ -591,6 +592,18 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
     }
 }
 
+// The reached MD_MILES_FALL body shares BigTheCat's and Amy's fall composition:
+// the six callees run in source order and each leaf keeps its own owner boundary.
+void fall_mode(Context &context, Primary task, const TaskWorkHandle &motion,
+               const Player &player) {
+    reset_angle(context, task, motion, player);
+    if (reset_acceleration_air(context, task, motion, player) == 0)
+        get_acceleration_air(context, task, motion, player);
+    get_speed(context, task, motion, player);
+    (void)set_position(context, task, motion, player);
+    reset_position(context, task, motion, player);
+}
+
 void run(Context &context, const TaskHandle &object) {
     const auto motion = object->motion_work;
     auto player = player_for_motion(context, motion);
@@ -609,6 +622,9 @@ void run(Context &context, const TaskHandle &object) {
         (void)set_position(context, task, motion, player);
         reset_position(context, task, motion, player);
         stand_tail(context, motion);
+        break;
+    case Mode::Fall:
+        fall_mode(context, task, motion, player);
         break;
     default:
         unrecovered_mode(context, task.mode);

@@ -115,6 +115,13 @@ void get_speed(Context &, Primary, const TaskWorkHandle &, const Player &);
 std::int32_t set_position(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: native/reference binding to the canonical PResetPosition owner.
 void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: native/reference binding to the canonical PResetAngle owner.
+void reset_angle(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: PResetAccelerationAir's reached zero guard; the positive-island body
+// stays a named seam.
+std::int32_t reset_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: PGetAccelerationAir through the shared air-acceleration owner.
+void get_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: the reached display prefix checks the view through the shared owner.
 bool check_view(Context &, Primary, float radius);
 // NOTSA: marks an unrecovered source mode body; must fail loudly.
@@ -217,7 +224,7 @@ std::int16_t stage(Context &);
 void initialize_auxiliary_a(Context &, std::uint8_t index);
 // FUNCTION: SONIC 0x4614b0 MilesInitializeAuxiliaryB
 void initialize_auxiliary_b(Context &, std::uint8_t index);
-// STUB: SONIC 0x459bf0 FUN_00459bf0
+// FUNCTION: SONIC 0x459bf0 FUN_00459bf0
 void stand_tail(Context &, const TaskWorkHandle &);
 // NOTSA: the source center update is recovered in the Sonic player owner; the
 // Miles binding stays a named boundary until that path is wired.
@@ -239,7 +246,7 @@ void destroy(Context &, const TaskHandle &);
 // index byte into each created child's primary work, as the source does.
 TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::uint8_t index);
 
-// STUB: SONIC 0x461700 MilesTalesPrower mode 0, mode 1 and common tail recovered; other modes unresolved
+// STUB: SONIC 0x461700 MilesTalesPrower mode 0, mode 1, mode 10 and common tail recovered; other modes unresolved
 void run(Context &, const TaskHandle &);
 
 // NOTSA: both auxiliary children allocate the same 0x88 source work block. The

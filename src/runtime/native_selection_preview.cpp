@@ -294,8 +294,34 @@ void TitleScene::exec_selection_miles(TaskScheduler &scheduler, const TaskHandle
     context.frame_mode = &scene.session_.frame_mode();
     context.collision_entries = &scene.session_.collision_entries_;
     context.held_buttons = scene.input_.pad_held;
+    context.jump_buttons = scene.input_.jump_mask;
     context.attack_buttons = scene.input_.action_mask;
     context.grab_buttons = scene.input_.grab_mask;
+    // NOTSA: one borrowed GetAnalog view over the same session input, stage and
+    // player-number owners for the shared ground leaf.
+    PlayerInputRuntime miles_input_runtime;
+    miles_input_runtime.stage = scene.session_.stage_;
+    miles_input_runtime.act = scene.session_.act_;
+    miles_input_runtime.current_character = scene.session_.bootstrap_.player_number;
+    if (scene.input_.normalized_input) {
+        for (std::size_t slot = 0; slot < miles_input_runtime.normalized.size(); ++slot) {
+            const auto &source = (*scene.input_.normalized_input)[slot];
+            miles_input_runtime.normalized[slot] =
+                NormalizedPlayerInput{source.angle, source.magnitude};
+        }
+    }
+    const auto &miles_players = scene.session_.players_.registry.players;
+    for (std::size_t slot = 0;
+         slot < miles_input_runtime.no_control_timer.size() && slot < miles_players.size();
+         ++slot) {
+        const auto &player = miles_players[slot];
+        if (player && player->physics) {
+            if (const auto timer = player_no_control_timer(*player->physics))
+                miles_input_runtime.no_control_timer[slot] =
+                    static_cast<std::uint16_t>(*timer);
+        }
+    }
+    context.input_runtime = &miles_input_runtime;
     context.display_palette = [&scene](std::int32_t value) {
         PreviewServices(scene).select_palette(value);
     };

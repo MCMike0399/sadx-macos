@@ -17,6 +17,10 @@ CONSTRUCTOR = 0x7d2370
 CONSTRUCTED_MOTION = 0x9c1fc0
 COLLISION_ADDRESS = 0x91a9e8
 COLLISION_BYTES = 5 * 48
+# The fall transition stores MD_MILES_FALL and request 0x13 (19). Recipe and
+# declaration indices are different spaces; miles_declarations.recipes proves
+# the mapping from the sentinel fold of the Miles action initializer.
+FALL_RECIPE = 19
 # The recovered common tail mutates these object rows and the model words of
 # rows 62/63; the weld patch rewrites join rows 8, 9, 20 and 21.
 TAIL_OBJECT_ROWS = (28, 31, 48, 51, 62, 63)
@@ -85,8 +89,30 @@ def append_miles(dll, exe, importer, actions):
     _, stand_frames, stand_channels, stand_interpolation = dll.unpack('<IIHH', stand_motion)
     stand_count = importer.animated_objects(stand_object)
     initial = importer.action(declarations[stand_declaration])
-    # Only the request-0 payload is appended. Every other declaration keeps an
-    # explicit unavailable boundary instead of a guessed payload.
+    # Import the fall request 0x13 (recipe 19) before the declaration table is
+    # rebuilt, so its declaration binds. A constructed or unknown marker stays a
+    # producer-proved-but-unavailable boundary, never an invented payload.
+    fall_declaration = rows[FALL_RECIPE]['declaration']
+    if not isinstance(fall_declaration, int):
+        raise ValueError('Miles fall recipe has no declaration')
+    fall_address = declarations[fall_declaration]
+    fall_root, fall_motion = dll.unpack('<II', fall_address)
+    _, fall_frames, fall_channels, fall_interpolation = dll.unpack('<IIHH', fall_motion)
+    fall_object_count = importer.animated_objects(fall_root)
+    pre_fall_records = list(importer.records)
+    fall_identity = importer.action(fall_address)
+    if importer.records[:len(pre_fall_records)] != pre_fall_records:
+        raise ValueError('Miles fall append changed an existing Miles record')
+    fall_closure = {'recipe': FALL_RECIPE, 'declaration': fall_declaration,
+        'declaration_marker': rows[FALL_RECIPE]['declaration_marker'],
+        'source_action': hex(fall_address), 'source_object': hex(fall_root),
+        'source_motion': hex(fall_motion), 'object_count': fall_object_count,
+        'frames': fall_frames, 'channels': fall_channels,
+        'interpolation': fall_interpolation, 'action': fall_identity,
+        'round_trip_exact': True,
+        'weld_rows': 'recipe 19 shares the 30 Miles weld rows imported once above'}
+    # Every declaration now reflects the reached closures: Stand (request 0) and
+    # the fall recipe 19 payload. The rest keep explicit unavailable boundaries.
     declaration_metadata = []
     for index, address in enumerate(declarations):
         identity = importer.ids.get(('action', address, 1)) if address else None
@@ -222,6 +248,7 @@ def append_miles(dll, exe, importer, actions):
         'initial_animation_action': initial,
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
+        'fall_closure': fall_closure,
         'sibling_objects': sibling_objects, 'tail_models': tail_models,
         'interpolation_objects': interpolation_objects,
         'fade_objects': fade_objects, 'fade_branch_objects': fade_branch_objects,
@@ -242,6 +269,7 @@ def append_miles(dll, exe, importer, actions):
                   'motion': hex(stand_motion), 'object_count': stand_count,
                   'frames': stand_frames, 'channels': stand_channels,
                   'interpolation': stand_interpolation},
+        'fall_closure': fall_closure,
         'constructed_action': construction,
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
@@ -252,7 +280,7 @@ def append_miles(dll, exe, importer, actions):
             {'name': 'MilesDirectAheadModelsB', 'source_address': '0x7c6d60',
              'rows': [7, 10, 11], 'objects': direct_ahead_objects_b,
              'bytes': direct_code_b.hex()}],
-        'limits': ['Only reached request0 action payload is appended; complete136 recipes retain explicit unavailable boundaries.',
+        'limits': ['Only the reached request0 and fall request0x13 action payloads are appended; the other recipes retain explicit unavailable boundaries.',
                    'Recipe89 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',
                    'Interpolation rows 14/15 and fade rows 16/17 are imported; the 0x45d9d0 morph callees stay shared engine seams.',

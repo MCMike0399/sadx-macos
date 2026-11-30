@@ -273,10 +273,14 @@ struct Context {
     // Source land-candidate count. Zero is the empty table; a positive count
     // still takes the unrecovered shadow land walk.
     std::int16_t land_candidate_count = 0;
-    // NOTSA: borrowed engine-pad held word and the source attack/grab masks.
+    // NOTSA: borrowed engine-pad held word and the source jump/attack/grab masks.
     std::function<std::uint32_t(std::uint8_t)> held_buttons = {};
+    std::function<std::uint32_t()> jump_buttons = {};
     std::function<std::uint32_t()> attack_buttons = {};
     std::function<std::uint32_t()> grab_buttons = {};
+    // NOTSA: borrowed GetAnalog view over the same session input, stage and
+    // player-number owners; no second normalized-input state.
+    const PlayerInputRuntime *input_runtime = nullptr;
     // NOTSA: borrowed palette operation uses the Session lighting/time owners.
     std::function<void(std::int32_t)> display_palette = {};
     // Borrowed source InstanceMatrices for CalcMMMatrix output and GetMMMatrix reads.

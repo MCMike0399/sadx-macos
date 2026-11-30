@@ -1788,3 +1788,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/knuckles-frame2-frontier.json; the Knuckles actor is mode 9 with position y -0.08 and the stop is Miles frame two. The boundary check's pinned outgoing-title hash is the older c7d02f64, so that image assertion does not pass on the advancing crossfade; the stop, frame, exit and semantic state are the observed facts.
 * Limits: no full gate, push or judge-manifest edit. The mode-nine update_action_state body and every other kNextAction sub-mode stay named seams; they are not reached on frame 1333.
 * Next: recover Miles' frame-two stand chain, then the remaining actor stops.
+
+### 2026-11-30 — Miles frame-two stand chain, fall body and recipe import (J/R/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_miles_check_next_action to the next actor's stop sonic_controls, still exit 1 at frame 1333 with semantic state passing and title-frame hash e1a19967; no CharacterSelect frame is presented.
+* Changed: MilesCheckNextAction runs the event move/path prefix and the kNextAction gate; check-damage takes the task-id-two guard; MilesCheckJump takes the disable-control and jump-mask guards; GetAnalog composes the canonical input owner over the same borrowed runtime.
+* Transition: the frame-1333 Miles task status is zero, so MilesCheckFall fires and stores MD_MILES_FALL and request 0x13. MD_MILES_FALL runs PResetAngle, the conditional air-reset pair, PGetSpeed, PSetPosition and PResetPosition over the shared ground owners, then the common tail.
+* Mode one: the ground rotation, acceleration, speed, position and reset leaves and the 0x459bf0 tail over the shared player ground owners. The tail gates on the source attenuation constants 0x11c7 and 0x2000; its slope-aim and stand-request/voice branches stay named seams.
+* Import: append-only Miles recipe 19 (fall request 0x13, declaration 13, marker 0x500000d0); the canonical pack prefix stays byte-identical (67144379) and the other recipes keep explicit unavailable boundaries.
+* Verified: make -j10 build/sadx-native exits 0. native-miles-assets keeps 102 draws and 10557 vertices, and player-underwater, character-shadow and view-check exit 0. Readability, layers, profile patches, constexpr tables, global owners and hygiene exit 0. Provenance exits 1 with only the pre-existing amy-rose inventory gap, the guest 0x3b22dc0/1 overlap and the missing native-counterparts file.
+* Frontier: build/miles-frame2-frontier.json; the actor states show Miles at id 1, player index 1, character 2 and status 0. The boundary check's pinned outgoing-title hash is the older c7d02f64, so that image assertion does not pass on the advancing crossfade; the stop, frame, exit and semantic state are the observed facts.
+* Limits: no full gate, push or judge-manifest edit. The next-action sub-mode jump table, the fall soft-landing/held branches and the stand tail's unreached callees remain named seams.
+* Next: recover Sonic's frame-two controls body, then the remaining actor stops.
