@@ -105,7 +105,7 @@ void scatter_rings(Context &, std::uint8_t index);
 // The stand chain stops at the first nonzero transition. Its preview-zero
 // branches are recovered where an existing native owner proves them; the
 // transition bodies stay seams.
-// STUB: SONIC 0x487810 AmyCheckNextAction
+// FUNCTION: SONIC 0x487810 AmyCheckNextAction
 bool check_next_action(Context &, Primary, const Player &, const TaskWorkHandle &motion);
 // STUB: SONIC 0x485730 AmyCheckFall
 bool check_fall(Context &, Primary, const Player &, const TaskWorkHandle &motion);

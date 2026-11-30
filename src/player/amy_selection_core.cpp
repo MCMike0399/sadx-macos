@@ -18,6 +18,7 @@ enum class Mode : std::uint8_t { // MD_AMY, New.h names not established
     Stand = 1,                   // MD_AMY_STND
     Walk = 2,                    // MD_AMY_WALK
     Fall = 8,                    // MD_AMY_FALL
+    Plon = 13,                   // MD_AMY_PLON
     Slash = 47,                  // '/' source mode
     Cart = 50,                   // '2' source mode
     Edit = 53                    // '5' source mode forced by CheckEditMode
@@ -509,6 +510,10 @@ void run(Context &context, const TaskHandle &object) {
         break;
     case Mode::Fall:
         fall_mode(context, task, motion, player);
+        break;
+    case Mode::Plon:
+        // The source mode dispatch sends MD_AMY_PLON straight to the shared
+        // common tail, so it has no ground-sequence body of its own.
         break;
     default:
         unrecovered_mode(context, task.mode);

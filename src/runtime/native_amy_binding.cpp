@@ -385,12 +385,33 @@ void hurt_reaction(Context &, Primary, const Player &) {
 }
 void scatter_rings(Context &, std::uint8_t) { missing("native_amy_scatter_rings"); }
 // NOTSA: AmyCheckNextAction. The recovered event-action prefix guards on the
-// idle move mode and an active path link; the kNextAction flag selects the
-// sub-mode table, which stays a named seam. The preview event work is idle.
-bool check_next_action(Context &context, Primary task, const Player &, const TaskWorkHandle &) {
+// idle move mode and an active path link; the kNextAction flag selects a
+// sub-mode through the source's two-level table. Only the reached sub-mode and
+// the shared no-op entry are recovered; the rest stay named seams.
+bool check_next_action(Context &context, Primary task, const Player &player,
+                       const TaskWorkHandle &) {
     constexpr std::uint16_t kNextAction = 0x1000;
     constexpr std::uint16_t kEventRetainedFlags = 0xdaff; // byte taskwk+5 & 0xda
     constexpr std::uint8_t kEventMode = 0x2d;
+    // Source taskwk+1 is a signed sub-mode byte; the entry prefix rejects
+    // anything outside 1..50 before indexing the byte table.
+    constexpr std::int8_t kFirstSubmode = 1, kLastSubmode = 50;
+    // The reached sub-mode 12 stores MD_AMY_PLON and request zero, clears the
+    // task pitch/roll and both speed owners, then takes the shared return-1
+    // tail.
+    constexpr std::uint8_t kPlonMode = 0x0d;
+    constexpr std::uint16_t kTransitionStatus = 0x100;
+    constexpr std::uint16_t kTransitionClear = 0x500; // the 0x100 and 0x400 pair
+    constexpr std::uint16_t kPlonRetained = 0x2000;
+    // The source's 50 sub-mode bytes index a 24-entry jump table. Entry 7 is
+    // the reached PLON store; entry 23 is the shared "return zero" target.
+    // Other entries name unrecovered transition bodies.
+    constexpr std::array<std::uint8_t, 50> kSubmodeEntry{
+        0x00, 0x17, 0x01, 0x02, 0x17, 0x03, 0x04, 0x01, 0x05, 0x17,
+        0x06, 0x07, 0x17, 0x17, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d,
+        0x0e, 0x0f, 0x17, 0x10, 0x17, 0x11, 0x17, 0x17, 0x17, 0x17,
+        0x12, 0x17, 0x13, 0x17, 0x17, 0x17, 0x14, 0x17, 0x15, 0x17,
+        0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x16};
     auto &memory = arena(context);
     const auto primary_work = context.task->primary_work;
     std::uint8_t move = 0;
@@ -414,7 +435,32 @@ bool check_next_action(Context &context, Primary task, const Player &, const Tas
     }
     if ((task.status & kNextAction) == 0)
         return false;
-    missing("native_amy_check_next_action_submode");
+    if (!context.task || !context.task->primary_state)
+        missing("native_amy_check_next_action_submode_state");
+    const auto stored = player_initialization::secondary_mode(*context.task->primary_state);
+    if (!stored)
+        missing("native_amy_check_next_action_submode_state");
+    const auto submode = static_cast<std::int8_t>(*stored);
+    if (submode < kFirstSubmode || submode > kLastSubmode)
+        return false;
+    switch (kSubmodeEntry[static_cast<std::size_t>(submode - kFirstSubmode)]) {
+    case 7: // sub-mode 12
+        if (!player || !player->motion)
+            missing("native_amy_check_next_action_motion");
+        task.mode = kPlonMode;
+        requested_animation(context, player) = 0;
+        task.rotation[0] = 0;
+        task.rotation[2] = 0;
+        clear_speed(&player->motion->motion, &physics(player).motion);
+        if ((task.status & kTransitionStatus) != 0)
+            task.status = static_cast<std::uint16_t>(task.status & ~kTransitionClear);
+        task.status = static_cast<std::uint16_t>(task.status & ~kPlonRetained);
+        return true;
+    case 23: // shared no-op entry
+        return false;
+    default:
+        missing("native_amy_check_next_action_submode");
+    }
 }
 // NOTSA: AmyCheckFall. The low status bits select the fall/landing branches;
 // the reached preview has them clear and stores MD_AMY_FALL plus request 0x12.

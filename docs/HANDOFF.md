@@ -1904,3 +1904,14 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/big-plon-frontier/result.json is exit 1, frame 1334, stop native_amy_check_next_action_submode, screenshot c86ac042, semantic state passed.
 * Limits: no full gate, push or judge edit. The held-PLON transition and every other Big mode stay named seams. Amy's sub-mode stop is the next frame boundary.
 * Next: recover AmyCheckNextAction's sub-mode body.
+
+### 2026-11-30 — Amy next-action sub-mode and MD_AMY_PLON dispatch (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_amy_check_next_action_submode to native_amy_display_event_model, still exit 1 at frame 1334 with semantic state passing and screenshot c86ac042; no CharacterSelect frame is presented.
+* Mapping: AmyCheckNextAction 0x487810 reads the signed task byte +1, rejects anything outside 1..50, then maps the 50-byte table at 0x487c34 into the 24-entry jump table at 0x487bd4. The preview stores sub-mode 12, selecting entry 7 at 0x487918.
+* Changed: the reached entry stores MD_AMY_PLON 0x0d and request zero, clears the task pitch/roll and both speed owners, and takes the tail at 0x487a6e (clears the 0x500 pair when 0x100 is set, then 0x2000). The shared no-op entry returns zero; other entries stay seams.
+* Dispatch: AmyRose 0x48abf0 dispatches at 0x48aca0 through 0x48b5b8; entry 0x0d is the shared common tail 0x48b4f0, so MD_AMY_PLON has no ground body. run() now routes mode 13 to the common tail.
+* Verified: make -j10 build/sadx-native exits 0. native-amy-assets (80 declarations), player-underwater and character-shadow exit 0. Readability, layers and profile patches exit 0; provenance exits 1 with only the inherited amy-rose inventory gap and guest 0x3b22dc0/1 overlap.
+* Frontier: build/amy-next-action-frontier/result.json is exit 1, frame 1334, stop native_amy_display_event_model, screenshot c86ac042, semantic state passed; Amy is mode 13, Big and Gamma are mode 14. The harness pins the older title hash c7d02f64, so the image assertion does not pass.
+* Limits: no full gate, push or judge edit. AmyDisplay's event-model branch (the new stop), every other sub-mode and the next-tick mode-13 action update stay named seams. Request zero reuses the imported Stand action.
+* Next: recover Amy's display event-model branch.
