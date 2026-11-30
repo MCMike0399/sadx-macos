@@ -49,6 +49,11 @@ int main(int argc, char **argv) {
             require(assets.joins.size() == 17 && assets.joins[0].vertex_pairs != 0 &&
                         assets.join_pairs[0].size() == 12 && assets.joins[16].object == 0,
                     "weld rows and pair arrays bind");
+            for (const auto object : assets.direct_ahead_objects) {
+                require(object != 0 &&
+                            pack.record(object).kind == character_pack::ResourceKind::Object,
+                        "direct-ahead object identities bind");
+            }
             require(assets.collision_info.size() == 3, "three collision records");
             const auto stand = pack.resolve(assets.stand);
             const auto motion = pack.motion(stand.motion);

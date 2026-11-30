@@ -19,6 +19,9 @@ COLLISION_ADDRESS = 0x91c810
 COLLISION_BYTES = 144
 # The common tail selects one of AMY_OBJECTS rows 37/38 as row 36's sibling.
 TAIL_OBJECT_ROWS = (36, 37, 38)
+# Static initializer 0x7ccb70 copies these three rows for the direct-ahead task.
+DIRECT_AHEAD_ROWS = (26, 28, 27)
+DIRECT_AHEAD_INITIALIZER = 0x7ccb70
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -125,6 +128,15 @@ def append_amy(dll, exe, importer, actions):
     tail_objects = [{'index': index,
                      'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
                     for index in TAIL_OBJECT_ROWS]
+    direct_initializer = (b'\xa1' + struct.pack('<I', 0x38f6e70) +
+                          b'\x8b\x48\x68\x89\x0d' + struct.pack('<I', 0x3c546c4) +
+                          b'\x8b\x50\x70\x89\x15' + struct.pack('<I', 0x3c546c8) +
+                          b'\x8b\x40\x6c\xa3' + struct.pack('<I', 0x3c546cc) + b'\xc3')
+    if exe.read(DIRECT_AHEAD_INITIALIZER, len(direct_initializer)) != direct_initializer:
+        raise ValueError('Amy direct-ahead initializer byte proof changed at 0x7ccb70')
+    direct_ahead_objects = [{'index': index,
+                             'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
+                            for index in DIRECT_AHEAD_ROWS]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -137,6 +149,7 @@ def append_amy(dll, exe, importer, actions):
         'initial_animation_action': initial,
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
+        'direct_ahead_objects': direct_ahead_objects,
         'collision_words': list(struct.unpack('<36I', collision)),
         'texture_character': 5}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -149,6 +162,11 @@ def append_amy(dll, exe, importer, actions):
                   'frames': stand_frames, 'channels': stand_channels,
                   'interpolation': stand_interpolation},
         'constructed_action': construction,
+        'direct_ahead_initializer': {'address': hex(DIRECT_AHEAD_INITIALIZER),
+                                     'rows': list(DIRECT_AHEAD_ROWS),
+                                     'bytes': exe.read(DIRECT_AHEAD_INITIALIZER,
+                                                       len(direct_initializer)).hex(),
+                                     'objects': direct_ahead_objects},
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
              'sha256': digest(collision), 'bytes': collision.hex()}],

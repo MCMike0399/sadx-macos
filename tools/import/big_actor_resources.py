@@ -18,6 +18,9 @@ CONSTRUCTOR = 0x7d2310
 CONSTRUCTED_MOTION = 0x9c08d0
 COLLISION_ADDRESS = 0x91c920
 COLLISION_BYTES = 144
+# Static initializer 0x7ce820 copies these three rows for the direct-ahead task.
+DIRECT_AHEAD_ROWS = (22, 23, 24)
+DIRECT_AHEAD_INITIALIZER = 0x7ce820
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -126,6 +129,15 @@ def append_big(dll, exe, importer, actions):
     equipment_models = [{'index': index,
                          'model': importer.model(dll.unpack('<I', models_table + 4 * index)[0])}
                         for index in range(2, 4)]
+    direct_initializer = (b'\xa1' + struct.pack('<I', 0x38f6e98) +
+                          b'\x8b\x48\x58\x89\x0d' + struct.pack('<I', 0x3c554f4) +
+                          b'\x8b\x50\x5c\x89\x15' + struct.pack('<I', 0x3c554f8) +
+                          b'\x8b\x40\x60\xa3' + struct.pack('<I', 0x3c554fc) + b'\xc3')
+    if exe.read(DIRECT_AHEAD_INITIALIZER, len(direct_initializer)) != direct_initializer:
+        raise ValueError('Big direct-ahead initializer byte proof changed at 0x7ce820')
+    direct_ahead_objects = [{'index': index,
+                             'object': importer.object(dll.unpack('<I', objects_table + 4 * index)[0])}
+                            for index in DIRECT_AHEAD_ROWS]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -139,6 +151,7 @@ def append_big(dll, exe, importer, actions):
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins,
         'equipment_objects': equipment_objects, 'equipment_models': equipment_models,
+        'direct_ahead_objects': direct_ahead_objects,
         'collision_words': list(struct.unpack('<36I', collision)),
         'texture_character': 7}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -151,6 +164,11 @@ def append_big(dll, exe, importer, actions):
                   'frames': stand_frames, 'channels': stand_channels,
                   'interpolation': stand_interpolation},
         'constructed_action': construction,
+        'direct_ahead_initializer': {'address': hex(DIRECT_AHEAD_INITIALIZER),
+                                     'rows': list(DIRECT_AHEAD_ROWS),
+                                     'bytes': exe.read(DIRECT_AHEAD_INITIALIZER,
+                                                       len(direct_initializer)).hex(),
+                                     'objects': direct_ahead_objects},
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
              'sha256': digest(collision), 'bytes': collision.hex()}],

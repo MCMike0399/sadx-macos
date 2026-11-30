@@ -54,6 +54,11 @@ int main(int argc, char **argv) {
                             pack.record(object).kind == character_pack::ResourceKind::Object,
                         "tail object identities bind");
             }
+            for (const auto object : assets.direct_ahead_objects) {
+                require(object != 0 &&
+                            pack.record(object).kind == character_pack::ResourceKind::Object,
+                        "direct-ahead object identities bind");
+            }
             require(assets.collision_info.size() == 3, "three collision records");
             const auto stand = pack.resolve(assets.stand);
             const auto motion = pack.motion(stand.motion);

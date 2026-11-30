@@ -127,6 +127,18 @@ inline AmyActorAssets load_amy_actor_assets(const std::filesystem::path &directo
         (void)pack.object(object);
         result.tail_objects[index] = object;
     }
+    constexpr std::array<unsigned, 3> kDirectAheadRows{26, 28, 27};
+    const auto direct_objects =
+        array(metadata[@"direct_ahead_objects"], 3, "Amy direct-ahead objects");
+    for (std::size_t index = 0; index < result.direct_ahead_objects.size(); ++index) {
+        const auto row = dictionary(direct_objects[index], "Amy direct-ahead object");
+        (void)integer(row[@"index"], kDirectAheadRows[index], kDirectAheadRows[index],
+                      "Amy direct-ahead object row");
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(row[@"object"], 1, pack.record_count(), "Amy direct-ahead object identity"));
+        (void)pack.object(object);
+        result.direct_ahead_objects[index] = object;
+    }
     const auto collision = array(metadata[@"collision_words"], 36, "Amy collision records");
     std::array<std::uint32_t, 36> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

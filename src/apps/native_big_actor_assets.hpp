@@ -129,6 +129,18 @@ inline BigActorAssets load_big_actor_assets(const std::filesystem::path &directo
         (void)pack.model(model);
         result.equipment_models[index] = model;
     }
+    constexpr std::array<unsigned, 3> kDirectAheadRows{22, 23, 24};
+    const auto direct_objects =
+        array(metadata[@"direct_ahead_objects"], 3, "Big direct-ahead objects");
+    for (std::size_t index = 0; index < result.direct_ahead_objects.size(); ++index) {
+        const auto row = dictionary(direct_objects[index], "Big direct-ahead object");
+        (void)integer(row[@"index"], kDirectAheadRows[index], kDirectAheadRows[index],
+                      "Big direct-ahead object row");
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(row[@"object"], 1, pack.record_count(), "Big direct-ahead object identity"));
+        (void)pack.object(object);
+        result.direct_ahead_objects[index] = object;
+    }
     const auto collision = array(metadata[@"collision_words"], 36, "Big collision records");
     std::array<std::uint32_t, 36> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

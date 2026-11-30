@@ -27,6 +27,8 @@ struct AmyActorAssets {
     std::array<std::vector<std::uint16_t>, 18> join_pairs{};
     // AMY_OBJECTS rows 36..38: row 36 receives one of rows 37/38 as its sibling.
     std::array<character_pack::ResourceId, 3> tail_objects{};
+    // AMY_OBJECTS rows 26, 28 and 27: the direct-ahead sensor objects.
+    std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native

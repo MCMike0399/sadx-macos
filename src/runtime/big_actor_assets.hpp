@@ -28,6 +28,8 @@ struct BigActorAssets {
     // BIG_OBJECTS rows 31..36 and BIG_MODELS rows 2..3, in table order.
     std::array<character_pack::ResourceId, 6> equipment_objects{};
     std::array<character_pack::ResourceId, 2> equipment_models{};
+    // BIG_OBJECTS rows 22, 23 and 24: the direct-ahead sensor objects.
+    std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native
