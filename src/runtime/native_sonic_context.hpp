@@ -10,6 +10,7 @@
 #include "runtime/native_display.hpp"
 #include "runtime/native_player_system.hpp"
 #include "game/editor_state.hpp"
+#include "game/game_bootstrap.hpp"
 #include <functional>
 
 namespace sadx::sonic {
@@ -80,6 +81,11 @@ struct Context {
     const std::array<TaskHandle, 10> *reset_tasks = nullptr;
     TaskCallback spin_effect = nullptr, release_effect = nullptr, release_destructor = nullptr;
     Motion *motion = nullptr;
+    // NOTSA: borrowed GetAnalog/gravity owners for the shared ground and fall
+    // physics leaves. The binding builds its one Motion view from these when
+    // the caller does not supply a complete Motion.
+    const PlayerInputRuntime *input_runtime = nullptr;
+    bootstrap::State *bootstrap = nullptr;
     // NOTSA: ordered live reads, kept separate even if the first is nonzero.
     // Missing native composition throws rather than assuming an editor default.
     std::function<std::int16_t()> read_editor{}, read_forced{};

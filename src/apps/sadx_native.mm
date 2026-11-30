@@ -284,6 +284,7 @@ class Application {
             [this] { return input->button_masks()[0]; },
             [this] { return input->button_masks()[1]; },
             [this] { return input->button_masks()[2]; },
+            [this] { return input->button_masks(); },
             [this](std::uint8_t slot) { return input->engine_snapshot(slot).held; },
             [this](std::uint8_t slot) { return input->engine_snapshot(slot).pressed; }
         });

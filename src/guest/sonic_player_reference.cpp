@@ -832,6 +832,19 @@ struct Context {
             target = 0x495fa0;
         stop(SonicPlayerFailure::unimplemented_action, site, target);
     }
+    // The non-initialize common tail keeps the reference's previous stop: the
+    // caller runs PSetMotion, then this reports the unimplemented tail.
+    void common_tail(Site site) {
+        unrecovered(site, Operation::SetMotion);
+    }
+    // PResetAngle 0x443ad0 and PResetAccelerationAir 0x44bd70 are reached only
+    // by the recovered fall body; the reference reports their named boundary.
+    void reset_angle(const Player &, Site site) {
+        stop(SonicPlayerFailure::missing_native_owner, site, 0x443ad0);
+    }
+    std::uint32_t reset_acceleration_air(const Player &, Site site) {
+        stop(SonicPlayerFailure::missing_native_owner, site, 0x44bd70);
+    }
     [[noreturn]] void initialize_model(Site site) {
         stop(SonicPlayerFailure::unresolved_resource, site);
     }

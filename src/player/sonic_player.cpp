@@ -21,6 +21,12 @@ Body body(std::uint8_t mode) {
         return Body::Air;
     case Mode::Parachute:
         return Body::GravityAir;
+    // The source jump table sends MD_SONIC_JUMP 8, MD_SONIC_FALL 12 and
+    // MD_SONIC_HFLL 29 to the shared reset-angle/air body.
+    case Mode::Jump:
+    case Mode::Fall:
+    case Mode::HoldFall:
+        return Body::Fall;
     case Mode::PlaceOn:
     case Mode::PanelWait:
     case Mode::Cart:

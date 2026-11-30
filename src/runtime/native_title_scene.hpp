@@ -60,6 +60,9 @@ class TitleScene final : private title_menu::Calls,
         std::function<std::uint32_t()> action_mask;
         std::function<std::uint32_t()> jump_mask;
         std::function<std::uint32_t()> grab_mask;
+        // The five source button masks (roll, jump, hold, action, pickup) in the
+        // GameControllerButtonMasks order the Sonic stand chain reads.
+        std::function<std::array<std::uint32_t, 5>()> button_masks;
         std::function<std::uint32_t(std::uint8_t slot)> pad_held;
         std::function<std::uint32_t(std::uint8_t slot)> pad_pressed;
     };

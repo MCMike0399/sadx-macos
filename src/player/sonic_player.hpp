@@ -177,7 +177,7 @@ enum class Operation {
     InputQuery
 };
 // NOTSA: the actual jump table groups several modes into the same source body.
-enum class Body { Initialize, Stand, Walk, Ground, Air, GravityAir, Other, CommonTail };
+enum class Body { Initialize, Stand, Walk, Ground, Air, GravityAir, Fall, Other, CommonTail };
 Body body(std::uint8_t mode);
 // NOTSA: native missing compositions fail by semantic operation, never by success defaults.
 class Unavailable : public std::runtime_error {

@@ -9,6 +9,10 @@
 #include "player/face_morph.hpp"
 #include "player/face_table.hpp"
 #include "player/ground_acceleration.hpp"
+#include "player/player_ground_physics.hpp"
+#include "player/player_physics_constants.hpp"
+#include "player/player_reset_angle.hpp"
+#include "player/player_scene_position_composition.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/sonic_player_internal.hpp"
 #include "player/sonic_player_seams.hpp"
@@ -344,7 +348,39 @@ struct Binding {
     // later helper calls may see a runtime binding replaced by a callback.
     Motion *captured_motion = nullptr;
     bool motion_pinned = false;
-    Motion *motion_dependencies() { return motion_pinned ? captured_motion : context.motion; }
+    // NOTSA: the one Motion view built from the borrowed session owners when the
+    // caller supplies no complete Motion. Its referenced pieces outlive it here.
+    std::optional<PlayerAccelerationRuntime> owned_acceleration;
+    AirAccelerationCallees owned_air_callees;
+    AirAccelerationConstants owned_air_constants{0.0f};
+    std::optional<Motion> owned_motion;
+    Motion *motion_dependencies() {
+        if (motion_pinned)
+            return captured_motion;
+        if (context.motion)
+            return context.motion;
+        if (!context.rendering || !context.input_runtime)
+            return nullptr;
+        if (!owned_motion) {
+            owned_acceleration.emplace();
+            owned_acceleration->input = *context.input_runtime;
+            if (context.bootstrap) {
+                const auto &g = context.bootstrap->gravity;
+                owned_acceleration->world_gravity = NinjaVector{g[0], g[1], g[2]};
+            }
+            auto *rendering = context.rendering;
+            owned_air_callees.world_to_player = [rendering](const PlayerOrientation &orientation,
+                                                            NinjaVector &vector,
+                                                            fidelity::Context &fp) {
+                return rendering->player_coordinates().world_to_player(orientation, vector, fp);
+            };
+            owned_motion.emplace(Motion{context.rendering->player_coordinates(),
+                                        *owned_acceleration, owned_air_constants, owned_air_callees,
+                                        player_floor_angle_constants(), player_inverse_math(),
+                                        player_position_constants()});
+        }
+        return &*owned_motion;
+    }
     struct MotionScope {
         Binding &binding;
         Motion *previous;
@@ -1485,15 +1521,37 @@ struct Binding {
         auto fields = native_fields::player(state);
         auto primary = native_fields::primary(task());
         ModelCalls calls(*this, p, model);
+        // The join mode reference is bound before the resource loader runs, as
+        // the source reads one live playerwk word; a reentrant loader that swaps
+        // the player record must not retarget it (scenario 6).
+        auto &join_mode = player_initialization::bind_join_vertex_mode(captured);
         sonic_model::Player view{require(state.animation_tail.join_table, "sonic_join_table"),
-                                 player_initialization::bind_join_vertex_mode(captured),
+                                 join_mode,
                                  require(fields.idle_timer, "sonic_idle_timer"),
                                  require(primary.mode, "sonic_mode")};
         sonic_model::initialize_prefix(model.state(), model.objects(), model.attach(), model.root(),
                                        view, site == Site::InitializeAlternateModel, calls);
-        ResourceCalls resources(*this, p, model, view.join_mode);
+        ResourceCalls resources(*this, p, model, join_mode);
         sonic_model::initialize_resources(model.state(), resources);
-        CommonCalls common(*this, p, view.join_mode);
+        // The initialize branch falls through to the same PSetMotion/tail as
+        // every other non-initialize mode.
+        common_tail_with(Site::CommonTail, join_mode);
+    }
+    // NOTSA: the shared post-dispatch tail (model links, collision
+    // center, display, held task, free-byte shift, CharacterShadow, collision
+    // list/range and underwater) in source order. The caller has already run
+    // the head PSetMotion.
+    void common_tail(Site site) {
+        common_tail_with(site, player_initialization::bind_join_vertex_mode(captured));
+    }
+    void common_tail_with(Site site, std::int16_t &join_mode) {
+        if (!context.model)
+            missing("sonic_model_graph");
+        auto &model = *context.model;
+        auto p = require_player(site);
+        auto &state = physics(p);
+        auto fields = native_fields::player(state);
+        CommonCalls common(*this, p, join_mode);
         sonic_model::update_common_model_links(model.objects(), common);
         // Source order after the shared model links: the Metal-only loop latch
         // precedes the collision center and the display call. The latch writes
@@ -1516,8 +1574,8 @@ struct Binding {
         apply_character_shadow(p);
         // The super-stand and one unidentified action word, plus the six ice
         // modes, clear the hit state instead of entering the list.
-        const auto action = word(p, Word::CurrentAnimation, Site::CommonTail);
-        const auto current_mode = mode(Site::CommonTail);
+        const auto action = word(p, Word::CurrentAnimation, site);
+        const auto current_mode = mode(site);
         const bool skip_collision =
             action == kSuperStandAction || action == kUnidentifiedSkipAction ||
             (current_mode >= static_cast<std::uint8_t>(Mode::IceWait) &&
@@ -1647,11 +1705,47 @@ struct Binding {
         return *result.angle;
     }
     void reset_ground_direction(const Player &, Site) { missing("sonic_reset_ground_direction"); }
-    void passive_rotation(const Player &, Site) { missing("sonic_passive_rotation"); }
-    void blended_rotation(const Player &, std::int32_t, Site) { missing("sonic_blended_rotation"); }
-    void regular_rotation(const Player &, std::int32_t, Site) { missing("sonic_regular_rotation"); }
+    // NOTSA: the shared ground-physics rotation owners over one live owner view.
+    PlayerGroundPhysics physics_owners(const Player &p) {
+        if (!context.input_runtime)
+            missing("sonic_ground_input_owner");
+        if (!context.bootstrap)
+            missing("sonic_ground_bootstrap");
+        const auto &g = context.bootstrap->gravity;
+        return PlayerGroundPhysics{task(),
+                                   *world(),
+                                   physics(p),
+                                   parameters(p, Site::GroundRegular),
+                                   coordinates(),
+                                   *context.input_runtime,
+                                   NinjaVector{g[0], g[1], g[2]},
+                                   ForcedInputAngleConversion{}};
+    }
+    void passive_rotation(const Player &p, Site) {
+        auto owners = physics_owners(p);
+        if (!ground_rotate_passive(owners, fp()))
+            missing("sonic_passive_rotation");
+    }
+    void blended_rotation(const Player &p, std::int32_t target, Site) {
+        auto owners = physics_owners(p);
+        if (!ground_rotate_blended(owners, target, fp()))
+            missing("sonic_blended_rotation");
+    }
+    void regular_rotation(const Player &p, std::int32_t target, Site) {
+        auto owners = physics_owners(p);
+        if (!ground_rotate_regular(owners, target, fp()))
+            missing("sonic_regular_rotation");
+    }
     void ground_acceleration(const Player &p, PlayerParameters &parameters, Site site) {
         require_motion(site);
+        if (context.input_runtime) {
+            // Production callback: the shared composition installs the rotation
+            // owners (PConvertVector, yaw owners) for this one acceleration call.
+            auto owners = physics_owners(p);
+            if (!ground_calculate_acceleration(owners, fp()))
+                missing("sonic_ground_acceleration");
+            return;
+        }
         auto motion = world();
         auto &v = physics(p);
         physics::GroundMotion state{orientation(),
@@ -1716,10 +1810,176 @@ struct Binding {
         if (!result)
             missing("sonic_calculate_speed");
     }
-    // NOTSA: PSetPosition is recovered against a reference resource scene; native
-    // collision composition must be bound without creating a snapshot of that scene.
-    std::uint32_t set_position(const Player &, PlayerParameters &, Site) {
-        missing("sonic_set_player_position");
+    // NOTSA: PSetPosition over the shared set_player_position and
+    // position_player_in_scene owners. The collision work borrows the canonical
+    // primary allocation; the CharacterSelect preview has no loaded stage land
+    // table, so the empty-landscape path runs the recovered initial/early exit.
+    std::uint32_t set_position(const Player &p, PlayerParameters &parameters, Site site) {
+        if (!p || !p.physics)
+            missing("sonic_set_player_position_owner");
+        if (!context.rendering)
+            missing("sonic_set_player_position_rendering");
+        if (!context.bootstrap)
+            missing("sonic_set_player_position_bootstrap");
+        PlayerTaskState &task_state = task();
+        PlayerPhysicsState &body = physics(p);
+        PlayerMotionState &world_state = *world();
+
+        auto component = collision(site);
+        PlayerPositionCollisionScene scene;
+        scene.task_collision = PositionResourceRef{std::size_t{0}};
+        PositionCollisionWork own;
+        own.flags = component->flags;
+        own.hit_count = component->hit_count;
+        own.my_info_index = component->own_number;
+        own.info_count = component->info_count;
+        own.info = PositionResourceRef{std::size_t{0}};
+        if (component->other.lock()) {
+            own.hit_work = PositionResourceRef{std::size_t{1}};
+            auto &other = *component->other.lock();
+            PositionCollisionWork hit;
+            hit.flags = other.flags;
+            hit.hit_count = other.hit_count;
+            hit.my_info_index = other.own_number;
+            hit.info_count = other.info_count;
+            scene.works[1] = hit;
+        }
+        scene.works[0] = own;
+        PositionInfoTable table;
+        for (std::size_t index = 0; index < component->info.size(); ++index) {
+            const auto &source = component->info[index];
+            PositionCollisionInfo info;
+            info.form = static_cast<std::uint8_t>(source.form);
+            info.push = source.push;
+            info.damage = source.damage;
+            info.attributes = source.attributes;
+            info.a = source.a;
+            info.center = source.center;
+            info.c = source.c;
+            info.angle_y = source.angles[1];
+            table.records[static_cast<std::int16_t>(index)] = info;
+        }
+        scene.info_tables[0] = std::move(table);
+
+        PlayerSceneLandscape landscape;
+        landscape.dynamic_count = 0;
+        landscape.static_enabled = 0;
+        landscape.mesh_groups = SceneResourceReference{};
+        landscape.candidate_count = 0;
+
+        auto &coordinates = context.rendering->player_coordinates();
+        auto &fp = context.rendering->arithmetic();
+        NativeScenePositionOwners owners;
+        owners.task = &task_state;
+        owners.world = &world_state;
+        owners.player = &body;
+        owners.parameters = &parameters;
+        owners.landscape = &landscape;
+        owners.coordinates = &coordinates;
+        owners.fp = &fp;
+        owners.special_surface = &context.bootstrap->special_surface;
+        owners.gravity = NinjaVector{context.bootstrap->gravity[0],
+                                     context.bootstrap->gravity[1],
+                                     context.bootstrap->gravity[2]};
+        owners.initializer = &player_contact_initializer_constants();
+        owners.rotation = &player_rotation_constants();
+        owners.parameter_defaults = &player_contact_parameter_defaults();
+        owners.attribute_constants = &player_contact_attribute_constants();
+        owners.broadphase_constants = &player_scene_broadphase_constants();
+
+        const char *seam = nullptr;
+        const auto collide = [&owners, &seam](bool alternate, PlayerTaskState &caller_task,
+                                              PlayerMotionState *caller_world,
+                                              PlayerPhysicsState &caller_player,
+                                              PlayerParameters &caller_parameters,
+                                              PlayerCoordinates *caller_coordinates,
+                                              auto &caller_fp) {
+            NativeScenePositionOwners live = owners;
+            live.task = &caller_task;
+            live.world = caller_world;
+            live.player = &caller_player;
+            live.parameters = &caller_parameters;
+            live.coordinates = caller_coordinates;
+            live.fp = &caller_fp;
+            const auto result = alternate ? position_player_in_scene_alternate(live)
+                                          : position_player_in_scene(live);
+            if (!result) {
+                seam = result.seam;
+                return PositionCollisionResult{PlayerPositionFailure::collision_owner_failed,
+                                               {}, 0, {}};
+            }
+            return PositionCollisionResult{PlayerPositionFailure::none, result.outcome, 0, {}};
+        };
+        PlayerPositionCallees callees;
+        callees.ordinary_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                                PlayerPhysicsState &body_state,
+                                                PlayerParameters &params,
+                                                PlayerPositionCollisionScene &,
+                                                PlayerCoordinates *c, auto &f) {
+            return collide(false, t, m, body_state, params, c, f);
+        };
+        callees.alternate_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                                 PlayerPhysicsState &body_state,
+                                                 PlayerParameters &params,
+                                                 PlayerPositionCollisionScene &,
+                                                 PlayerCoordinates *c, auto &f) {
+            return collide(true, t, m, body_state, params, c, f);
+        };
+
+        const PlayerPositionRuntime runtime{
+            context.stage ? std::optional<std::int16_t>(*context.stage) : std::nullopt,
+            context.act ? std::optional<std::int16_t>(*context.act) : std::nullopt,
+            player_inverse_math()};
+        const auto result = set_player_position(task_state, &world_state, body, parameters, scene,
+                                                player_position_constants(),
+                                                player_rotation_constants(), runtime, callees,
+                                                &coordinates, fp);
+        if (!result)
+            missing(seam ? seam : "sonic_set_player_position");
+        if (!result.outcome)
+            missing("sonic_set_player_position_outcome");
+        return static_cast<std::uint32_t>(*result.outcome);
+    }
+    // NOTSA: PResetAngle over the shared reset-angle owner.
+    void reset_angle(const Player &p, Site site) {
+        if (!context.rendering)
+            missing("sonic_reset_angle_rendering");
+        if (!context.bootstrap)
+            missing("sonic_reset_angle_bootstrap");
+        ResetAngleCallees callees;
+        auto *rendering = context.rendering;
+        callees.player_to_world = [rendering](const PlayerOrientation *orientation,
+                                              NinjaVector &vector, fidelity::Context &fp) {
+            return rendering->player_coordinates().task_to_world(orientation, vector, fp);
+        };
+        callees.world_to_player = [rendering](const PlayerOrientation &orientation,
+                                              NinjaVector &vector, fidelity::Context &fp) {
+            return rendering->player_coordinates().world_to_player(orientation, vector, fp);
+        };
+        auto &orientation = task().orientation;
+        switch (reset_player_angle(physics(p), parameters(p, site), orientation,
+                                   context.bootstrap->gravity_angle_x,
+                                   context.bootstrap->gravity_angle_z, callees, fp())) {
+        case ResetAngleResult::skipped:
+        case ResetAngleResult::reset:
+            return;
+        case ResetAngleResult::unavailable_speed:
+            missing("sonic_reset_angle_speed");
+        case ResetAngleResult::unavailable_equipment:
+            missing("sonic_reset_angle_equipment");
+        case ResetAngleResult::unavailable_transform:
+            missing("sonic_reset_angle_transform");
+        }
+    }
+    // NOTSA: PResetAccelerationAir declines while the signed island
+    // number is not positive; the reached preview is zero so air acceleration runs.
+    std::uint32_t reset_acceleration_air(const Player &p, Site) {
+        if (!p)
+            missing("sonic_reset_acceleration_air_player");
+        const auto island = player_initialization::bind_underwater_player(captured).island_number;
+        if (static_cast<std::int16_t>(island) <= 0)
+            return 0;
+        missing("sonic_reset_acceleration_air_body");
     }
     Site predicate_site(Predicate) { return Site::DispatchMode; }
     Site animation_site(Predicate, unsigned) { return Site::DispatchMode; }

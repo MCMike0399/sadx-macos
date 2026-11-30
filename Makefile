@@ -665,6 +665,9 @@ build/native-editor-state-probe.dylib: tests/probes/native_editor_state_probe.cp
 	$(CXX) $(CXXFLAGS) -dynamiclib $(INCLUDES) $< -o $@
 build/native-editor-binding-test: tests/unit/native_editor_binding.mm build/libsadx-native.a
 	$(CXX) $(CXXFLAGS) $(MACFLAGS) $(INCLUDES) $< build/libsadx-native.a -framework Foundation -o $@
+# Sonic's mode-zero init and the following mode-one repeated-update tick.
+build/sonic-frame2-native-test: tests/unit/sonic_frame2_native.mm src/apps/native_sonic_model_assets.hpp src/apps/native_regular_texture_assets.hpp src/runtime/native_session.hpp src/runtime/native_player_system.hpp src/runtime/native_title_scene.hpp src/runtime/native_sonic_context.hpp build/libsadx-native.a $(NATIVE_PLATFORM_OBJECTS)
+	$(CXX) $(CXXFLAGS) $(MACFLAGS) $(INCLUDES) $< $(NATIVE_PLATFORM_OBJECTS) build/libsadx-native.a $(MAC_FRAMEWORKS) -o $@
 
 # PJoinVertexes initialization/backup lifetime and exact object-node traversal.
 build/player-vertex-weld-test: tests/unit/player_vertex_weld.cpp src/player/player_vertex_weld.cpp src/player/player_vertex_weld.hpp build/libsadx-native.a

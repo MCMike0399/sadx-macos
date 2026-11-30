@@ -33,6 +33,11 @@ struct GameLogicEnginePads {std::array<GameLogicController,8> records;};
 struct GameControllerButtonMasks {
     std::optional<std::uint32_t> mask_at_909f94,mask_at_909f98,mask_at_909fa4,mask_at_909fa8,mask_at_909fac;
 };
+// NOTSA: build the five source button masks in declaration order without
+// repeating their address-shaped field names in new consumers.
+inline GameControllerButtonMasks button_masks_from(const std::array<std::uint32_t,5>& values) {
+    return GameControllerButtonMasks{values[0],values[1],values[2],values[3],values[4]};
+}
 // Other globals cleared by InitControllers 40f3a0 (exact store set).
 struct GameControllerInitGlobals {
     std::array<std::optional<std::uint32_t>,4> words_at_3b0e768,words_at_3b0e344,words_at_3b0e9b8;

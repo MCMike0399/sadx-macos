@@ -210,6 +210,48 @@ void TitleScene::exec_selection_sonic(TaskScheduler &scheduler, const TaskHandle
     // The imported parameter table contains all player rows.
     if (scene.session_.players_.gamma_assets)
         context.parameters = &scene.session_.players_.gamma_assets->parameters;
+    // NOTSA: one borrowed GetAnalog/gravity view and the source pad/mask owners
+    // the stand chain and shared ground physics read. Locals outlive sonic::run.
+    PlayerInputRuntime input_runtime;
+    input_runtime.stage = scene.session_.stage_;
+    input_runtime.act = scene.session_.act_;
+    input_runtime.current_character = scene.session_.bootstrap_.player_number;
+    if (scene.input_.normalized_input) {
+        for (std::size_t slot = 0; slot < input_runtime.normalized.size(); ++slot) {
+            const auto &source = (*scene.input_.normalized_input)[slot];
+            input_runtime.normalized[slot] = NormalizedPlayerInput{source.angle, source.magnitude};
+        }
+    }
+    {
+        const auto &players = scene.session_.players_.registry.players;
+        for (std::size_t slot = 0;
+             slot < input_runtime.no_control_timer.size() && slot < players.size(); ++slot) {
+            const auto &player = players[slot];
+            if (player && player->physics) {
+                if (const auto timer = player_no_control_timer(*player->physics))
+                    input_runtime.no_control_timer[slot] = static_cast<std::uint16_t>(*timer);
+            }
+        }
+    }
+    context.input_runtime = &input_runtime;
+    context.bootstrap = &scene.session_.bootstrap_;
+    GameLogicEnginePads engine_pads;
+    GameControllerButtonMasks button_masks;
+    if (scene.input_.pad_held && scene.input_.pad_pressed) {
+        for (std::size_t slot = 0; slot < engine_pads.records.size(); ++slot) {
+            engine_pads.records[slot].write_u32(
+                GameLogicController::held_offset,
+                scene.input_.pad_held(static_cast<std::uint8_t>(slot)));
+            engine_pads.records[slot].write_u32(
+                GameLogicController::pressed_offset,
+                scene.input_.pad_pressed(static_cast<std::uint8_t>(slot)));
+        }
+        context.pads = &engine_pads;
+    }
+    if (scene.input_.button_masks) {
+        button_masks = ::sadx::button_masks_from(scene.input_.button_masks());
+        context.button_masks = &button_masks;
+    }
     sonic::bind_event_work(context);
     const auto &assets = scene.session_.players_.sonic_animation_assets;
     if (!assets) {

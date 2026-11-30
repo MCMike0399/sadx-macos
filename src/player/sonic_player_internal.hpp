@@ -821,7 +821,7 @@ typename C::Result predicate(C &c, Predicate test, std::optional<std::uint32_t> 
     }
 }
 // NOTSA: full recovered pre-dispatch ordering, including publications before editor reads.
-// STUB: SONIC 0x49a9b0 SonicTheHedgehog prefix only; model, action bodies and CommonTail remain
+// STUB: SONIC 0x49a9b0 SonicTheHedgehog recovered prefix, dispatch and common tail, other modes stay named seams
 template <class C> auto run(C &c) {
     c.entry();
     auto &flags = c.orientation().flags;
@@ -989,7 +989,8 @@ template <class C> typename C::Result dispatch(C &c) {
     const auto selected = body(mode);
     if (selected == Body::CommonTail) {
         c.set_motion(Site::CommonAnimation);
-        c.unrecovered(Site::CommonTail, Operation::SetMotion);
+        c.common_tail(Site::CommonTail);
+        return c.done();
     }
     if (mode == static_cast<std::uint8_t>(Mode::Initialize)) {
         c.character_id(0);
@@ -1012,6 +1013,9 @@ template <class C> typename C::Result dispatch(C &c) {
                            mode == static_cast<std::uint8_t>(Mode::Parachute) ||
                            mode == static_cast<std::uint8_t>(Mode::Hold) ||
                            mode == static_cast<std::uint8_t>(Mode::HoldSpring) ||
+                           mode == static_cast<std::uint8_t>(Mode::Jump) ||
+                           mode == static_cast<std::uint8_t>(Mode::Fall) ||
+                           mode == static_cast<std::uint8_t>(Mode::HoldFall) ||
                            mode == static_cast<std::uint8_t>(Mode::PetLoop) ||
                            mode == static_cast<std::uint8_t>(Mode::PetEnd) ||
                            mode == static_cast<std::uint8_t>(Mode::Whistle) ||
@@ -1057,10 +1061,23 @@ template <class C> typename C::Result dispatch(C &c) {
                  selected == Body::GravityAir ? Site::AirGravity : Site::AirAcceleration,
                  Site::AirSpeed, Site::AirPosition);
         copy_local_speed(c);
+    } else if (selected == Body::Fall) {
+        // PResetAngle, the conditional PResetAccelerationAir / PGetAccelerationAir
+        // pair, PGetSpeed, PSetPosition and PResetPosition.
+        const auto site = c.body_site(mode);
+        c.reset_angle(p, site);
+        if (c.reset_acceleration_air(p, site) == 0)
+            c.air_acceleration(p, c.parameters(p, site), Site::AirAcceleration);
+        c.calculate_speed(p, c.parameters(p, site), Site::AirSpeed);
+        (void)c.set_position(p, c.parameters(p, site), Site::AirPosition);
+        copy_local_speed(c);
     } else
         c.unrecovered(c.body_site(mode), Operation::SetMotion);
+    // PSetMotion and the shared common tail (model links, collision center,
+    // display, held task, free-byte shift, CharacterShadow, collision list and
+    // underwater) run for every non-initialize mode after its body.
     c.set_motion(Site::CommonAnimation);
-    c.unrecovered(Site::CommonTail, Operation::SetMotion);
+    c.common_tail(Site::CommonTail);
     return c.done();
 }
 
