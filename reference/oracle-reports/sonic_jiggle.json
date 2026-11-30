@@ -1,0 +1,92 @@
+{
+ "profile": "Sonic_Jiggle_Main heading clamp, spring damping, phase advance and rotation words; the camera swing and vertex deformation are scripted",
+ "source_sha256": "6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74",
+ "native_library_sha256": "3f1a6f353b569464f6b4cdadb595fca1f22f16b92666ef8867b1b6bc85e5172c",
+ "source_function": {
+  "entry": "0x4937b0",
+  "end": "0x493a56",
+  "bytes_sha256": "26232cd1976393542579861842f9b843a2b08a4d563fdb9e56518c62e0fc4169"
+ },
+ "seed": "0x534a4947",
+ "development": {
+  "cases": 694,
+  "output_mismatches": 0,
+  "flag_mismatches": 687,
+  "examples": [],
+  "flag_examples": [
+   {
+    "case": 2,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 3,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 4,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 5,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 6,
+    "original": "0x0",
+    "native": "0x20"
+   }
+  ]
+ },
+ "holdout": {
+  "cases": 200,
+  "output_mismatches": 0,
+  "flag_mismatches": 200,
+  "examples": [],
+  "flag_examples": [
+   {
+    "case": 0,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 1,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 2,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 3,
+    "original": "0x0",
+    "native": "0x20"
+   },
+   {
+    "case": 4,
+    "original": "0x0",
+    "native": "0x20"
+   }
+  ]
+ },
+ "values_match": true,
+ "flag_mismatches": 887,
+ "passed": false,
+ "limits": [
+  "The camera-relative swing is skipped by scripting njUnitVector to a zero magnitude.",
+  "njSin/njCos load a case value; their own implementation is judged separately.",
+  "The vertex-deformation passes and the SONIC_OBJECTS slot 49 model swap are not run.",
+  "Unicorn 2.1.4 x87 flag behaviour is emulator-specific; values are the strict claim."
+ ],
+ "tracked_summary": {
+  "full_sha256": "d05613c07310a19d820d90b9cd4ac8358e4dcb752abe0636117eb215521f76fd",
+  "full_bytes": 2137,
+  "lists_cut_to": 10,
+  "cut_lists": {}
+ }
+}
