@@ -17,6 +17,9 @@ SonicModelAssets::SonicModelAssets(const character_pack::CharacterPack &pack,
             throw std::runtime_error("missing Sonic direct-ahead object");
         (void)pack.object(id);
     }
+    if (!declarations_.action_model)
+        throw std::runtime_error("missing Sonic aura transform object");
+    (void)pack.object(declarations_.action_model);
     const auto validate = [&](const auto &rows) {
         for (std::size_t index = 0; index < rows.size(); ++index) {
             const auto &row = rows[index];

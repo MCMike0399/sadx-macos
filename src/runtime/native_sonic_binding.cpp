@@ -704,8 +704,10 @@ struct Binding {
         native::PlayerSystem &players;
         TaskScheduler &scheduler;
         character_pack::SceneState *scene;
+        native::SonicModelAssets *model;
         explicit DirectAheadCalls(Context &context)
-            : players(context.players), scheduler(context.scheduler), scene(context.scene) {}
+            : players(context.players), scheduler(context.scheduler), scene(context.scene),
+              model(context.model) {}
         sonic_model::DirectAheadPlayer player(std::uint8_t index) override {
             auto &registry = players.registry;
             if (index >= registry.primary.size())
@@ -739,9 +741,10 @@ struct Binding {
                 missing("sonic_direct_ahead_scene");
             return scene->objects.object(id).rotation;
         }
-        void store_action_model_angles(std::int32_t, std::int32_t) override {
-            // SONIC_OBJECTS slot 55 is not part of the frozen imported actor pack.
-            missing("sonic_direct_ahead_action_model");
+        sonic_model::ObjectId action_model() override {
+            if (!model)
+                missing("sonic_direct_ahead_model_assets");
+            return model->action_model();
         }
     };
     struct ResourceCalls final : sonic_model::InitializationCalls {

@@ -268,11 +268,14 @@ void collision_task(TaskScheduler &scheduler, const TaskHandle &task) {
         (void)scheduler.free_task(task);
         break;
     }
-    // Player zero copies the first sensor's yaw and pitch into SONIC_OBJECTS
-    // slot 55 on every path.
+    // The direct-ahead task's final stores copy the first sensor's yaw and
+    // pitch words unchanged into SONIC_OBJECTS slot 55, the aura transform
+    // root. The source stores full 32-bit words, so it never truncates them.
     if (view.player_index == 0) {
-        const auto &angles = calls.object_angles(work.objects[0]);
-        calls.store_action_model_angles(angles[1], angles[2]);
+        auto &sensor = calls.object_angles(work.objects[0]);
+        auto &aura = calls.object_angles(calls.action_model());
+        aura[1] = sensor[1];
+        aura[2] = sensor[2];
     }
 }
 void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &task) {

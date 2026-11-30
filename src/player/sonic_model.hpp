@@ -116,8 +116,8 @@ struct DirectAheadCalls {
     virtual std::uint8_t event_flag(std::uint8_t index) = 0;
     virtual std::array<std::int32_t, 3> &object_angles(ObjectId) = 0;
     // The source copies the first sensor's yaw and pitch into SONIC_OBJECTS
-    // slot 55 for player 0. That node is not part of the imported actor pack.
-    virtual void store_action_model_angles(std::int32_t yaw, std::int32_t pitch) = 0;
+    // slot 55 (the imported aura transform root) for player 0.
+    virtual ObjectId action_model() = 0;
 };
 struct CollisionTaskWork {
     TaskWorkHandle allocation;

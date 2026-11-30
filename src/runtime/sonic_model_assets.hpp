@@ -18,6 +18,8 @@ struct SonicModelDeclarations {
     // SONIC_OBJECTS rows beyond the constructor three, keyed by table index.
     std::map<unsigned, character_pack::ResourceId> common_slots;
     std::array<character_pack::ResourceId, 3> direct_ahead{};
+    // SONIC_OBJECTS slot 55, the aura transform root the direct-ahead task aims.
+    character_pack::ResourceId action_model = 0;
     std::array<SonicJoinDeclaration, 8> metal_joins{};
     std::array<SonicJoinDeclaration, 37> joins{};
     std::vector<std::vector<std::uint16_t>> pairs;
@@ -36,6 +38,7 @@ class SonicModelAssets {
     character_pack::ResourceId attach() const { return declarations_.attach; }
     character_pack::ResourceId root() const { return declarations_.root; }
     character_pack::ResourceId join_target() const { return declarations_.join_target; }
+    character_pack::ResourceId action_model() const { return declarations_.action_model; }
     std::optional<character_pack::ResourceId> common_slot(unsigned index) const {
         const auto found = declarations_.common_slots.find(index);
         if (found == declarations_.common_slots.end())

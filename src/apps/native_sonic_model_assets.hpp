@@ -39,6 +39,9 @@ load_sonic_model_assets(NSDictionary *actor, const character_pack::CharacterPack
     for (std::size_t index = 0; index < result.direct_ahead.size(); ++index)
         result.direct_ahead[index] = static_cast<character_pack::ResourceId>(
             integer(direct[index], 1, pack.record_count(), "Sonic direct-ahead object identity"));
+    result.action_model = static_cast<character_pack::ResourceId>(
+        integer(actor[@"action_model_object"], 1, pack.record_count(), "Sonic action model identity"));
+    (void)pack.object(result.action_model);
     id pair_rows = actor[@"vertex_pairs"];
     if (![pair_rows isKindOfClass:NSArray.class])
         throw std::runtime_error("invalid Sonic vertex-pair declarations");
