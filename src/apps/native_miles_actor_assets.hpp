@@ -164,6 +164,35 @@ inline MilesActorAssets load_miles_actor_assets(const std::filesystem::path &dir
         (void)pack.object(object);
         result.interpolation_objects[index] = object;
     }
+    const auto load_object_rows = [&](NSString *key, std::size_t count, const unsigned *rows,
+                                      auto &target, const char *label) {
+        const auto values = array(metadata[key], count, label);
+        for (std::size_t index = 0; index < target.size(); ++index) {
+            const auto row = dictionary(values[index], label);
+            (void)integer(row[@"index"], rows[index], rows[index], label);
+            const auto object = static_cast<character_pack::ResourceId>(
+                integer(row[@"object"], 1, pack.record_count(), label));
+            (void)pack.object(object);
+            target[index] = object;
+        }
+    };
+    constexpr std::array<unsigned, 2> kFadeObjectRows = {12, 13};
+    load_object_rows(@"fade_objects", 2, kFadeObjectRows.data(), result.fade_objects,
+                     "Miles fade object");
+    constexpr std::array<unsigned, 2> kFadeBranchObjectRows = {16, 17};
+    load_object_rows(@"fade_branch_objects", 2, kFadeBranchObjectRows.data(),
+                     result.fade_branch_objects, "Miles fade-branch object");
+    constexpr std::array<unsigned, 7> kMorphModelRows = {7, 8, 9, 10, 11, 12, 13};
+    const auto morph_models = array(metadata[@"morph_models"], 7, "Miles morph models");
+    for (std::size_t index = 0; index < result.morph_models.size(); ++index) {
+        const auto row = dictionary(morph_models[index], "Miles morph model");
+        (void)integer(row[@"index"], kMorphModelRows[index], kMorphModelRows[index],
+                      "Miles morph model row");
+        const auto model = static_cast<character_pack::ResourceId>(
+            integer(row[@"model"], 1, pack.record_count(), "Miles morph model identity"));
+        (void)pack.model(model);
+        result.morph_models[index] = model;
+    }
     const auto load_direct_ahead = [&](NSArray *rows, auto &target, const char *label) {
         for (std::size_t index = 0; index < target.size(); ++index) {
             const auto object = static_cast<character_pack::ResourceId>(

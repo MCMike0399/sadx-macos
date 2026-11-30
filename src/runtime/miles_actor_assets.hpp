@@ -32,6 +32,12 @@ struct MilesActorAssets {
     std::array<character_pack::ResourceId, 3> tail_models{};
     // MilesDisplay's tails interpolation rotates MILES_OBJECTS rows 14/15.
     std::array<character_pack::ResourceId, 2> interpolation_objects{};
+    // The fade tail rewrites the model word of MILES_OBJECTS rows 12/13 and the
+    // fade-driven branch rotates rows 16/17.
+    std::array<character_pack::ResourceId, 2> fade_objects{};
+    std::array<character_pack::ResourceId, 2> fade_branch_objects{};
+    // The fade tail morphs MILES_MODELS rows 7..13.
+    std::array<character_pack::ResourceId, 7> morph_models{};
     // MILES_OBJECTS rows 6/9/8 and 7/10/11, the two auxiliary sensor trees.
     std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
     std::array<character_pack::ResourceId, 3> direct_ahead_objects_b{};

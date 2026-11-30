@@ -23,9 +23,12 @@ TAIL_OBJECT_ROWS = (28, 31, 48, 51, 62, 63)
 SIBLING_OBJECT_ROWS = (32, 34, 52, 54, 60, 61, 64, 65)
 TAIL_MODEL_ROWS = (0, 1, 14)
 # MilesDisplay's tails interpolation adjusts these object rows. Rows 14/15 are
-# the reached idle pair; rows 16/17 belong to the fade-driven branch and stay
-# an explicit boundary until their payload is imported.
+# the idle pair; rows 16/17 are the fade-driven pair.
 INTERPOLATION_OBJECT_ROWS = (14, 15)
+FADE_OBJECT_ROWS = (12, 13)
+FADE_BRANCH_OBJECT_ROWS = (16, 17)
+# Backing1 #0x45d9d0: the fade tail morphs these MILES_MODELS rows (7..13).
+TAIL_MORPH_MODEL_ROWS = (7, 8, 9, 10, 11, 12, 13)
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -143,6 +146,18 @@ def append_miles(dll, exe, importer, actions):
         {'index': index,
          'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
         for index in INTERPOLATION_OBJECT_ROWS]
+    fade_objects = [
+        {'index': index,
+         'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
+        for index in FADE_OBJECT_ROWS]
+    fade_branch_objects = [
+        {'index': index,
+         'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
+        for index in FADE_BRANCH_OBJECT_ROWS]
+    morph_models = [
+        {'index': index,
+         'model': importer.model(dll.unpack('<I', model_table + 4 * index)[0])}
+        for index in TAIL_MORPH_MODEL_ROWS]
     # The two auxiliary sensor initializers copy MILES_OBJECTS rows 6/9/8 and
     # 7/10/11 into the 0x3c49d78 and 0x3c49d84 tables their children read.
     direct_code_a = bytes.fromhex(
@@ -171,6 +186,8 @@ def append_miles(dll, exe, importer, actions):
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
         'sibling_objects': sibling_objects, 'tail_models': tail_models,
         'interpolation_objects': interpolation_objects,
+        'fade_objects': fade_objects, 'fade_branch_objects': fade_branch_objects,
+        'morph_models': morph_models,
         'direct_ahead_objects': direct_ahead_objects,
         'direct_ahead_objects_b': direct_ahead_objects_b,
         'collision_words': list(struct.unpack('<%dI' % (COLLISION_BYTES // 4), collision)),
@@ -197,6 +214,6 @@ def append_miles(dll, exe, importer, actions):
         'limits': ['Only reached request0 action payload is appended; complete136 recipes retain explicit unavailable boundaries.',
                    'Recipe89 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',
-                   'Interpolation rows 14/15 are imported; the fade-driven rows 16/17 stay an explicit boundary.',
+                   'Interpolation rows 14/15 and fade rows 16/17 are imported; the 0x45d9d0 morph callees stay shared engine seams.',
                    'No actor, renderer, GPU, native application, N3b or full-gate claim.']}
     return metadata, proof
