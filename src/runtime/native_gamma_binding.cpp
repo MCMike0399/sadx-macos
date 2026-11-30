@@ -8,6 +8,8 @@
 #include "player/player_rotation.hpp"
 #include "player/player_movement.hpp"
 #include "player/player_physics_constants.hpp"
+#include "player/player_position.hpp"
+#include "player/player_scene_position_composition.hpp"
 #include "player/player_ground_physics.hpp"
 #include "player/sonic_player_internal.hpp"
 #include "runtime/native_sonic_fields.hpp"
@@ -20,6 +22,7 @@
 #include "player/gamma_target_effects.hpp"
 #include "player/gamma_gun_effects.hpp"
 #include "player/gamma_shadow.hpp"
+#include "player/gamma_ground_tail.hpp"
 #include "player/event_actions.hpp"
 #include "game/game_mode.hpp"
 #include <cstring>
@@ -405,12 +408,125 @@ void ground_speed(Context &context, Primary primary, const TaskWorkHandle &motio
     (void)primary;
     (void)motion;
 }
-// NOTSA: PSetPosition seam
-void ground_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // set_player_position needs a collision scene built from the live collision
-    // component plus the normal, hold and reaction callees; no native adapter
-    // owns that scene yet.
-    missing("native_gamma_ground_position");
+// NOTSA: PSetPosition over the live collision component and the empty preview
+// landscape. The ordinary/alternate scene pass runs the recovered empty-land
+// path; contact response stays a named seam in the dispatcher.
+void ground_position(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.task->primary_state)
+        missing("native_gamma_ground_position_owner");
+    PlayerTaskState &task = *context.task->primary_state;
+    PlayerPhysicsState &physics = *player->physics;
+    PlayerMotionState &world = *player->motion;
+
+    // The source taskwk+0x38 collision work, borrowed through the canonical
+    // primary allocation. Only the fields PSetPosition reads on the reached
+    // path are mapped; hit links stay explicit null when the source has none.
+    auto component = collision_component::component(arena(context), context.task->primary_work);
+    if (!component) missing("native_gamma_ground_position_collision");
+    PlayerPositionCollisionScene scene;
+    scene.task_collision = PositionResourceRef{std::size_t{0}};
+    PositionCollisionWork own;
+    own.flags = component->flags;
+    own.hit_count = component->hit_count;
+    own.my_info_index = component->own_number;
+    own.info_count = component->info_count;
+    own.info = PositionResourceRef{std::size_t{0}};
+    if (component->other.lock()) {
+        // A live hit reference still resolves through the same work table.
+        own.hit_work = PositionResourceRef{std::size_t{1}};
+        auto &other = *component->other.lock();
+        PositionCollisionWork hit;
+        hit.flags = other.flags;
+        hit.hit_count = other.hit_count;
+        hit.my_info_index = other.own_number;
+        hit.info_count = other.info_count;
+        scene.works[1] = hit;
+    }
+    scene.works[0] = own;
+    PositionInfoTable table;
+    for (std::size_t index = 0; index < component->info.size(); ++index) {
+        const auto &source = component->info[index];
+        PositionCollisionInfo info;
+        info.form = static_cast<std::uint8_t>(source.form);
+        info.push = source.push;
+        info.damage = source.damage;
+        info.attributes = source.attributes;
+        info.a = source.a;
+        info.center = source.center;
+        info.c = source.c;
+        info.angle_y = source.angles[1];
+        table.records[static_cast<std::int16_t>(index)] = info;
+    }
+    scene.info_tables[0] = std::move(table);
+
+    // CharacterSelect has no loaded stage land table: the source count is zero
+    // and the mesh-group head is an observed null, not an unknown owner.
+    PlayerSceneLandscape landscape;
+    landscape.dynamic_count = 0;
+    landscape.static_enabled = 0;
+    landscape.mesh_groups = SceneResourceReference{};
+    landscape.candidate_count = 0;
+
+    auto &coordinates = context.rendering.player_coordinates();
+    auto &fp = context.rendering.arithmetic();
+    NativeScenePositionOwners owners;
+    owners.task = &task;
+    owners.world = &world;
+    owners.player = &physics;
+    owners.parameters = &player->parameters;
+    owners.landscape = &landscape;
+    owners.coordinates = &coordinates;
+    owners.fp = &fp;
+    owners.special_surface = &context.bootstrap.special_surface;
+    owners.gravity = NinjaVector{context.bootstrap.gravity[0], context.bootstrap.gravity[1],
+                                 context.bootstrap.gravity[2]};
+    owners.initializer = &player_contact_initializer_constants();
+    owners.rotation = &player_rotation_constants();
+    owners.parameter_defaults = &player_contact_parameter_defaults();
+    owners.attribute_constants = &player_contact_attribute_constants();
+    owners.broadphase_constants = &player_scene_broadphase_constants();
+
+    const char *seam = nullptr;
+    const auto collide = [&owners, &seam](bool alternate, PlayerTaskState &caller_task,
+                                          PlayerMotionState *caller_world,
+                                          PlayerPhysicsState &caller_player,
+                                          PlayerParameters &caller_parameters,
+                                          PlayerCoordinates *caller_coordinates, auto &caller_fp) {
+        NativeScenePositionOwners live = owners;
+        live.task = &caller_task;
+        live.world = caller_world;
+        live.player = &caller_player;
+        live.parameters = &caller_parameters;
+        live.coordinates = caller_coordinates;
+        live.fp = &caller_fp;
+        const auto result = alternate ? position_player_in_scene_alternate(live)
+                                      : position_player_in_scene(live);
+        if (!result) {
+            seam = result.seam;
+            return PositionCollisionResult{PlayerPositionFailure::collision_owner_failed, {}, 0, {}};
+        }
+        return PositionCollisionResult{PlayerPositionFailure::none, result.outcome, 0, {}};
+    };
+    PlayerPositionCallees callees;
+    callees.ordinary_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                            PlayerPhysicsState &p, PlayerParameters &params,
+                                            PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                            auto &f) {
+        return collide(false, t, m, p, params, c, f);
+    };
+    callees.alternate_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                             PlayerPhysicsState &p, PlayerParameters &params,
+                                             PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                             auto &f) {
+        return collide(true, t, m, p, params, c, f);
+    };
+
+    const PlayerPositionRuntime runtime{context.stage, context.act, player_inverse_math()};
+    const auto result = set_player_position(task, &world, physics, player->parameters, scene,
+                                            player_position_constants(), player_rotation_constants(),
+                                            runtime, callees, &coordinates, fp);
+    if (!result) missing(seam ? seam : "native_gamma_ground_position");
+    if (!result.outcome) missing("native_gamma_ground_position_outcome");
 }
 // NOTSA: PResetPosition via the shared copy-local-speed template.
 void ground_reset_position(Context &context, Primary primary, const TaskWorkHandle &motion,
@@ -418,13 +534,26 @@ void ground_reset_position(Context &context, Primary primary, const TaskWorkHand
     GroundAdapter adapter(context, primary, motion, player);
     (void)sonic::detail::copy_local_speed(adapter);
 }
-// NOTSA: the mode-one ground tail seam
-void ground_tail(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // It reads the player request, attributes and timers and calls the shared
-    // inner-product, cosine, player-to-global, vector-normalize, unit-vector,
-    // vector-angle, action and analog helpers. The unnamed normalize helper and
-    // the global gravity owner are not composed natively.
-    missing("native_gamma_ground_tail");
+// NOTSA: GammaMain mode-one tail over the shared ground-tail owner. The
+// slope-alignment aim vector and the stand action callee stay named seams behind
+// their unreached guards.
+void ground_tail(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics) missing("native_gamma_ground_tail_owner");
+    GammaGroundTailCallees callees;
+    callees.cosine = [&context](std::int32_t angle) {
+        return context.rendering.cosine(angle);
+    };
+    const NinjaVector gravity{context.bootstrap.gravity[0], context.bootstrap.gravity[1],
+                              context.bootstrap.gravity[2]};
+    auto &fp = context.rendering.arithmetic();
+    switch (run_gamma_ground_tail(gravity, *player->physics, callees, fp)) {
+    case GammaGroundTailResult::advanced:
+        return;
+    case GammaGroundTailResult::stand_action:
+        missing("native_gamma_ground_tail_stand_action");
+    case GammaGroundTailResult::slope_aim:
+        missing("native_gamma_ground_tail_aim");
+    }
 }
 } // namespace
 void ground_mode(Context &context, Primary task, const TaskWorkHandle &motion, const Player &player) {

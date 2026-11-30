@@ -84,6 +84,9 @@ struct State {
     std::uint32_t &movie_number;
     FieldStartPosition *field_start_position = nullptr;
     std::array<float, 3> gravity{};
+    // Source global written by the player scene pass; unnamed in the symbol
+    // database, so the semantic name is the only owner. Zero at boot.
+    std::uint32_t special_surface = 0;
     std::int32_t gravity_angle_x = 0, gravity_angle_z = 0;
     std::uint8_t perfect_chaos_debug = 0;
     MaterialCallback material_callback = MaterialCallback::None;
