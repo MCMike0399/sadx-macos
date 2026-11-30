@@ -738,7 +738,7 @@ CS_SAVE_SOURCE ?= $(REFERENCE_GAME_DIR)/savedata
 .PHONY: native-character-select-display private-native-assets build/cs-display-assets
 # The append-only Gamma display records are imported from the pinned original
 # character archive. They stay a private build fixture; the canonical pack is unchanged.
-build/display-append/sonic-selection.actions: tools/import/gamma_display_resources.py tools/import/gamma_actor_resources.py tools/import/character_actions.py | build
+build/display-append/sonic-selection.actions: tools/import/gamma_display_resources.py tools/import/gamma_actor_resources.py tools/import/character_actions.py $(wildcard tools/import/*_actor_resources.py tools/import/*_declarations.py) | build
 	mkdir -p build/display-append
 	$(REFERENCE_PYTHON) tools/import/gamma_display_resources.py "$(GAME_SYSTEM)/CHRMODELS_orig.dll" "$(GAME_EXE)" $@ > build/display-append/import.json
 private-native-assets:
