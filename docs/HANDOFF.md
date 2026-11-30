@@ -1472,3 +1472,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: the boundary run passes with exit 1, frame 1332, title c7d02f64, semantic state passed and stop sonic_direct_ahead_action_model.
 * Verified: provenance, readability, layers, profile patches and global owners are 0.
 * Next: import or explicitly own SONIC_OBJECTS slot 55, then the next scheduled Sonic children in stop order.
+
+### 2026-11-29 — Sonic aura transform slot imported and the direct-ahead write wired (J, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier still exits 1 at frame 1332 on the title hash c7d02f64 with semantic state passing, but the stop moved from sonic_direct_ahead_action_model to native_player_auxiliary_initializer. No CharacterSelect frame is presented.
+* Changed: the Sonic actor import appends SONIC_OBJECTS slot 55, the aura transform tree, after every existing declaration, so the first 2949 selection records, the initial Stand action and its digest stay byte identical. The tree adds 158 records: 62 objects, 19 models and their vectors, meshes, indices and one shared material array.
+* Changed: SonicDirectAhead's final stores now copy the first sensor's yaw and pitch words unchanged into the imported slot 55 rotation for player zero. The angle words are 32-bit copies, with no truncation; the source reads the sensor and writes the aura on every path.
+* Asm correction: the source model renderer never tests nbMat. It masks each meshset material id and indexes the material list directly, so a source model can declare zero materials while its meshes still name the shared list. The importer now imports the entries the meshes index and the pack decoder bounds those ids by the imported list length.
+* Verified: make -j10 build/sadx-native exits 0. sonic-model-native, sonic-initialization-native (new aura-copy assertion), sonic-animation-integration, native-editor-binding, selection-pack-append, selection-character-pack, native-character-selection-assets and the Gamma/Big/Amy/Miles/Knuckles asset and display units exit 0 against the regenerated packs.
+* Verified: the frontier boundary run passes with exit 1, frame 1332, title c7d02f64, semantic state passed and stop native_player_auxiliary_initializer. Provenance, readability, layers, profile patches and constexpr tables report no problems.
+* Packs: canonical 3486 records and 778420 bytes, digest 56d2018d; the private append pack is 961090 bytes, digest 7c996e3c. The previously pinned 2949-record prefix digest 58541b2d is unchanged.
+* Judge inputs touched for the root's fix(judge): test_sonic_actor_resources (3302/760168 to 3460/772476), gamma test appended ids (3303 to 3461), gamma probe old count (3302 to 3460), selection pack counts and Stand (3328/766112/3303 to 3486/778420/3461), CharacterSelect DTO count (3328 to 3486), constexpr review evidence hash for character_pack.
+* Next: the CharBubble player auxiliary initializer now stops the frame, then the Sonic effect and jiggle callbacks in stop order.
