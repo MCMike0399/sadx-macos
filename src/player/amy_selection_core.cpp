@@ -17,6 +17,7 @@ enum class Mode : std::uint8_t { // MD_AMY, New.h names not established
     Initialize = 0,              // MD_AMY_INIT
     Stand = 1,                   // MD_AMY_STND
     Walk = 2,                    // MD_AMY_WALK
+    Fall = 8,                    // MD_AMY_FALL
     Slash = 47,                  // '/' source mode
     Cart = 50,                   // '2' source mode
     Edit = 53                    // '5' source mode forced by CheckEditMode
@@ -460,9 +461,27 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
         }
         // Source case 1 ends here; the idle path has no timer or animation store.
         break;
+    case Mode::Fall:
+        // The source fall update re-tests the next-action gate first; the
+        // landing/speed continuation behind it stays a named seam.
+        if (check_next_action(context, task, player, motion))
+            return;
+        unrecovered_mode(context, task.mode);
     default:
         unrecovered_mode(context, task.mode);
     }
+}
+
+// The reached MD_AMY_FALL body shares BigTheCat's mode-eight composition: the
+// six callees run in source order and each leaf keeps its own owner boundary.
+void fall_mode(Context &context, Primary task, const TaskWorkHandle &motion,
+               const Player &player) {
+    reset_angle(context, task, motion, player);
+    if (reset_acceleration_air(context, task, motion, player) == 0)
+        get_acceleration_air(context, task, motion, player);
+    get_speed(context, task, motion, player);
+    (void)set_position(context, task, motion, player);
+    reset_position(context, task, motion, player);
 }
 
 void run(Context &context, const TaskHandle &object) {
@@ -487,6 +506,9 @@ void run(Context &context, const TaskHandle &object) {
         (void)set_position(context, task, motion, player);
         reset_position(context, task, motion, player);
         stand_tail(context, motion);
+        break;
+    case Mode::Fall:
+        fall_mode(context, task, motion, player);
         break;
     default:
         unrecovered_mode(context, task.mode);

@@ -431,6 +431,32 @@ void TitleScene::exec_selection_amy(TaskScheduler &scheduler, const TaskHandle &
     const editor::View editor_state{scene.session_.editor_status_,
                                     scene.session_.mission_editor_status_};
     context.editor_state = &editor_state;
+    context.held_buttons = scene.input_.pad_held;
+    context.jump_buttons = scene.input_.jump_mask;
+    context.attack_buttons = scene.input_.action_mask;
+    context.grab_buttons = scene.input_.grab_mask;
+    // NOTSA: one borrowed GetAnalog view over the same session input, stage and
+    // player-number owners for the shared ground and fall leaves.
+    PlayerInputRuntime amy_input_runtime;
+    amy_input_runtime.stage = scene.session_.stage_;
+    amy_input_runtime.act = scene.session_.act_;
+    amy_input_runtime.current_character = scene.session_.bootstrap_.player_number;
+    if (scene.input_.normalized_input) {
+        for (std::size_t slot = 0; slot < amy_input_runtime.normalized.size(); ++slot) {
+            const auto &source = (*scene.input_.normalized_input)[slot];
+            amy_input_runtime.normalized[slot] = NormalizedPlayerInput{source.angle, source.magnitude};
+        }
+    }
+    const auto &amy_players = scene.session_.players_.registry.players;
+    for (std::size_t slot = 0;
+         slot < amy_input_runtime.no_control_timer.size() && slot < amy_players.size(); ++slot) {
+        const auto &player = amy_players[slot];
+        if (player && player->physics) {
+            if (const auto timer = player_no_control_timer(*player->physics))
+                amy_input_runtime.no_control_timer[slot] = static_cast<std::uint16_t>(*timer);
+        }
+    }
+    context.input_runtime = &amy_input_runtime;
     if (scene.session_.lighting_ && scene.session_.character_pack_) {
         const ModelDrawEnvironment environment{*scene.session_.character_pack_,
             scene.session_.character_scene_, scene.session_.bootstrap_.material_callback,

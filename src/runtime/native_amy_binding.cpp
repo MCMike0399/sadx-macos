@@ -12,6 +12,18 @@
 #include "player/event_actions.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/selection_player_queries.hpp"
+#include "player/player_input.hpp"
+#include "player/player_movement.hpp"
+#include "player/player_acceleration_air.hpp"
+#include "player/player_animation_state.hpp"
+#include "player/player_physics_constants.hpp"
+#include "player/player_position.hpp"
+#include "player/player_projection.hpp"
+#include "player/player_scene_position_composition.hpp"
+#include "player/player_ground_physics.hpp"
+#include "player/player_reset_angle.hpp"
+#include "player/floor_angles.hpp"
+#include "player/sonic_player_internal.hpp"
 #include "runtime/native_character_shadow_draw.hpp"
 #include "runtime/native_display.hpp"
 #include "runtime/native_player_system.hpp"
@@ -20,6 +32,7 @@
 #include "runtime/object_draw_context.hpp"
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -320,73 +333,161 @@ void update_tail_objects(Context &context, const Player &player) {
     const auto side = (equipment(context, player) & kPlayerFacingMask) != 0 ? 2u : 1u;
     root.sibling = objects[side];
 }
+// NOTSA: the checker ABI reads Controllers[task.player_index].held against the
+// source AttackButtons/JumpButtons/GrabButtons globals.
+std::uint32_t held_buttons(Context &context, std::uint8_t index) {
+    if (!context.held_buttons)
+        missing("native_amy_held_buttons");
+    return context.held_buttons(index);
+}
+std::uint32_t jump_buttons(Context &context) {
+    if (!context.jump_buttons)
+        missing("native_amy_jump_buttons");
+    return context.jump_buttons();
+}
+std::uint32_t attack_buttons(Context &context) {
+    if (!context.attack_buttons)
+        missing("native_amy_attack_buttons");
+    return context.attack_buttons();
+}
+std::uint32_t grab_buttons(Context &context) {
+    if (!context.grab_buttons)
+        missing("native_amy_grab_buttons");
+    return context.grab_buttons();
+}
 void chao_setup(Context &, const TaskWorkHandle &, const Player &, std::uint8_t) {
     missing("native_amy_chao_setup");
 }
-bool check_damage(Context &, Primary, const TaskWorkHandle &, const Player &player) {
-    // AmyCheckDamage tests playerwk (edi) first and returns 0 when it is
-    // absent, so the pre-initialization frame takes the source no-damage store.
+// NOTSA: AmyCheckDamage. It returns zero when the player is absent, the task
+// hurt bit (status&4) and the player attribute 0x10000 are both clear, or the
+// mode is 0x30; the transition body stays a named seam.
+bool check_damage(Context &, Primary task, const TaskWorkHandle &, const Player &player) {
+    constexpr std::uint16_t kHurt = 4;
+    constexpr std::uint32_t kDamageAttribute = 0x10000;
+    constexpr std::uint8_t kNoDamageMode = 0x30;
+    constexpr std::uint8_t kDamageModeA = 0x11, kDamageModeB = 0x12;
     if (!player)
         return false;
-    missing("native_amy_check_damage");
+    if ((task.status & kHurt) == 0 && (physics(player).attributes & kDamageAttribute) == 0)
+        return false;
+    if (task.mode == kNoDamageMode)
+        return false;
+    if (task.mode == kDamageModeA || task.mode == kDamageModeB)
+        missing("native_amy_check_damage_position_copy");
+    missing("native_amy_check_damage_body");
 }
 void hurt_reaction(Context &, Primary, const Player &) {
     missing("native_amy_hurt_reaction");
 }
 void scatter_rings(Context &, std::uint8_t) { missing("native_amy_scatter_rings"); }
-bool check_next_action(Context &, Primary, const Player &, const TaskWorkHandle &) {
-    // AmyCheckNextAction is the event/next-action state machine: its ewp
-    // move/path prefix and the kNextAction/smode table can both store a new
-    // mode, so it is not a preview-zero predicate.
-    missing("native_amy_check_next_action");
+// NOTSA: AmyCheckNextAction. The recovered event-action prefix guards on the
+// idle move mode and an active path link; the kNextAction flag selects the
+// sub-mode table, which stays a named seam. The preview event work is idle.
+bool check_next_action(Context &context, Primary task, const Player &, const TaskWorkHandle &) {
+    constexpr std::uint16_t kNextAction = 0x1000;
+    constexpr std::uint16_t kEventRetainedFlags = 0xdaff; // byte taskwk+5 & 0xda
+    constexpr std::uint8_t kEventMode = 0x2d;
+    auto &memory = arena(context);
+    const auto primary_work = context.task->primary_work;
+    std::uint8_t move = 0;
+    try {
+        move = event_actions::move_mode(memory, primary_work);
+    } catch (...) {
+        missing("native_amy_check_next_action_event_mode");
+    }
+    if (move != 0)
+        missing("native_amy_check_next_action_event_move");
+    bool path = false;
+    try {
+        path = event_actions::has_path(memory, primary_work);
+    } catch (...) {
+        missing("native_amy_check_next_action_event_path");
+    }
+    if (path) {
+        task.status = static_cast<std::uint16_t>(task.status & kEventRetainedFlags);
+        task.mode = kEventMode;
+        return true;
+    }
+    if ((task.status & kNextAction) == 0)
+        return false;
+    missing("native_amy_check_next_action_submode");
 }
-bool check_fall(Context &, Primary, const Player &, const TaskWorkHandle &) {
-    // AmyCheckFall stores MD_AMY_FALL and reqaction 0x12 whenever the status
-    // low bits are clear, which is the preview's first stand condition.
-    missing("native_amy_check_fall");
+// NOTSA: AmyCheckFall. The low status bits select the fall/landing branches;
+// the reached preview has them clear and stores MD_AMY_FALL plus request 0x12.
+bool check_fall(Context &context, Primary task, const Player &player, const TaskWorkHandle &) {
+    constexpr std::uint16_t kFallEntryStatus = 0x100;
+    constexpr std::uint16_t kHoldingStatus = 0x800;
+    constexpr std::uint8_t kFallMode = 8;
+    constexpr std::uint8_t kSoftLandingMode = 5;
+    constexpr std::uint16_t kFallAnimation = 0x12;
+    if ((task.status & 3) != 0)
+        return false;
+    if ((task.status & kFallEntryStatus) != 0) {
+        task.mode = kSoftLandingMode;
+        return true;
+    }
+    if ((task.status & kHoldingStatus) != 0)
+        missing("native_amy_check_fall_holding");
+    task.mode = kFallMode;
+    requested_animation(context, player) = kFallAnimation;
+    return true;
 }
-bool check_drop_off(Context &context, Primary, const Player &player) {
-    // AmyCheckDropOff's first guard is playerwk+0x80 == 1. Mode zero clears
-    // that byte; only the unrecovered DROF entry sets it.
+bool check_drop_off(Context &context, Primary task, const Player &player) {
+    // AmyCheckDropOff requires playerwk+0x80 == 1, then the attack or jump pad
+    // bit. Mode zero clears that byte, so the drop-off body stays unreached.
     if (extra(context, player).byte_80 != 1)
         return false;
-    missing("native_amy_check_drop_off");
+    if ((held_buttons(context, task.player_index) &
+         (attack_buttons(context) | jump_buttons(context))) == 0)
+        return false;
+    missing("native_amy_check_drop_off_body");
 }
-bool check_drtk(Context &context, Primary, const Player &player) {
-    // AmyCheckDrtk returns 0 immediately when playerwk+0x80 == 1. Below that,
-    // the unrecovered event-global read and the attack-pad gate decide.
+bool check_drtk(Context &context, Primary task, const Player &player) {
+    // AmyCheckDrtk returns 0 immediately when playerwk+0x80 == 1. Below that the
+    // event-global read and the attack-pad gate decide; both stay a named seam
+    // (the global has no native owner in this preview).
     if (extra(context, player).byte_80 == 1)
         return false;
-    missing("native_amy_check_drtk");
+    (void)task;
+    missing("native_amy_check_drtk_body");
 }
-bool check_jump(Context &, Primary, const Player &) {
-    // AmyCheckJump gates on JumpAllowed, which reads the held jump mask and the
-    // task disable-control bit. The pad owner is not part of this context.
-    missing("native_amy_check_jump");
+bool check_jump(Context &context, Primary task, const Player &) {
+    // AmyCheckJump's JumpAllowed call returns zero under the disable-control bit
+    // or when the held word has no JumpButtons bit; the preview holds neither.
+    constexpr std::uint16_t kDisableControl = 0x4000;
+    if ((task.status & kDisableControl) != 0)
+        return false;
+    if ((held_buttons(context, task.player_index) & jump_buttons(context)) == 0)
+        return false;
+    missing("native_amy_check_jump_allowed");
 }
-bool check_grab(Context &, Primary, const Player &, const TaskWorkHandle &) {
-    // AmyCheckGrab starts with the held grab mask; without the pad owner the
-    // preview-zero branch cannot be proven here.
-    missing("native_amy_check_grab");
+bool check_grab(Context &context, Primary task, const Player &, const TaskWorkHandle &) {
+    // AmyCheckGrab tests GrabButtons before any holder query; the preview holds
+    // no grab button.
+    if ((held_buttons(context, task.player_index) & grab_buttons(context)) == 0)
+        return false;
+    missing("native_amy_check_grab_body");
 }
-bool check_handle(Context &context, Primary, const Player &player, const TaskWorkHandle &) {
-    // AmyCheckHandle stores MD_AMY_HNDL only when the held attack mask and
-    // playerwk+0x82 bit 0 are both set. Mode zero and the common tail leave
-    // that free byte zero, so the byte conjunct alone proves the zero branch.
+bool check_handle(Context &context, Primary task, const Player &player, const TaskWorkHandle &) {
+    // AmyCheckHandle needs the held attack bit and playerwk+0x82 bit 0.
+    if ((held_buttons(context, task.player_index) & attack_buttons(context)) == 0)
+        return false;
     if ((extra(context, player).byte_82 & 1) == 0)
         return false;
-    missing("native_amy_check_handle");
+    missing("native_amy_check_handle_body");
 }
 bool check_balance(Context &context, Primary, const Player &player) {
     // AmyCheckBalance's first guard is playerwk+0x82 bit 1; the common tail
     // clears that byte at the end of every frame.
     if ((extra(context, player).byte_82 & 2) == 0)
         return false;
-    missing("native_amy_check_balance");
+    missing("native_amy_check_balance_body");
 }
-bool check_hat(Context &, Primary, const Player &) {
+bool check_hat(Context &context, Primary task, const Player &) {
     // AmyCheckHat starts with the held attack mask.
-    missing("native_amy_check_hat");
+    if ((held_buttons(context, task.player_index) & attack_buttons(context)) == 0)
+        return false;
+    missing("native_amy_check_hat_body");
 }
 bool stage_pickup(Context &context, Primary, const TaskWorkHandle &, const Player &) {
     // The recovered owner returns zero outside the Chao stages.
@@ -399,7 +500,20 @@ bool stage_action(Context &context, Primary, const TaskWorkHandle &, const Playe
         return false;
     missing("native_amy_stage_action");
 }
-bool analog_input(Context &, Primary) { missing("native_amy_analog_input"); }
+// NOTSA: binds GetAnalog to the canonical recovered input owner. The source
+// passes null angle and magnitude outputs, so only activity is returned.
+bool analog_input(Context &context, Primary) {
+    if (!context.task || !context.task->primary_state)
+        missing("native_amy_analog_primary");
+    if (!context.input_runtime)
+        missing("native_amy_analog_input_runtime");
+    const auto result = get_player_input(input_task_view(*context.task->primary_state),
+                                         *context.input_runtime, context.rendering.arithmetic(),
+                                         nullptr, nullptr, {});
+    if (!result)
+        missing("native_amy_analog_input");
+    return result.active.value_or(false);
+}
 // NOTSA: live player, event and imported sensor owners for AmyDirectAhead.
 struct AmyDirectAheadCalls final : DirectAheadCalls {
     native::PlayerSystem &players;
@@ -724,8 +838,80 @@ void draw_action(Context &context, const Player &player, std::uint16_t animation
     ImportedMotionView motion(resources.motions.at(*action.motion.id), resources);
     submit(context, static_cast<character_pack::ResourceId>(*action.object.id), &motion, frame);
 }
-[[noreturn]] void draw_generated_action(Context &, const Player &, float) {
-    missing("native_amy_display_generated_action");
+namespace {
+// NOTSA: the transition-frame generated action read through the recovered
+// allocated-action layout. Per-node channel words reference key arrays and the
+// per-channel counts live in the node header; the recovered ds_ActionClipNoScale
+// consumes them exactly as the imported ActionClip does.
+class GeneratedMotion final : public animated_model::Motion {
+  public:
+    GeneratedMotion(const PlayerAnimationAllocatedAction &action, TaskWorkArena &arena)
+        : action_(action), arena_(arena) {}
+    std::uint32_t frame_count() override {
+        const auto &motion = value();
+        if (!motion.frame_count) missing("native_amy_generated_frame_count");
+        return *motion.frame_count;
+    }
+    std::uint16_t type() override { return value().type.value_or(0); }
+    std::uint16_t interpolation() override {
+        const auto &motion = value();
+        if (!motion.input_function) missing("native_amy_generated_interpolation");
+        return *motion.input_function;
+    }
+    bool has_keys(unsigned node, unsigned channel) override {
+        return bool(channel_keys(node, channel));
+    }
+    std::uint32_t key_count(unsigned node, unsigned channel) override {
+        const auto &motion = value();
+        if (!motion.data) missing("native_amy_generated_data");
+        const auto three_channels = (motion.type.value_or(0) & 4U) != 0;
+        const unsigned stride = three_channels ? 24U : 16U;
+        const unsigned count_offset =
+            node * stride + (three_channels ? 12U : 8U) + channel * 4U;
+        std::uint32_t count = 0;
+        if (!arena_.read(*motion.data, count_offset, &count, sizeof(count)))
+            missing("native_amy_generated_key_count");
+        return count;
+    }
+    std::uint32_t key_word(unsigned node, unsigned channel, unsigned key, unsigned word) override {
+        const auto keys = channel_keys(node, channel);
+        if (!keys) missing("native_amy_generated_keys");
+        std::uint32_t result = 0;
+        if (!arena_.read(keys, std::size_t(key) * 16 + word * 4, &result, sizeof(result)))
+            missing("native_amy_generated_key_word");
+        return result;
+    }
+
+  private:
+    const PlayerAnimationAllocatedMotion &value() {
+        if (!action_.motion || !*action_.motion) missing("native_amy_generated_motion");
+        return **action_.motion;
+    }
+    TaskWorkHandle channel_keys(unsigned node, unsigned channel) {
+        const auto &motion = value();
+        if (!motion.data) missing("native_amy_generated_data");
+        const unsigned stride = (motion.type.value_or(0) & 4U) ? 24U : 16U;
+        const auto reference = arena_.reference(*motion.data, node * stride + channel * 4U);
+        return reference ? reference.work : TaskWorkHandle{};
+    }
+    const PlayerAnimationAllocatedAction &action_;
+    TaskWorkArena &arena_;
+};
+} // namespace
+// NOTSA: the transition frame draws the allocated generated action through the
+// recovered ds_ActionClipNoScale. The object, allocated motion and arena key
+// layout are the live owners the animation update built.
+void draw_generated_action(Context &context, const Player &player, float frame) {
+    animation::View view{physics(player), player_allocation(context, player)};
+    auto fields = animation::detail::NativeAccess{}.state(view);
+    if (!fields.buffer || !*fields.buffer)
+        missing("native_amy_generated_action_buffer");
+    const auto &action = **fields.buffer;
+    if (!action.object || !action.object->id)
+        missing("native_amy_generated_action_object");
+    const auto root = static_cast<character_pack::ResourceId>(*action.object->id);
+    GeneratedMotion motion(action, arena(context));
+    submit(context, root, &motion, frame);
 }
 [[noreturn]] void draw_event_model(Context &) { missing("native_amy_display_event_model"); }
 bool special_body(Context &context, std::uint8_t mode) {
@@ -779,20 +965,402 @@ void draw_character_shadow(Context &context, const Player &player, const TaskHan
 }
 
 void destroy(Context &, const TaskHandle &) { missing("native_amy_destruct"); }
-void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_amy_get_rotation");
+// NOTSA: the shared ground-physics adapter over the Amy task/player/motion/
+// display owners. Every value is a borrow; a missing fact names its boundary.
+namespace {
+class AmyGroundAdapter {
+  public:
+    using Site = sonic::Site;
+    using Operation = sonic::Operation;
+    struct Reply {
+        std::optional<std::uint32_t> value;
+    };
+    using Result = Reply;
+    AmyGroundAdapter(Context &context, Primary, const TaskWorkHandle &, const Player &player)
+        : context(context), record(player) {
+        if (!context.task || !context.task->primary_state) missing("native_amy_ground_primary");
+        if (!record || !record->physics) missing("native_amy_ground_player");
+        if (!record->motion) missing("native_amy_ground_motion");
+        if (!context.input_runtime) missing("native_amy_ground_input_runtime");
+        const auto &gravity = context.bootstrap.gravity;
+        gravity_value = NinjaVector{gravity[0], gravity[1], gravity[2]};
+    }
+    struct Scope {
+        ~Scope() {}
+    };
+    Scope capture_motion() { return {}; }
+    Result done(std::optional<std::uint32_t> value = {}) { return {value}; }
+    PlayerTaskState &task() { return *context.task->primary_state; }
+    PlayerMotionState &world() { return *record->motion; }
+    PlayerOrientation &orientation() { return task().orientation; }
+    Player require_player(Site) {
+        if (!record || !record->physics) missing("native_amy_ground_player");
+        return record;
+    }
+    Player player_unchecked() { return record; }
+    void require_task(Site) { (void)task(); }
+    void require_world(Site) { (void)world(); }
+    void require_motion(Site, Operation = Operation::SetMotion) { (void)world(); }
+    void require_speed_frame(Site site) {
+        require_task(site);
+        require_world(site);
+    }
+    void require_dispatch_frame(Site site) { require_speed_frame(site); }
+    std::uint8_t index() { return task().player_index; }
+    NinjaVector &speed(const Player &value) {
+        if (!value || !value->physics) missing("native_amy_ground_player");
+        return value->physics->motion.speed;
+    }
+    NinjaVector &world_speed() { return world().motion.speed; }
+    std::uint32_t attributes(const Player &value) {
+        if (!value || !value->physics) missing("native_amy_ground_player");
+        return value->physics->attributes;
+    }
+    std::uint32_t attributes(const Player &value, Site) { return attributes(value); }
+    std::uint32_t prior_attributes(const Player &value) {
+        if (!value || !value->physics || !value->physics->prior_attributes)
+            missing("native_amy_ground_prior_attributes");
+        return *value->physics->prior_attributes;
+    }
+    std::uint32_t prior_attributes(const Player &value, Site) {
+        return prior_attributes(value);
+    }
+    const NinjaVector &floor_normal(const Player &value, Site) {
+        if (!value || !value->physics || !value->physics->floor_normal)
+            missing("native_amy_ground_floor_normal");
+        return *value->physics->floor_normal;
+    }
+    const NinjaVector &world_gravity(Site) { return gravity_value; }
+    std::int32_t &target_yaw() { return world().target_yaw; }
+    std::int32_t world_angle(unsigned axis, Site) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle) missing(axis == 0 ? "native_amy_ground_angle_x"
+                                      : "native_amy_ground_angle_z");
+        return *angle;
+    }
+    void world_angle(unsigned axis, std::int32_t value) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle) missing(axis == 0 ? "native_amy_ground_angle_x"
+                                      : "native_amy_ground_angle_z");
+        *angle = value;
+    }
+    void alignment(const Player &value, float alignment) {
+        if (!value || !value->physics) missing("native_amy_ground_player");
+        value->physics->dotp = alignment;
+    }
+    PlayerParameters &parameters(const Player &value, Site) {
+        if (!value) missing("native_amy_ground_parameters");
+        return value->parameters;
+    }
+    PlayerCoordinates &coordinates() { return context.rendering.player_coordinates(); }
+    auto &fp() { return context.rendering.arithmetic(); }
+    struct Input {
+        bool active = false;
+        bool angle_written = false;
+        std::int32_t angle = 0;
+    };
+    Input input(Site) {
+        std::int32_t angle = 0;
+        const auto result = get_player_input(input_task_view(task()), *context.input_runtime, fp(),
+                                             &angle, nullptr, {});
+        if (!result || !result.active) missing("native_amy_ground_input");
+        return {*result.active, (result.outputs_written & 1) != 0, angle};
+    }
+    void require_angle(const Input &value, Site) {
+        if (!value.angle_written) missing("native_amy_ground_input_angle");
+    }
+    std::array<std::int16_t, 2> raw_axes(Site) { missing("native_amy_ground_raw_axes"); }
+    std::array<std::int32_t, 2> camera_angles(Site) {
+        missing("native_amy_ground_camera_angles");
+    }
+    const CoordinateAxisConstants &axis() { return player_coordinate_axis_constants(); }
+    double surface_angle_units() { return player_position_constants().angle_units; }
+    double surface_positive_factor() { return player_position_constants().positive_factor; }
+    std::int32_t project_angle(NinjaVector first, NinjaVector second, const NinjaVector &normal,
+                               Site) {
+        const auto result = projection_vector_angle(
+            first, second, &normal, player_coordinate_axis_constants(),
+            player_projection_angle_constants(), player_inverse_math(), fp());
+        if (!result) missing("native_amy_ground_projection");
+        return *result.angle;
+    }
+    void coordinate_result(const CoordinateResult &result, Site) {
+        if (!result) missing("native_amy_ground_coordinate");
+    }
+    void world_to_player(NinjaVector &vector, Site site) {
+        coordinate_result(coordinates().world_to_player(orientation(), vector, fp()), site);
+    }
+    void task_to_world(NinjaVector &vector, Site site) {
+        coordinate_result(coordinates().task_to_world(&orientation(), vector, fp()), site);
+    }
+    NormalAngles floor_angles(const NinjaVector &normal, Site) {
+        const auto result = floor_normal_angles(normal, player_floor_angle_constants(),
+                                                player_inverse_math(), fp());
+        if (!result.angles || result.failure != CrtAsinFailure::none)
+            missing("native_amy_ground_floor_angles");
+        return *result.angles;
+    }
+    void reset_ground_direction(const Player &, Site) {
+        missing("native_amy_ground_reset_direction");
+    }
+    void passive_rotation(const Player &, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_passive(owners, fp()))
+            missing("native_amy_ground_passive_rotation");
+    }
+    void blended_rotation(const Player &, std::int32_t target, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_blended(owners, target, fp()))
+            missing("native_amy_ground_blended_rotation");
+    }
+    void regular_rotation(const Player &, std::int32_t target, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_regular(owners, target, fp()))
+            missing("native_amy_ground_regular_rotation");
+    }
+
+  private:
+    PlayerGroundPhysics physics_owners() {
+        return PlayerGroundPhysics{task(),
+                                   world(),
+                                   *record->physics,
+                                   record->parameters,
+                                   coordinates(),
+                                   *context.input_runtime,
+                                   gravity_value,
+                                   ForcedInputAngleConversion{}};
+    }
+    Context &context;
+    Player record;
+    NinjaVector gravity_value{};
+};
+} // namespace
+// NOTSA: PGetRotation via the shared ground-input template.
+void get_rotation(Context &context, Primary task, const TaskWorkHandle &motion,
+                  const Player &player) {
+    AmyGroundAdapter adapter(context, task, motion, player);
+    (void)sonic::detail::ground_input(adapter);
 }
-void get_acceleration(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_amy_get_acceleration");
+// NOTSA: PGetAcceleration over the shared rotation owners.
+void get_acceleration(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime)
+        missing("native_amy_ground_acceleration_owner");
+    PlayerGroundPhysics owners{*context.task->primary_state,
+                               *player->motion,
+                               *player->physics,
+                               player->parameters,
+                               context.rendering.player_coordinates(),
+                               *context.input_runtime,
+                               NinjaVector{context.bootstrap.gravity[0],
+                                           context.bootstrap.gravity[1],
+                                           context.bootstrap.gravity[2]},
+                               {}};
+    if (!ground_calculate_acceleration(owners, context.rendering.arithmetic()))
+        missing("native_amy_ground_acceleration");
 }
-void get_speed(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_amy_get_speed");
+// NOTSA: PGetSpeed over the shared movement owner.
+void get_speed(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime ||
+        !context.task || !context.task->primary_state)
+        missing("native_amy_ground_speed_owner");
+    const auto result = run_player_movement(
+        *context.task->primary_state, *context.input_runtime, player->motion->motion,
+        *player->physics, player->parameters, context.rendering.player_coordinates(),
+        player_floor_angle_constants(), player_inverse_math(), context.rendering.arithmetic());
+    if (!result)
+        missing("native_amy_ground_speed");
 }
-std::int32_t set_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_amy_set_position");
+// NOTSA: PSetPosition over the shared set_player_position and position-scene
+// owners. The collision work borrows the canonical primary allocation; the
+// CharacterSelect preview has no loaded stage land table, so the empty
+// landscape path runs the recovered initial/early exit.
+std::int32_t set_position(Context &context, Primary, const TaskWorkHandle &,
+                          const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.task ||
+        !context.task->primary_state)
+        missing("native_amy_ground_position_owner");
+    PlayerTaskState &task = *context.task->primary_state;
+    PlayerPhysicsState &body = *player->physics;
+    PlayerMotionState &world = *player->motion;
+
+    auto component = collision(context, context.task->primary_work);
+    PlayerPositionCollisionScene scene;
+    scene.task_collision = PositionResourceRef{std::size_t{0}};
+    PositionCollisionWork own;
+    own.flags = component->flags;
+    own.hit_count = component->hit_count;
+    own.my_info_index = component->own_number;
+    own.info_count = component->info_count;
+    own.info = PositionResourceRef{std::size_t{0}};
+    if (component->other.lock()) {
+        own.hit_work = PositionResourceRef{std::size_t{1}};
+        auto &other = *component->other.lock();
+        PositionCollisionWork hit;
+        hit.flags = other.flags;
+        hit.hit_count = other.hit_count;
+        hit.my_info_index = other.own_number;
+        hit.info_count = other.info_count;
+        scene.works[1] = hit;
+    }
+    scene.works[0] = own;
+    PositionInfoTable table;
+    for (std::size_t index = 0; index < component->info.size(); ++index) {
+        const auto &source = component->info[index];
+        PositionCollisionInfo info;
+        info.form = static_cast<std::uint8_t>(source.form);
+        info.push = source.push;
+        info.damage = source.damage;
+        info.attributes = source.attributes;
+        info.a = source.a;
+        info.center = source.center;
+        info.c = source.c;
+        info.angle_y = source.angles[1];
+        table.records[static_cast<std::int16_t>(index)] = info;
+    }
+    scene.info_tables[0] = std::move(table);
+
+    PlayerSceneLandscape landscape;
+    landscape.dynamic_count = 0;
+    landscape.static_enabled = 0;
+    landscape.mesh_groups = SceneResourceReference{};
+    landscape.candidate_count = 0;
+
+    auto &coordinates = context.rendering.player_coordinates();
+    auto &fp = context.rendering.arithmetic();
+    NativeScenePositionOwners owners;
+    owners.task = &task;
+    owners.world = &world;
+    owners.player = &body;
+    owners.parameters = &player->parameters;
+    owners.landscape = &landscape;
+    owners.coordinates = &coordinates;
+    owners.fp = &fp;
+    owners.special_surface = &context.bootstrap.special_surface;
+    owners.gravity = NinjaVector{context.bootstrap.gravity[0], context.bootstrap.gravity[1],
+                                 context.bootstrap.gravity[2]};
+    owners.initializer = &player_contact_initializer_constants();
+    owners.rotation = &player_rotation_constants();
+    owners.parameter_defaults = &player_contact_parameter_defaults();
+    owners.attribute_constants = &player_contact_attribute_constants();
+    owners.broadphase_constants = &player_scene_broadphase_constants();
+
+    const char *seam = nullptr;
+    const auto collide = [&owners, &seam](bool alternate, PlayerTaskState &caller_task,
+                                          PlayerMotionState *caller_world,
+                                          PlayerPhysicsState &caller_player,
+                                          PlayerParameters &caller_parameters,
+                                          PlayerCoordinates *caller_coordinates, auto &caller_fp) {
+        NativeScenePositionOwners live = owners;
+        live.task = &caller_task;
+        live.world = caller_world;
+        live.player = &caller_player;
+        live.parameters = &caller_parameters;
+        live.coordinates = caller_coordinates;
+        live.fp = &caller_fp;
+        const auto result = alternate ? position_player_in_scene_alternate(live)
+                                      : position_player_in_scene(live);
+        if (!result) {
+            seam = result.seam;
+            return PositionCollisionResult{PlayerPositionFailure::collision_owner_failed, {}, 0, {}};
+        }
+        return PositionCollisionResult{PlayerPositionFailure::none, result.outcome, 0, {}};
+    };
+    PlayerPositionCallees callees;
+    callees.ordinary_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                            PlayerPhysicsState &p, PlayerParameters &params,
+                                            PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                            auto &f) {
+        return collide(false, t, m, p, params, c, f);
+    };
+    callees.alternate_collision = [&collide](PlayerTaskState &t, PlayerMotionState *m,
+                                             PlayerPhysicsState &p, PlayerParameters &params,
+                                             PlayerPositionCollisionScene &, PlayerCoordinates *c,
+                                             auto &f) {
+        return collide(true, t, m, p, params, c, f);
+    };
+
+    const PlayerPositionRuntime runtime{context.stage, context.act, player_inverse_math()};
+    const auto result = set_player_position(task, &world, body, player->parameters, scene,
+                                            player_position_constants(), player_rotation_constants(),
+                                            runtime, callees, &coordinates, fp);
+    if (!result)
+        missing(seam ? seam : "native_amy_ground_position");
+    if (!result.outcome)
+        missing("native_amy_ground_position_outcome");
+    return *result.outcome;
 }
-void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    missing("native_amy_reset_position");
+// NOTSA: PResetPosition via the shared copy-local-speed template.
+void reset_position(Context &context, Primary primary, const TaskWorkHandle &motion,
+                    const Player &player) {
+    AmyGroundAdapter adapter(context, primary, motion, player);
+    (void)sonic::detail::copy_local_speed(adapter);
+}
+// NOTSA: PResetAngle over the shared reset-angle owner. The source orientation
+// is the task rotation; the transform callees are the canonical PConvertVector
+// pair and the gravity targets are the bootstrap owner.
+void reset_angle(Context &context, Primary, const TaskWorkHandle &, const Player &player) {
+    if (!player || !player->physics || !context.task || !context.task->primary_state)
+        missing("native_amy_fall_reset_angle_owner");
+    ResetAngleCallees callees;
+    callees.player_to_world = [&context](const PlayerOrientation *orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().task_to_world(orientation, vector, fp);
+    };
+    callees.world_to_player = [&context](const PlayerOrientation &orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().world_to_player(orientation, vector, fp);
+    };
+    auto &orientation = context.task->primary_state->orientation;
+    switch (reset_player_angle(physics(player), player->parameters, orientation,
+                               context.bootstrap.gravity_angle_x, context.bootstrap.gravity_angle_z,
+                               callees, context.rendering.arithmetic())) {
+    case ResetAngleResult::skipped:
+    case ResetAngleResult::reset:
+        return;
+    case ResetAngleResult::unavailable_speed:
+        missing("native_amy_fall_reset_angle_speed");
+    case ResetAngleResult::unavailable_equipment:
+        missing("native_amy_fall_reset_angle_equipment");
+    case ResetAngleResult::unavailable_transform:
+        missing("native_amy_fall_reset_angle_transform");
+    }
+}
+// NOTSA: PResetAccelerationAir. The source declines while the signed player
+// island number is not positive; the reached preview is zero, so it returns
+// zero and PGetAccelerationAir runs. The positive-island body stays a seam.
+std::int32_t reset_acceleration_air(Context &, Primary, const TaskWorkHandle &,
+                                    const Player &player) {
+    if (!player || !player->physics)
+        missing("native_amy_fall_reset_acceleration_air_owner");
+    const auto island = player_initialization::bind_underwater_player(player).island_number;
+    if (static_cast<std::int16_t>(island) <= 0)
+        return 0;
+    missing("native_amy_fall_reset_acceleration_air_body");
+}
+// NOTSA: PGetAccelerationAir through the shared air-acceleration owner. The
+// reached preview has clear gravity-flag and inactive input, so only the
+// gravity term, world transform and inactive-input store are consumed.
+void get_acceleration_air(Context &context, Primary, const TaskWorkHandle &,
+                          const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime ||
+        !context.task || !context.task->primary_state)
+        missing("native_amy_fall_acceleration_air_owner");
+    PlayerAccelerationRuntime runtime;
+    const auto &gravity = context.bootstrap.gravity;
+    runtime.world_gravity = NinjaVector{gravity[0], gravity[1], gravity[2]};
+    runtime.input = *context.input_runtime;
+    AirAccelerationCallees callees;
+    callees.world_to_player = [&context](const PlayerOrientation &orientation, NinjaVector &vector,
+                                         fidelity::Context &fp) {
+        return context.rendering.player_coordinates().world_to_player(orientation, vector, fp);
+    };
+    const AirAccelerationConstants constants{0.0f}; // observed source zero word
+    const auto result =
+        get_player_acceleration_air(*context.task->primary_state, *player->motion, *player->physics,
+                                    player->parameters, constants, runtime, callees,
+                                    context.rendering.arithmetic());
+    if (!result)
+        missing("native_amy_fall_acceleration_air");
 }
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t) {
     missing("native_amy_unrecovered_mode");

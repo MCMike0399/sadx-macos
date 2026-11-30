@@ -79,6 +79,12 @@ void get_speed(Context &, Primary, const TaskWorkHandle &, const Player &);
 std::int32_t set_position(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: native/reference binding to the canonical PResetPosition owner.
 void reset_position(Context &, Primary, const TaskWorkHandle &, const Player &);
+// NOTSA: the MD_AMY_FALL body's PResetAngle, PResetAccelerationAir and
+// PGetAccelerationAir leaves. PResetAngle and PGetAccelerationAir reuse their
+// canonical owners; the conditional air-reset names its positive-island seam.
+void reset_angle(Context &, Primary, const TaskWorkHandle &, const Player &);
+std::int32_t reset_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
+void get_acceleration_air(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: marks an unrecovered source mode body; must fail loudly.
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t mode);
 
@@ -171,7 +177,7 @@ void scale(Context &, const NinjaVector &);
 void store_collision_center(Context &, const TaskWorkHandle &, const NinjaVector &);
 void draw_action(Context &, const Player &, std::uint16_t animation, float frame);
 // NOTSA: generated-action display path awaiting a native owner.
-[[noreturn]] void draw_generated_action(Context &, const Player &, float frame);
+void draw_generated_action(Context &, const Player &, float frame);
 // STUB: SONIC 0x4187d0 DrawEventModel awaiting recovery
 [[noreturn]] void draw_event_model(Context &);
 // STUB: SONIC 0x486cd0 AmyDrawSpecialBody special modes awaiting recovery

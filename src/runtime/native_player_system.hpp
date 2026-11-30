@@ -242,6 +242,14 @@ struct Context {
     std::int16_t land_candidate_count = 0;
     // Borrowed source InstanceMatrices for CalcMMMatrix output and GetMMMatrix reads.
     model_matrices::State *model_matrices = nullptr;
+    // NOTSA: borrowed engine-pad held word and the source jump/attack/grab masks.
+    std::function<std::uint32_t(std::uint8_t)> held_buttons = {};
+    std::function<std::uint32_t()> jump_buttons = {};
+    std::function<std::uint32_t()> attack_buttons = {};
+    std::function<std::uint32_t()> grab_buttons = {};
+    // NOTSA: borrowed GetAnalog view over the same session input, stage and
+    // player-number owners; no second normalized-input state.
+    const PlayerInputRuntime *input_runtime = nullptr;
 };
 } // namespace sadx::amy_selection
 

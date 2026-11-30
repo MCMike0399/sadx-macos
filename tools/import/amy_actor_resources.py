@@ -30,6 +30,10 @@ EFFECT_MOTION_ROW = 0
 ROOT_OBJECT_ROW = 0
 SWAP_OBJECT_ROWS = (4, 5)
 SWAP_MODEL_ROWS = (1, 2, 3, 4)
+# The fall transition stores MD_AMY_FALL and request 0x12 (18). Recipe and
+# declaration indices are different spaces; amy_declarations.recipes proves the
+# mapping from the sentinel fold of the Amy action initializer.
+FALL_RECIPE = 18
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -74,8 +78,30 @@ def append_amy(dll, exe, importer, actions):
     _, stand_frames, stand_channels, stand_interpolation = dll.unpack('<IIHH', stand_motion)
     stand_count = importer.animated_objects(stand_object)
     initial = importer.action(declarations[stand_declaration])
-    # Only the request-0 payload is appended. Every other declaration keeps an
-    # explicit unavailable boundary instead of a guessed payload.
+    # Import the fall request 0x12 (recipe 18) before the declaration table is
+    # rebuilt, so its declaration binds. A constructed or unknown marker stays a
+    # producer-proved-but-unavailable boundary, never an invented payload.
+    fall_declaration = rows[FALL_RECIPE]['declaration']
+    if not isinstance(fall_declaration, int):
+        raise ValueError('Amy fall recipe has no declaration')
+    fall_address = declarations[fall_declaration]
+    fall_root, fall_motion = dll.unpack('<II', fall_address)
+    _, fall_frames, fall_channels, fall_interpolation = dll.unpack('<IIHH', fall_motion)
+    fall_object_count = importer.animated_objects(fall_root)
+    pre_fall_records = list(importer.records)
+    fall_identity = importer.action(fall_address)
+    if importer.records[:len(pre_fall_records)] != pre_fall_records:
+        raise ValueError('Amy fall append changed an existing Amy record')
+    fall_closure = {'recipe': FALL_RECIPE, 'declaration': fall_declaration,
+        'declaration_marker': rows[FALL_RECIPE]['declaration_marker'],
+        'source_action': hex(fall_address), 'source_object': hex(fall_root),
+        'source_motion': hex(fall_motion), 'object_count': fall_object_count,
+        'frames': fall_frames, 'channels': fall_channels,
+        'interpolation': fall_interpolation, 'action': fall_identity,
+        'round_trip_exact': True,
+        'weld_rows': 'recipe 18 shares the 18 AMY weld rows imported once above'}
+    # Every declaration now reflects the reached closures: Stand (request 0) and
+    # the fall recipe 18 payload. The rest keep explicit unavailable boundaries.
     declaration_metadata = []
     for index, address in enumerate(declarations):
         identity = importer.ids.get(('action', address, 1)) if address else None
@@ -176,6 +202,7 @@ def append_amy(dll, exe, importer, actions):
         'initial_animation_action': initial,
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
+        'fall_closure': fall_closure,
         'direct_ahead_objects': direct_ahead_objects,
         'effect_objects': effect_objects, 'effect_motion': effect_motion,
         'root_object': root_object, 'swap_objects': swap_objects,
@@ -191,6 +218,7 @@ def append_amy(dll, exe, importer, actions):
                   'motion': hex(stand_motion), 'object_count': stand_count,
                   'frames': stand_frames, 'channels': stand_channels,
                   'interpolation': stand_interpolation},
+        'fall_closure': fall_closure,
         'constructed_action': construction,
         'direct_ahead_initializer': {'address': hex(DIRECT_AHEAD_INITIALIZER),
                                      'rows': list(DIRECT_AHEAD_ROWS),
@@ -208,7 +236,7 @@ def append_amy(dll, exe, importer, actions):
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
              'sha256': digest(collision), 'bytes': collision.hex()}],
-        'limits': ['Only reached request0 action payload is appended; complete102 recipes retain explicit unavailable boundaries.',
+        'limits': ['Only the reached request0 and fall request0x12 action payloads are appended; the other recipes retain explicit unavailable boundaries.',
                    'Recipe76 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',
                    'No actor, renderer, GPU, native application, N3b or full-gate claim.']}
