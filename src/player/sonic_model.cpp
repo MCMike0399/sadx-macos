@@ -1,5 +1,6 @@
 #include "player/sonic_model.hpp"
 #include "player/player_initialization.hpp"
+#include "player/sonic_player.hpp"
 #include <stdexcept>
 
 namespace sadx::sonic_model {
@@ -10,6 +11,91 @@ constexpr std::uint32_t kControl3dConstant = 0x10;
 constexpr std::int32_t kHalfTurn = 0x8000;
 constexpr std::uint16_t kScaleRotation = 0x2000;
 constexpr std::uint8_t kHandPoseMask = 0x11;
+// SonicDirectAhead's sensor limits and adjustment steps (source literals).
+constexpr std::int32_t kSensorYawStep = 0x1000;
+constexpr std::int32_t kSensorOtherStep = 0x800;
+constexpr std::int32_t kSensorYawMax = 0x2000, kSensorYawMin = -0x2000;
+constexpr std::int32_t kSensorPitchMax = 0x400, kSensorPitchMin = -0x1800;
+constexpr std::int32_t kFirstOtherYawMax = 0x200, kFirstOtherYawMin = -0x1b00;
+constexpr std::int32_t kSecondOtherYawMax = 0x1b00, kSecondOtherYawMin = -0x200;
+constexpr std::int32_t kSharedOtherPitchMax = 0x800, kSharedOtherPitchMin = -0xd00;
+constexpr std::int32_t kSpareMax = 0x800, kSpareMin = -0xd00;
+constexpr std::int32_t kAngleMask = 0xffff;
+constexpr std::int32_t kAngleSignBit = 0x8000;
+constexpr std::uint32_t kAngleSignExtension = 0xffff0000U;
+// Source SubAngle: signed 16-bit difference.
+std::int32_t sub_angle(std::int32_t a, std::int32_t b) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(a - b));
+}
+// Source AdjustAngle: step the low 16-bit angle toward the target by at most
+// step, returning the target when already within range.
+std::int32_t adjust_angle(std::int32_t current, std::int32_t target, std::int32_t step) {
+    const auto from = static_cast<std::uint16_t>(current);
+    const auto to = static_cast<std::uint16_t>(target);
+    const auto difference = static_cast<std::int16_t>(static_cast<std::uint16_t>(to - from));
+    if (difference > step)
+        return static_cast<std::uint16_t>(from + step);
+    if (difference < -step)
+        return static_cast<std::uint16_t>(from - step);
+    return to;
+}
+// Source sign-extension of a stored low 16-bit angle, then its limit clamp.
+std::int32_t limited_angle(std::int32_t value, std::int32_t minimum, std::int32_t maximum) {
+    if (value > kAngleSignBit)
+        value |= static_cast<std::int32_t>(kAngleSignExtension);
+    if (value > maximum)
+        return maximum;
+    if (value < minimum)
+        return minimum;
+    return value;
+}
+void adjust_first_sensor(DirectAheadWorkState &state, DirectAheadCalls &calls,
+                         const std::array<ObjectId, 3> &objects) {
+    auto &angles = calls.object_angles(objects[0]);
+    state.yaw = limited_angle(adjust_angle(state.yaw, state.target_yaw, kSensorYawStep),
+                              state.yaw_min, state.yaw_max) & kAngleMask;
+    angles[1] = state.yaw;
+    state.pitch = limited_angle(adjust_angle(state.pitch, state.target_pitch, kSensorYawStep),
+                                state.pitch_min, state.pitch_max) & kAngleMask;
+    angles[2] = state.pitch;
+}
+void adjust_other_sensors(DirectAheadWorkState &state, DirectAheadCalls &calls,
+                          const std::array<ObjectId, 3> &objects) {
+    auto &first = calls.object_angles(objects[1]);
+    auto &second = calls.object_angles(objects[2]);
+    state.first_yaw = limited_angle(adjust_angle(state.first_yaw, state.second_target_yaw,
+                                                 kSensorOtherStep),
+                                    state.first_yaw_min, state.first_yaw_max) & kAngleMask;
+    first[1] = state.first_yaw;
+    state.second_yaw = limited_angle(adjust_angle(state.second_yaw, state.second_target_yaw,
+                                                  kSensorOtherStep),
+                                     state.second_yaw_min, state.second_yaw_max) & kAngleMask;
+    second[1] = state.second_yaw;
+    const auto shared = limited_angle(adjust_angle(state.first_pitch, state.second_target_pitch,
+                                                   kSensorOtherStep),
+                                      state.shared_pitch_min, state.shared_pitch_max) & kAngleMask;
+    state.first_pitch = shared;
+    state.second_pitch = shared;
+    first[2] = shared;
+    second[2] = shared;
+}
+void initialize_sensors(DirectAheadWorkState &state, DirectAheadCalls &calls,
+                        const std::array<ObjectId, 3> &objects) {
+    for (std::size_t index = 0; index < objects.size(); ++index)
+        state.saved_angles[index] = calls.object_angles(objects[index]);
+    state.yaw_max = kSensorYawMax;
+    state.yaw_min = kSensorYawMin;
+    state.pitch_max = kSensorPitchMax;
+    state.pitch_min = kSensorPitchMin;
+    state.first_yaw_max = kFirstOtherYawMax;
+    state.first_yaw_min = kFirstOtherYawMin;
+    state.spare_max = kSpareMax;
+    state.spare_min = kSpareMin;
+    state.second_yaw_max = kSecondOtherYawMax;
+    state.second_yaw_min = kSecondOtherYawMin;
+    state.shared_pitch_max = kSharedOtherPitchMax;
+    state.shared_pitch_min = kSharedOtherPitchMin;
+}
 } // namespace
 void initialize_prefix(State &state, character_pack::ObjectState &objects, ObjectId attach,
                        ObjectId root, Player player, bool alternate, Calls &calls) {
@@ -104,7 +190,8 @@ TaskHandle create_initialization_task(TaskScheduler &scheduler, unsigned flags, 
     TaskScheduler::raise_callback_failure(created);
 }
 bool load_collision_task(const std::array<ObjectId, 3> &objects, std::uint8_t player,
-                         TaskScheduler &scheduler, TaskWorkArena &arena) {
+                         TaskScheduler &scheduler, TaskWorkArena &arena,
+                         std::shared_ptr<DirectAheadCalls> calls) {
     const auto task = create_initialization_task(scheduler, 2, 2, collision_task);
     if (!task)
         return false;
@@ -123,10 +210,75 @@ bool load_collision_task(const std::array<ObjectId, 3> &objects, std::uint8_t pl
     player_initialization::bind_primary_view(task).player_index = player;
     auto work = std::make_shared<CollisionTaskWork>();
     work->allocation = allocated.work;
+    work->calls = std::move(calls);
     task->auxiliary_native_work = work;
     for (std::size_t index = 0; index < work->objects.size(); ++index)
         work->objects[index] = objects[index];
     return true;
+}
+namespace {
+CollisionTaskWork &collision_work(const TaskHandle &task) {
+    const auto work = task ? std::static_pointer_cast<CollisionTaskWork>(
+                                 task->auxiliary_native_work)
+                           : nullptr;
+    if (!work || !work->calls)
+        throw sonic::Unavailable("sonic_direct_ahead_work");
+    return *work;
+}
+} // namespace
+void collision_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto &work = collision_work(task);
+    auto &calls = *work.calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    // The source keeps a nonzero mode only while the player task exists.
+    std::int8_t mode = static_cast<std::int8_t>(view.mode);
+    if (!player.present) {
+        mode = 4;
+        view.mode = 4;
+    } else if (mode != 0) {
+        mode = calls.event_flag(view.player_index) != 0 ? 3 : 1;
+        view.mode = static_cast<std::uint8_t>(mode);
+    }
+    switch (mode) {
+    case 0: {
+        view.mode = 1;
+        initialize_sensors(work.state, calls, work.objects);
+        // The destructor restores the model rotations saved above.
+        task->destructor = restore_direct_ahead_angles;
+        break;
+    }
+    case 1:
+        work.state.target_yaw = -sub_angle(player.facing_y, player.aim_y);
+        work.state.target_pitch = 0;
+        work.state.second_target_yaw = 0;
+        work.state.second_target_pitch = 0;
+        adjust_first_sensor(work.state, calls, work.objects);
+        adjust_other_sensors(work.state, calls, work.objects);
+        break;
+    case 2:
+        // The camera-relative branch reads the player collision-info centre and
+        // the camera pose; the preview never has a player task.
+        throw sonic::Unavailable("sonic_direct_ahead_camera_branch");
+    case 3:
+        // The event-driven branch reads eventwk; the preview never has one.
+        throw sonic::Unavailable("sonic_direct_ahead_event_branch");
+    default:
+        // Source CheckThingButThenDeleteObject: defer deletion to the next tick.
+        (void)scheduler.free_task(task);
+        break;
+    }
+    // Player zero copies the first sensor's yaw and pitch into SONIC_OBJECTS
+    // slot 55 on every path.
+    if (view.player_index == 0) {
+        const auto &angles = calls.object_angles(work.objects[0]);
+        calls.store_action_model_angles(angles[1], angles[2]);
+    }
+}
+void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &task) {
+    auto &work = collision_work(task);
+    for (std::size_t index = 0; index < work.objects.size(); ++index)
+        work.calls->object_angles(work.objects[index]) = work.state.saved_angles[index];
 }
 // NOTSA: separate source function, reached from SonicDisplay before the body.
 // FUNCTION: SONIC 0x493500 Sonic_MorphStretchyFeet

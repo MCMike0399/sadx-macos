@@ -702,6 +702,55 @@ struct Binding {
             collision->info[0].a = player.record->parameters.rad;
         }
     };
+    // NOTSA: live player and imported object owners for the direct-ahead sensors.
+    // The source stores its 136-byte block in task->mwp; the typed fields live in
+    // CollisionTaskWork and are not copied from the arena.
+    struct DirectAheadCalls final : sonic_model::DirectAheadCalls {
+        // The collision task runs after the parent callback returns, so this
+        // owner borrows the session players/scheduler/scene directly.
+        native::PlayerSystem &players;
+        TaskScheduler &scheduler;
+        character_pack::SceneState *scene;
+        explicit DirectAheadCalls(Context &context)
+            : players(context.players), scheduler(context.scheduler), scene(context.scene) {}
+        sonic_model::DirectAheadPlayer player(std::uint8_t index) override {
+            auto &registry = players.registry;
+            if (index >= registry.primary.size())
+                missing("sonic_direct_ahead_player_index");
+            const auto &primary = registry.primary[index];
+            if (!primary)
+                return {};
+            const auto &motion = registry.motion[index];
+            if (!motion)
+                missing("sonic_direct_ahead_player_motion");
+            return {true, primary->orientation.angles[1], motion->target_yaw};
+        }
+        std::uint8_t event_flag(std::uint8_t index) override {
+            auto &registry = players.registry;
+            if (index >= registry.players.size())
+                missing("sonic_direct_ahead_player_index");
+            const auto &record = registry.players[index];
+            if (!record)
+                missing("sonic_direct_ahead_player_allocation");
+            const auto arena = scheduler.work_arena();
+            if (!arena)
+                missing("sonic_direct_ahead_task_arena");
+            const auto event = event_actions::event_work(*arena, record->allocation);
+            std::uint8_t flag = 0;
+            if (!arena->read(event, 4, &flag, sizeof(flag)))
+                missing("sonic_direct_ahead_event_flag");
+            return flag;
+        }
+        std::array<std::int32_t, 3> &object_angles(sonic_model::ObjectId id) override {
+            if (!scene)
+                missing("sonic_direct_ahead_scene");
+            return scene->objects.object(id).rotation;
+        }
+        void store_action_model_angles(std::int32_t, std::int32_t) override {
+            // SONIC_OBJECTS slot 55 is not part of the frozen imported actor pack.
+            missing("sonic_direct_ahead_action_model");
+        }
+    };
     struct ResourceCalls final : sonic_model::InitializationCalls {
         Binding &binding;
         const Player &player;
@@ -731,8 +780,9 @@ struct Binding {
         }
         std::uint8_t player_index() override { return binding.index(); }
         void load_collision_task(std::uint8_t index) override {
-            (void)sonic_model::load_collision_task(model.state().direct_ahead, index,
-                                                   binding.scheduler(), binding.arena());
+            (void)sonic_model::load_collision_task(
+                model.state().direct_ahead, index, binding.scheduler(), binding.arena(),
+                std::make_shared<DirectAheadCalls>(binding.context));
         }
         void set_motion() override {
             if (!binding.context.animation)
@@ -1609,9 +1659,6 @@ void walk_animation(Context &) { throw Unavailable("sonic_walk_animation"); }
 } // namespace sadx::sonic::calls
 
 namespace sadx::sonic_model {
-void collision_task(TaskScheduler &, const TaskHandle &) {
-    throw sonic::Unavailable("sonic_direct_ahead_exec");
-}
 void initialize_effect(TaskScheduler &, const TaskHandle &) {
     throw sonic::Unavailable("sonic_initialization_effect_exec");
 }

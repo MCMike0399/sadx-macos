@@ -1462,3 +1462,13 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: the frontier stays at exit 1, frame 1332, stop sonic_character_shadow, title c7d02f64 with semantic state passing. Provenance, readability, layers, profile patches and constexpr tables exit 0.
 * Limits: the fade-driven object rows 16/17 are not imported, so that branch and the 0x45d9d0 fade tail stay named seams. No oracle covers MilesDisplay; the asset unit observes the draws.
 * Next: the Miles fade tail and its MILES_MODELS morph rows, then the remaining display branches in source order.
+### 2026-11-29 — SonicDirectAhead collision task recovered (J, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier still exits 1 at frame 1332 on the title hash c7d02f64 with semantic state passing, but the stop moved from sonic_direct_ahead_exec to sonic_direct_ahead_action_model. No CharacterSelect frame is presented.
+* Changed: SonicDirectAhead now selects its mode from the live player task and event byte, saves the three sensor rotations and limits on the first tick, sets its restore destructor, runs the aim-relative angle updates, and defers deletion for an absent player. The 136-byte work is typed; the binding supplies the player, object and scheduler owners.
+* Asm corrections: the preview does have a player task, so the reached path is the first-tick setup, not the null-player deletion; every path then copies the first sensor's yaw and pitch into SONIC_OBJECTS slot 55.
+* Seams: the camera and event branches (modes 2 and 3) and the player-zero slot 55 write stay named. Slot 55 is an aura node outside the frozen imported pack, so the write reports sonic_direct_ahead_action_model.
+* Verified: make -j10 build/sadx-native exits 0. sonic-model-native, sonic-initialization-native, sonic-animation-integration and native-editor-binding exit 0; sonic_initialization_native still stops at its parent-task seam.
+* Verified: the boundary run passes with exit 1, frame 1332, title c7d02f64, semantic state passed and stop sonic_direct_ahead_action_model.
+* Verified: provenance, readability, layers, profile patches and global owners are 0.
+* Next: import or explicitly own SONIC_OBJECTS slot 55, then the next scheduled Sonic children in stop order.

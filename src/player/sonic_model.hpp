@@ -74,14 +74,61 @@ struct CommonTailCalls {
 // NOTSA: post-PSetMotion prefix; subsequent attachment/sound/display work is open.
 void update_common_model_links(character_pack::ObjectState &, CommonTailCalls &);
 
-// NOTSA: the source writes only these three object references in its malloc
-// motion block. The rest remains unavailable, including its later algorithm.
+// NOTSA: typed words of the source's 136-byte malloc block (task->mwp). Offsets
+// are the words the recovered callback reads and writes; the three object
+// pointers stay the separately imported identities above.
+struct DirectAheadWorkState {
+    std::int32_t target_yaw = 0;          // +0x00
+    std::int32_t target_pitch = 0;        // +0x04
+    std::int32_t yaw = 0;                 // +0x08
+    std::int32_t pitch = 0;               // +0x0c
+    std::int32_t second_target_yaw = 0;   // +0x10
+    std::int32_t second_target_pitch = 0; // +0x14
+    std::int32_t first_yaw = 0;           // +0x18
+    std::int32_t first_pitch = 0;         // +0x1c
+    std::int32_t second_yaw = 0;          // +0x20
+    std::int32_t second_pitch = 0;        // +0x24
+    std::int32_t yaw_max = 0;             // +0x28
+    std::int32_t yaw_min = 0;             // +0x2c
+    std::int32_t pitch_max = 0;           // +0x30
+    std::int32_t pitch_min = 0;           // +0x34
+    std::int32_t first_yaw_max = 0;       // +0x38
+    std::int32_t first_yaw_min = 0;       // +0x3c
+    std::int32_t spare_max = 0;           // +0x40 source stores; no recovered reader
+    std::int32_t spare_min = 0;           // +0x44
+    std::int32_t second_yaw_max = 0;      // +0x48
+    std::int32_t second_yaw_min = 0;      // +0x4c
+    std::int32_t shared_pitch_max = 0;    // +0x50
+    std::int32_t shared_pitch_min = 0;    // +0x54
+    std::array<std::array<std::int32_t, 3>, 3> saved_angles{}; // +0x64, +0x70, +0x7c
+};
+// NOTSA: live player facts the sensor callback reads; absent means the source
+// playertwp entry is null.
+struct DirectAheadPlayer {
+    bool present = false;
+    std::int32_t facing_y = 0; // taskwk +0x18
+    std::int32_t aim_y = 0;    // motionwk +0x20
+};
+struct DirectAheadCalls {
+    virtual ~DirectAheadCalls() = default;
+    virtual DirectAheadPlayer player(std::uint8_t index) = 0;
+    // eventwk +0x04, read only when a live player already has a nonzero mode.
+    virtual std::uint8_t event_flag(std::uint8_t index) = 0;
+    virtual std::array<std::int32_t, 3> &object_angles(ObjectId) = 0;
+    // The source copies the first sensor's yaw and pitch into SONIC_OBJECTS
+    // slot 55 for player 0. That node is not part of the imported actor pack.
+    virtual void store_action_model_angles(std::int32_t yaw, std::int32_t pitch) = 0;
+};
 struct CollisionTaskWork {
     TaskWorkHandle allocation;
     std::array<ObjectId, 3> objects{};
+    DirectAheadWorkState state{};
+    std::shared_ptr<DirectAheadCalls> calls;
 };
-// STUB: SONIC 0x493c70 SonicDirectAhead collision task execution remains unrecovered
+// FUNCTION: SONIC 0x493c70 SonicDirectAhead
 void collision_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x7b3820 RestoreDirectAheadAngles
+void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
 // STUB: SONIC 0x493730 SonicInitializationEffect unrecovered effect callback
 void initialize_effect(TaskScheduler &, const TaskHandle &);
 // STUB: SONIC 0x4937b0 Sonic_Jiggle_Main jiggle task execution remains unrecovered
@@ -161,5 +208,5 @@ void display(DisplayCalls &, DisplayTask, DisplayPlayer, const NinjaVector &posi
 TaskHandle create_initialization_task(TaskScheduler &, unsigned flags, int level, TaskCallback);
 // FUNCTION: SONIC 0x495860 CollisionCrashThing_Load
 bool load_collision_task(const std::array<ObjectId, 3> &, std::uint8_t player, TaskScheduler &,
-                         TaskWorkArena &);
+                         TaskWorkArena &, std::shared_ptr<DirectAheadCalls> calls = {});
 } // namespace sadx::sonic_model
