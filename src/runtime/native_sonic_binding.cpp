@@ -9,6 +9,7 @@
 #include "player/sonic_player_internal.hpp"
 #include "player/sonic_player_seams.hpp"
 #include "runtime/model_draw_environment.hpp"
+#include "runtime/native_character_shadow_draw.hpp"
 #include "runtime/native_sonic_context.hpp"
 #include "runtime/native_sonic_fields.hpp"
 #include "runtime/native_underwater_binding.hpp"
@@ -45,14 +46,6 @@ template <class T> std::shared_ptr<T> lock_link(const std::weak_ptr<T> &link, co
     return value;
 }
 namespace shadow = sadx::character_shadow;
-// DrawCharacterShadow's source literals, shared by CharacterShadow's service
-// and the paused SonicDisplay branch.
-constexpr float kShadowDepthCull = 20000.0f;
-constexpr float kShadowFalloffPerUnit = 0.03f;
-constexpr float kShadowGroundLift = 0.3f;
-constexpr float kShadowVerticalSquash = 0.8f;
-constexpr std::uint8_t kLateShadowFlags = 6;
-constexpr float kShadowSortBias = -27952.0f;
 // CharacterShadow's action compare: two action words whose frames clear the
 // collision hit state instead of entering the collision list. The first is the
 // super-stand action the hold-brake branch requests; the second's meaning is
@@ -1162,82 +1155,24 @@ struct Binding {
                       "sonic_shadow_prior_attributes_bottom"),
                 field(state.shadow_scale, "sonic_shadow_scale")};
     }
-    // NOTSA: the common shadow object submission through the existing late
-    // queue; the source draws it after the matrix stack unwinds.
-    void draw_shadow_late() {
-        if (!context.rendering)
-            missing("sonic_shadow_rendering");
-        auto &rendering = *context.rendering;
-        if (rendering.late_texture_list_not_ready())
-            return;
-        if (!context.players.gamma_assets)
-            missing("sonic_shadow_asset_owner");
-        const auto shadow_object = context.players.gamma_assets->shadow_object;
-        if (!shadow_object)
-            missing("sonic_shadow_object");
-        if (!context.model_environment)
-            missing("sonic_shadow_environment");
-        if (!context.scene)
-            missing("sonic_shadow_scene");
-        const auto model = context.scene->objects.object(*shadow_object).model;
-        const auto environment = *context.model_environment;
-        const auto *list = context.texture_state ? context.texture_state->common : nullptr;
-        auto draw_mesh = [&rendering, environment, model, list] {
-            if (list)
-                rendering.output().select_texture_list(*list);
-            object_draw::Context draw{rendering, environment};
-            object_draw::draw_model(draw, model);
-        };
-        const auto queued = rendering.queue_late_model(model, kLateShadowFlags, kShadowSortBias,
-                                                       std::move(draw_mesh));
-        if (!queued)
-            missing("sonic_shadow_model_queue");
-        if (queued.route != LateModelRoute::queued)
-            missing("sonic_late_model_immediate");
-    }
-    // NOTSA: DrawCharacterShadow's body, shared by CharacterShadow's service
-    // and SonicDisplay's paused branch.
+    // NOTSA: the shared native DrawCharacterShadow body; both CharacterShadow's
+    // service and SonicDisplay's paused branch use it. Sonic has no shadow
+    // object of its own, so the common import is borrowed from the Gamma actor
+    // content.
     void draw_shadow_blob(const shadow::Body &body, shadow::ShadowWork &work) {
         if (!context.rendering)
             missing("sonic_shadow_rendering");
-        auto &rendering = *context.rendering;
-        if (rendering.pending_logic_ticks() != 0)
-            return;
-        auto &arithmetic = fp();
-        const auto vertical = fidelity::ExactFloat(arithmetic, body.y) - kShadowDepthCull;
-        if (vertical.compare(work.bottom_y) != X87Comparison::less)
-            return;
-        const auto difference = fidelity::ExactFloat(arithmetic, body.y) - work.bottom_y;
-        auto gap = difference + 1.0f;
-        // FABS clears the sign without quieting a signaling NaN.
-        if (gap.is_negative())
-            gap = -gap;
-        const auto denominator = gap * kShadowFalloffPerUnit + 1.0f;
-        const auto scale =
-            (fidelity::ExactFloat(arithmetic, work.scale) / denominator).rounded();
-        // SetRegularTexture selects the common list. An unloaded list is an
-        // absent selection, as in the recovered Big shadow binding.
-        if (context.texture_state && context.texture_state->common)
-            rendering.output().select_texture_list(*context.texture_state->common);
-        if (!rendering.push_current_matrix())
-            missing("sonic_shadow_matrix_capacity");
-        const auto lifted =
-            (fidelity::ExactFloat(arithmetic, work.bottom_y) + kShadowGroundLift).rounded();
-        rendering.translate_current_matrix(body.x, lifted, body.z);
-        if (work.angle_z != 0)
-            rendering.rotate_current_z(static_cast<std::uint16_t>(work.angle_z));
-        if (work.angle_x != 0)
-            rendering.rotate_current_x(static_cast<std::uint16_t>(work.angle_x));
-        if (body.yaw != 0) {
-            // The source tests the full word, then negates the low 16 bits.
-            const auto angle = static_cast<std::uint16_t>(-static_cast<std::uint16_t>(body.yaw));
-            rendering.rotate_current_y(angle);
-        }
-        const auto flattened =
-            (fidelity::ExactFloat(arithmetic, scale) * kShadowVerticalSquash).rounded();
-        rendering.scale_current_matrix(scale, scale, flattened);
-        draw_shadow_late();
-        rendering.pop_current_matrix();
+        if (!context.scene)
+            missing("sonic_shadow_scene");
+        const native::CharacterShadowDraw draw{
+            *context.rendering,
+            context.texture_state,
+            context.scene->objects,
+            context.model_environment,
+            context.players.gamma_assets
+                ? context.players.gamma_assets->shadow_object
+                : std::optional<character_pack::ResourceId>{}};
+        native::draw_character_shadow(draw, body, work);
     }
     void draw_character_shadow(const Player &p) {
         auto &state = physics(p);
