@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -605,15 +606,57 @@ bool analog_input(Context &, Primary, const TaskWorkHandle &, const Player &) {
     // and event-work facts are not composed in the Knuckles context yet.
     missing("native_knuckles_analog_input");
 }
-void unrecovered_knuckles_auxiliary_task(TaskScheduler &, const TaskHandle &) {
-    missing("native_knuckles_auxiliary_task");
-}
+// NOTSA: live player, event and scene owners for the direct-ahead child. The
+// child runs after the parent callback returns, so this borrows the session
+// owners directly, never the transient Context.
+struct KnucklesDirectAheadCalls final : DirectAheadCalls {
+    native::PlayerSystem &players;
+    TaskScheduler &scheduler;
+    character_pack::SceneState *scene;
+    explicit KnucklesDirectAheadCalls(Context &context)
+        : players(context.players), scheduler(context.scheduler), scene(&context.scene) {}
+    DirectAheadPlayer player(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.primary.size())
+            missing("native_knuckles_direct_ahead_player_index");
+        const auto &primary = registry.primary[index];
+        if (!primary)
+            return {};
+        const auto &motion = registry.motion[index];
+        if (!motion)
+            missing("native_knuckles_direct_ahead_player_motion");
+        return {true, primary->orientation.angles[1], motion->target_yaw};
+    }
+    std::uint8_t event_flag(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size())
+            missing("native_knuckles_direct_ahead_player_index");
+        const auto &record = registry.players[index];
+        if (!record)
+            missing("native_knuckles_direct_ahead_player_allocation");
+        const auto arena = scheduler.work_arena();
+        if (!arena)
+            missing("native_knuckles_direct_ahead_task_arena");
+        const auto event = event_actions::event_work(*arena, record->allocation);
+        std::uint8_t flag = 0;
+        if (!arena->read(event, 4, &flag, sizeof(flag)))
+            missing("native_knuckles_direct_ahead_event_flag");
+        return flag;
+    }
+    std::array<std::int32_t, 3> &object_angles(character_pack::ResourceId id) override {
+        if (!scene)
+            missing("native_knuckles_direct_ahead_scene");
+        return scene->objects.object(id).rotation;
+    }
+    [[noreturn]] void unrecovered(std::uint8_t mode) override {
+        missing("native_knuckles_direct_ahead_mode_" + std::to_string(mode));
+    }
+};
 void initialize_auxiliary(Context &context, std::uint8_t index) {
-    const auto created = context.scheduler.create_element(2, 2, unrecovered_knuckles_auxiliary_task);
+    const auto created = context.scheduler.create_element(2, 2, collision_task);
     if (!created || !created.task)
         return;
     constexpr unsigned kDirectMotionBytes = 0x88;
-    constexpr unsigned kCopiedWordsOffset = 0x58;
     auto allocation = arena(context).allocate(kDirectMotionBytes);
     if (!allocation) {
         (void)context.scheduler.destroy_task(created.task);
@@ -621,21 +664,11 @@ void initialize_auxiliary(Context &context, std::uint8_t index) {
     }
     created.task->motion_work = allocation.work;
     store_child_index(context, created.task, index);
-    const auto parent_motion = player_initialization::bind_existing_motion(context.task);
-    const auto word_of = [](float value) {
-        std::uint32_t word = 0;
-        std::memcpy(&word, &value, sizeof(word));
-        return word;
-    };
-    // The player pointer word has no native identity yet; the typed speed
-    // words copy exactly, as in the Amy/Big setups.
-    const std::array<std::uint32_t, 3> words{0, word_of(parent_motion->motion.speed.x),
-                                             word_of(parent_motion->motion.speed.y)};
-    for (unsigned word = 0; word < words.size(); ++word) {
-        if (!arena(context).write(allocation.work, kCopiedWordsOffset + word * 4, &words[word],
-                                  sizeof(words[word])))
-            missing("native_knuckles_auxiliary_motion_copy");
-    }
+    auto work = std::make_shared<CollisionTaskWork>();
+    work->allocation = allocation.work;
+    work->state.objects = assets(context).direct_ahead_objects;
+    work->calls = std::make_shared<KnucklesDirectAheadCalls>(context);
+    created.task->auxiliary_native_work = work;
 }
 character_pack::ObjectResource &equipment_object(Context &context, unsigned table_index) {
     if (table_index < 58 || table_index >= 74)

@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstddef>
+#include <memory>
+#include <stdexcept>
 
 namespace sadx::knuckles_selection {
 namespace {
@@ -533,5 +535,173 @@ void run(Context &context, const TaskHandle &object) {
          game_mode(context) == static_cast<std::int32_t>(GameMode::Trial)))
         rescue_from_death_zone(context, task);
     common_tail(context, object, task, motion, player);
+}
+
+namespace {
+// KnucklesDirectAhead's sensor limits and adjustment steps (source literals).
+constexpr std::int32_t kDirectAheadYawStep = 0x1000;
+constexpr std::int32_t kDirectAheadOtherStep = 0x800;
+constexpr std::int32_t kDirectAheadYawMax = 0x2000;
+constexpr std::int32_t kDirectAheadYawMin = -0x2000;
+constexpr std::int32_t kDirectAheadPitchMax = 0x400;
+constexpr std::int32_t kDirectAheadPitchMin = -0x1800;
+constexpr std::int32_t kDirectAheadFirstYawMax = 0x200;
+constexpr std::int32_t kDirectAheadFirstYawMin = -0x1b00;
+constexpr std::int32_t kDirectAheadSecondYawMax = 0x1b00;
+constexpr std::int32_t kDirectAheadSecondYawMin = -0x200;
+constexpr std::int32_t kDirectAheadSharedPitchMax = 0x800;
+constexpr std::int32_t kDirectAheadSharedPitchMin = -0xd00;
+constexpr std::int32_t kDirectAheadSpareMax = 0x800;
+constexpr std::int32_t kDirectAheadSpareMin = -0xd00;
+constexpr std::int32_t kDirectAheadAngleMask = 0xffff;
+constexpr std::int32_t kDirectAheadAngleSignBit = 0x8000;
+constexpr std::uint32_t kDirectAheadAngleSignExtension = 0xffff0000U;
+
+// Source SubAngle: signed 16-bit difference.
+std::int32_t direct_ahead_sub_angle(std::int32_t a, std::int32_t b) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(a - b));
+}
+
+// Source AdjustAngle: step the low 16-bit angle toward the target by at most
+// step, returning the target when already within range.
+std::int32_t direct_ahead_adjust_angle(std::int32_t current, std::int32_t target,
+                                       std::int32_t step) {
+    const auto from = static_cast<std::uint16_t>(current);
+    const auto to = static_cast<std::uint16_t>(target);
+    const auto difference = static_cast<std::int16_t>(static_cast<std::uint16_t>(to - from));
+    if (difference > step)
+        return static_cast<std::uint16_t>(from + step);
+    if (difference < -step)
+        return static_cast<std::uint16_t>(from - step);
+    return to;
+}
+
+// Source sign-extension of a stored low 16-bit angle, then its limit clamp.
+std::int32_t direct_ahead_limited_angle(std::int32_t value, std::int32_t minimum,
+                                        std::int32_t maximum) {
+    if (value > kDirectAheadAngleSignBit)
+        value |= static_cast<std::int32_t>(kDirectAheadAngleSignExtension);
+    if (value > maximum)
+        return maximum;
+    if (value < minimum)
+        return minimum;
+    return value;
+}
+
+void direct_ahead_adjust_first(DirectAheadWorkState &state, DirectAheadCalls &calls) {
+    auto &angles = calls.object_angles(state.objects[0]);
+    state.yaw = direct_ahead_limited_angle(
+                    direct_ahead_adjust_angle(state.yaw, state.target_yaw, kDirectAheadYawStep),
+                    state.yaw_min, state.yaw_max) &
+                kDirectAheadAngleMask;
+    angles[1] = state.yaw;
+    state.pitch = direct_ahead_limited_angle(
+                      direct_ahead_adjust_angle(state.pitch, state.target_pitch,
+                                                kDirectAheadYawStep),
+                      state.pitch_min, state.pitch_max) &
+                  kDirectAheadAngleMask;
+    angles[2] = state.pitch;
+}
+
+void direct_ahead_adjust_others(DirectAheadWorkState &state, DirectAheadCalls &calls) {
+    auto &first = calls.object_angles(state.objects[1]);
+    auto &second = calls.object_angles(state.objects[2]);
+    state.first_yaw = direct_ahead_limited_angle(
+                          direct_ahead_adjust_angle(state.first_yaw, state.second_target_yaw,
+                                                    kDirectAheadOtherStep),
+                          state.first_yaw_min, state.first_yaw_max) &
+                      kDirectAheadAngleMask;
+    first[1] = state.first_yaw;
+    state.second_yaw = direct_ahead_limited_angle(
+                           direct_ahead_adjust_angle(state.second_yaw, state.second_target_yaw,
+                                                     kDirectAheadOtherStep),
+                           state.second_yaw_min, state.second_yaw_max) &
+                       kDirectAheadAngleMask;
+    second[1] = state.second_yaw;
+    const auto shared = direct_ahead_limited_angle(
+                            direct_ahead_adjust_angle(state.first_pitch, state.second_target_pitch,
+                                                      kDirectAheadOtherStep),
+                            state.shared_pitch_min, state.shared_pitch_max) &
+                        kDirectAheadAngleMask;
+    state.first_pitch = shared;
+    state.second_pitch = shared;
+    first[2] = shared;
+    second[2] = shared;
+}
+
+void direct_ahead_initialize(DirectAheadWorkState &state, DirectAheadCalls &calls) {
+    for (std::size_t index = 0; index < state.objects.size(); ++index)
+        state.saved_angles[index] = calls.object_angles(state.objects[index]);
+    state.yaw_max = kDirectAheadYawMax;
+    state.yaw_min = kDirectAheadYawMin;
+    state.pitch_max = kDirectAheadPitchMax;
+    state.pitch_min = kDirectAheadPitchMin;
+    state.first_yaw_max = kDirectAheadFirstYawMax;
+    state.first_yaw_min = kDirectAheadFirstYawMin;
+    state.spare_max = kDirectAheadSpareMax;
+    state.spare_min = kDirectAheadSpareMin;
+    state.second_yaw_max = kDirectAheadSecondYawMax;
+    state.second_yaw_min = kDirectAheadSecondYawMin;
+    state.shared_pitch_max = kDirectAheadSharedPitchMax;
+    state.shared_pitch_min = kDirectAheadSharedPitchMin;
+}
+} // namespace
+
+static_assert(offsetof(DirectAheadWorkState, objects) == 88);
+static_assert(offsetof(DirectAheadWorkState, saved_angles) == 100);
+static_assert(sizeof(DirectAheadWorkState) == 136);
+
+void collision_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto work = task ? std::static_pointer_cast<CollisionTaskWork>(task->auxiliary_native_work)
+                     : nullptr;
+    if (!work || !work->calls)
+        throw std::runtime_error("knuckles_direct_ahead_work");
+    auto &calls = *work->calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    // The source keeps a nonzero mode only while the player task exists.
+    std::int8_t mode = static_cast<std::int8_t>(view.mode);
+    if (!player.present) {
+        mode = 4;
+        view.mode = 4;
+    } else if (mode != 0) {
+        mode = calls.event_flag(view.player_index) != 0 ? 3 : 1;
+        view.mode = static_cast<std::uint8_t>(mode);
+    }
+    switch (mode) {
+    case 0:
+        view.mode = 1;
+        direct_ahead_initialize(work->state, calls);
+        // The destructor restores the model rotations saved above.
+        task->destructor = restore_direct_ahead_angles;
+        break;
+    case 1:
+        work->state.target_yaw = -direct_ahead_sub_angle(player.facing_y, player.aim_y);
+        work->state.target_pitch = 0;
+        work->state.second_target_yaw = 0;
+        work->state.second_target_pitch = 0;
+        direct_ahead_adjust_first(work->state, calls);
+        direct_ahead_adjust_others(work->state, calls);
+        break;
+    case 2:
+    case 3:
+        // The preview never sets the camera or event modes.
+        calls.unrecovered(static_cast<std::uint8_t>(mode));
+        break;
+    default:
+        // Source CheckThingButThenDeleteObject: defer deletion to the next tick.
+        (void)scheduler.free_task(task);
+        break;
+    }
+}
+
+void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &task) {
+    auto work = task ? std::static_pointer_cast<CollisionTaskWork>(task->auxiliary_native_work)
+                     : nullptr;
+    if (!work || !work->calls)
+        return;
+    for (std::size_t index = 0; index < work->state.objects.size(); ++index)
+        work->calls->object_angles(work->state.objects[index]) =
+            work->state.saved_angles[index];
 }
 } // namespace sadx::knuckles_selection

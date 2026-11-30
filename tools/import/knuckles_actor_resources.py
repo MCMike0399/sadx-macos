@@ -141,6 +141,16 @@ def append_knuckles(dll, exe, importer, actions):
                     'bytes': dll.read(object_table + 4 * 58, 4 * 16).hex()},
         'models': {'export': hex(models_table), 'rows': list(range(23)),
                    'bytes': dll.read(models_table, 4 * 23).hex()}}
+    # KnucklesDirectAheadModels: the setter copies KNUCKLES_OBJECTS rows 51, 53
+    # and 52 into the 0x3c52d58 table the auxiliary initializer reads. The rows
+    # are appended after every existing declaration so earlier identities stay
+    # byte identical.
+    direct_code = bytes.fromhex(
+        'a11ccfa7038b88cc000000890d582dc5038b90d400000089155c2dc503'
+        '8b80d0000000a3602dc503')
+    if exe.read(0x7c9480, len(direct_code)) != direct_code:
+        raise ValueError('Knuckles direct-ahead declaration bytes changed')
+    direct_ahead = [importer.object(object_declarations[index]) for index in (51, 53, 52)]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -154,6 +164,7 @@ def append_knuckles(dll, exe, importer, actions):
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins,
         'equipment_objects': equipment_objects, 'equipment_models': equipment_models,
+        'direct_ahead_objects': direct_ahead,
         'collision_words': list(struct.unpack('<%dI' % (COLLISION_BYTES // 4), collision)),
         'texture_character': 3}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -168,7 +179,10 @@ def append_knuckles(dll, exe, importer, actions):
         'constructed_action': construction, 'equipment_tables': equipment_source,
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
-             'sha256': digest(collision), 'bytes': collision.hex()}],
+             'sha256': digest(collision), 'bytes': collision.hex()},
+            {'name': 'KnucklesDirectAheadModels', 'source_address': '0x7c9480',
+             'rows': [51, 53, 52], 'objects': direct_ahead,
+             'bytes': direct_code.hex()}],
         'limits': ['Only reached request0 action payload is appended; complete115 recipes retain explicit unavailable boundaries.',
                    'Recipe36 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail, display and destructor remain native lower dependencies.',

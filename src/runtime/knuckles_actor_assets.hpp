@@ -28,6 +28,8 @@ struct KnucklesActorAssets {
     // KNUCKLES_OBJECTS rows 58..73 and KNUCKLES_MODELS rows 0..22, in table order.
     std::array<character_pack::ResourceId, 16> equipment_objects{};
     std::array<character_pack::ResourceId, 23> equipment_models{};
+    // KNUCKLES_OBJECTS rows 51, 53 and 52, the direct-ahead sensor tree.
+    std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native

@@ -144,6 +144,15 @@ inline KnucklesActorAssets load_knuckles_actor_assets(const std::filesystem::pat
         (void)pack.model(model);
         result.equipment_models[index] = model;
     }
+    const auto direct_ahead =
+        array(metadata[@"direct_ahead_objects"], 3, "Knuckles direct-ahead objects");
+    for (std::size_t index = 0; index < result.direct_ahead_objects.size(); ++index) {
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(direct_ahead[index], 1, pack.record_count(),
+                    "Knuckles direct-ahead object identity"));
+        (void)pack.object(object);
+        result.direct_ahead_objects[index] = object;
+    }
     const auto collision = array(metadata[@"collision_words"], 60, "Knuckles collision records");
     std::array<std::uint32_t, 60> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

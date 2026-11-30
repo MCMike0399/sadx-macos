@@ -1528,3 +1528,14 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Packs: canonical 3560 records, 938320 bytes, digest 4f418b21; display append 4423 records, 1120990 bytes, digest fdd8a800; private pack 1120990 bytes with the same canonical prefix.
 * Limits: the connected preview does not reach the effect; the event face, table row and morph seams remain. No gate was run and nothing was pushed.
 * Next: recover the event face update and the face morph blend, then the CharBubble auxiliary initializer that stops the connected frame.
+### 2026-11-29 — Knuckles auxiliary direct-ahead child recovered (J, no gate)
+
+* Outcome: the Knuckles auxiliary child now runs its recovered direct-ahead body, but the private-asset CharacterSelect frontier is unchanged at exit 1, frame 1332, stop native_miles_auxiliary_b_task, title hash c7d02f64 with semantic state passing. No CharacterSelect frame is presented.
+* Identity: Knuckles_AuxiliaryTask 0x477d30 pushes callback 0x475260 and copies KNUCKLES_OBJECTS rows 51, 53 and 52 from the 0x7c9480 setter. 0x475260 has SonicDirectAhead's mode dispatch, 0x88-byte work, sensor limits and 0x7b3820 restore destructor; it is the direct-ahead family, not the emerald radar (0x476660/0x477d90 and the 0x4a31d0 radar task).
+* Changed: KnucklesDirectAhead selects its mode from the live player and event byte, saves and restores the three sensor rotations, initializes the sensor limits and adjusts the aim-relative angles; the initializer installs the typed 0x88 work. The importer exposes the three object identities, which were already in the pack, so the private pack digest stays 7c996e3c.
+* Verified: make -j10 build/sadx-native exits 0. native-knuckles-assets reports 90 declarations, 115 recipes and 35 + 35 body commands; player-underwater, character-shadow and view-check exit 0.
+* Verified: the boundary run exits 1 at frame 1332, stop native_miles_auxiliary_b_task, title hash c7d02f64 and semantic state passed. Provenance, readability, layers and profile patches exit 0.
+* Verified: a temporary probe ran the created child twice: the first tick saved the three sensor rotations and set the restore destructor; the second tick stopped at native_knuckles_direct_ahead_event_flag because the unit fixture has no event work.
+* Limits: camera and event modes 2 and 3 stay explicit. The mode 1 sensor adjustment is composition evidence from the byte-identical SonicDirectAhead body. The radar/piece task is separate.
+* Judge inputs: reference/constexpr-table-review.json needs new source evidence for src/player/knuckles_selection_core.cpp and src/runtime/native_knuckles_binding.cpp; reference/symbols/overrides.tsv, tools/import/knuckles_actor_resources.py and the Knuckles asset struct/loader changed. constexpr tables exits 1 only on those stale evidence hashes.
+* Next: the Miles auxiliary a and b tasks, then the Knuckles auxiliary reaches mode 1 in the connected run.

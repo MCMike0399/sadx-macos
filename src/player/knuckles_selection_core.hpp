@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 
 namespace sadx::knuckles_selection {
 struct Context;
@@ -43,6 +44,66 @@ struct State {
     // readers are unrecovered, so no annotated owner is claimed yet.
     HandIndexSet hand_index_set = HandIndexSet::Hand;
 };
+
+// NOTSA: KnucklesDirectAhead's 136-byte work block. The three imported
+// KNUCKLES_OBJECTS rows occupy the source pointer words and the saved
+// rotations follow them. Offsets are the source operands.
+struct DirectAheadWorkState {
+    std::int32_t target_yaw = 0;          // +0x00
+    std::int32_t target_pitch = 0;        // +0x04
+    std::int32_t yaw = 0;                 // +0x08
+    std::int32_t pitch = 0;               // +0x0c
+    std::int32_t second_target_yaw = 0;   // +0x10
+    std::int32_t second_target_pitch = 0; // +0x14
+    std::int32_t first_yaw = 0;           // +0x18
+    std::int32_t first_pitch = 0;         // +0x1c
+    std::int32_t second_yaw = 0;          // +0x20
+    std::int32_t second_pitch = 0;        // +0x24
+    std::int32_t yaw_max = 0;             // +0x28
+    std::int32_t yaw_min = 0;             // +0x2c
+    std::int32_t pitch_max = 0;           // +0x30
+    std::int32_t pitch_min = 0;           // +0x34
+    std::int32_t first_yaw_max = 0;       // +0x38
+    std::int32_t first_yaw_min = 0;       // +0x3c
+    std::int32_t spare_max = 0;           // +0x40 source stores; no recovered reader
+    std::int32_t spare_min = 0;           // +0x44
+    std::int32_t second_yaw_max = 0;      // +0x48
+    std::int32_t second_yaw_min = 0;      // +0x4c
+    std::int32_t shared_pitch_max = 0;    // +0x50
+    std::int32_t shared_pitch_min = 0;    // +0x54
+    std::array<character_pack::ResourceId, 3> objects{}; // +0x58, +0x5c, +0x60
+    std::array<std::array<std::int32_t, 3>, 3> saved_angles{}; // +0x64, +0x70, +0x7c
+};
+
+// NOTSA: live player facts the sensor callback reads; absent means the source
+// playertwp entry is null.
+struct DirectAheadPlayer {
+    bool present = false;
+    std::int32_t facing_y = 0; // taskwk +0x18
+    std::int32_t aim_y = 0;    // motionwk +0x20
+};
+
+struct DirectAheadCalls {
+    virtual ~DirectAheadCalls() = default;
+    virtual DirectAheadPlayer player(std::uint8_t index) = 0;
+    // eventwk +0x04, read only when a live player already has a nonzero mode.
+    virtual std::uint8_t event_flag(std::uint8_t index) = 0;
+    virtual std::array<std::int32_t, 3> &object_angles(character_pack::ResourceId) = 0;
+    // NOTSA: the camera and event branches read owners the preview does not have.
+    [[noreturn]] virtual void unrecovered(std::uint8_t mode) = 0;
+};
+
+struct CollisionTaskWork {
+    TaskWorkHandle allocation;
+    DirectAheadWorkState state{};
+    std::shared_ptr<DirectAheadCalls> calls;
+};
+
+// FUNCTION: SONIC 0x475260 KnucklesDirectAhead
+void collision_task(TaskScheduler &, const TaskHandle &);
+// NOTSA: KnucklesDirectAhead installs the shared source
+// RestoreDirectAheadAngles destructor; the Sonic declaration owns that entry.
+void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
 
 // NOTSA: per-consumption bindings into existing native owners. Missing native
 // facts fail here. Captured work handles preserve aliases if callees republish.
@@ -175,7 +236,7 @@ bool stage_action(Context &, Primary, const TaskWorkHandle &motion, const Player
                   std::uint32_t argument);
 // NOTSA: native/reference binding to the canonical GetAnalog input gate.
 bool analog_input(Context &, Primary, const TaskWorkHandle &motion, const Player &);
-// STUB: SONIC 0x477d30 Knuckles_AuxiliaryTask
+// FUNCTION: SONIC 0x477d30 Knuckles_AuxiliaryTask
 void initialize_auxiliary(Context &, std::uint8_t index);
 // The equipment tail rewrites KNUCKLES_OBJECTS rows 58..73 from the
 // KNUCKLES_MODELS list selected by the Fighting Gloves and Shovel Claw bits,
