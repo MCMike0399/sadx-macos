@@ -1,7 +1,9 @@
 // Two-tick Sonic exec witness: mode-zero initialization followed by the
 // mode-one repeated update. The second tick runs the stand action chain, the
 // reached ground or fall body over the shared physics owners, then the shared
-// common tail in source order. It is a native callback witness, not a presented
+// common tail in source order. The airborne scenario adds a third tick with the
+// preview's next-action sub-mode 12, reaching the fall action case and the
+// MD_SONIC_PLON transition. It is a native callback witness, not a presented
 // CharacterSelect frame or a full gameplay claim.
 #include "apps/native_gamma_actor_assets.hpp"
 #include "apps/native_regular_texture_assets.hpp"
@@ -91,6 +93,15 @@ struct SonicCallbackProbe {
             // payload stays a separate asset-import step (reported as a limit).
             const auto fields = sonic::native_fields::player(*player->physics);
             assert(fields.requested_animation == 18);
+            // Third tick: the preview's SetInputP next-action bit plus sub-mode
+            // 12. Sonic_Act1 case 12 reaches SonicCheckNextAction, whose table
+            // entry stores MD_SONIC_PLON 20 and then runs the shared tail.
+            task->primary_state->orientation.flags |= 0x1000;
+            task->primary_state->secondary_mode_at_1 = 12;
+            const auto third = tick("next-action");
+            assert(third == "sonic_display_palette");
+            assert(*task->primary_state->action_at_0 == 20U); // MD_SONIC_PLON
+            assert(fields.requested_animation == 0);
         }
         assert(first == "sonic_display_palette");
         std::cout << "scenario " << grounded << ": init " << first << " -> update " << second

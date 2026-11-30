@@ -63,6 +63,16 @@ int main(int argc,char** argv){using namespace sadx;assert(argc==2);std::ifstrea
         f.task->action_at_0=1;f.pads.records[0].forget(0xa,1);result=sonic_action_checks(frame,rt,fp);stopped(result,SonicPlayerFailure::unknown_control,0x492f9d);f.pads.records[0].write_u32(8,0);
         f.task->event_move->action_list_at_4c.reset();result=sonic_action_predicate(SonicPlayerPredicateEntry::event_action_495fa0,frame,rt,fp);stopped(result,SonicPlayerFailure::unknown_field,0x495fc7);
         f.task->event_move->action_list_at_4c=PlayerEventActionListReference{77};f.task->orientation.flags=0xffff;result=sonic_action_predicate(SonicPlayerPredicateEntry::event_action_495fa0,frame,rt,fp);assert(result&&result.value==1&&f.task->action_at_0==84&&f.task->orientation.flags==0xdaff);f.task->event_move->action_list_at_4c=PlayerEventActionListReference{};
+        // Sub-mode 12 (index 11 in the 0x4967b4 table) stores MD_SONIC_PLON 20,
+        // zeroes the request and task pitch/roll, clears both speed owners and
+        // drops the 0x500 pair plus 0x2000 from the status word.
+        p.requested_animation_at_124=14;p.motion.speed={1,2,3};f.world->motion.speed={4,5,6};f.task->orientation.flags=0x3500;f.task->orientation.angles={1,2,3};f.task->secondary_mode_at_1=12;
+        result=sonic_action_predicate(SonicPlayerPredicateEntry::event_action_495fa0,frame,rt,fp);
+        assert(result&&result.value==1&&f.task->action_at_0==20&&p.requested_animation_at_124==0&&f.task->orientation.angles[0]==0&&f.task->orientation.angles[2]==0&&p.motion.speed.x==0&&p.motion.speed.y==0&&p.motion.speed.z==0&&f.world->motion.speed.x==0&&f.world->motion.speed.y==0&&f.world->motion.speed.z==0&&f.task->orientation.flags==0x1000);
+        // Sonic_Act1 case 12 while airborne: the next-action re-check fires and
+        // the mode-12 landing chain is not evaluated.
+        f.task->action_at_0=12;f.task->orientation.flags=0x1000;result=sonic_action_checks(frame,rt,fp);
+        assert(result&&f.task->action_at_0==20&&p.requested_animation_at_124==0);
         f.globals.alternate_model_at_3b18db5=1;p.requested_animation_at_124=14;assert(sonic_action_predicate(SonicPlayerPredicateEntry::request_spin_animation_495c30,frame,rt,fp));p.requested_animation_at_124=13;result=sonic_action_predicate(SonicPlayerPredicateEntry::request_spin_animation_495c30,frame,rt,fp);stopped(result,SonicPlayerFailure::missing_native_owner,0x495c51);assert(p.requested_animation_at_124==13);f.globals.alternate_model_at_3b18db5=0;
         f.task->orientation.flags=3;f.scene.works[1].hit_work=PositionResourceRef{2};f.scene.works[2].owning_task=PositionResourceRef{3};f.scene.tasks[3].work=PositionResourceRef{4};auto& actor=f.scene.actors[4];actor.task_id=8;actor.control_timer_at_6=1;actor.source_counter_at_c=0;PlayerTaskState live{};live.task_id_at_2=8;actor.live_task=&live;
         result=sonic_action_predicate(SonicPlayerPredicateEntry::jump_classify_4b83f0,frame,rt,fp);stopped(result,SonicPlayerFailure::unknown_field,0x4b8433);live.control_timer_at_6=1;result=sonic_action_predicate(SonicPlayerPredicateEntry::jump_classify_4b83f0,frame,rt,fp);stopped(result,SonicPlayerFailure::unknown_field,0x4b844e);live.source_counter_at_c=0;result=sonic_action_predicate(SonicPlayerPredicateEntry::jump_classify_4b83f0,frame,rt,fp);assert(result&&result.value==1);

@@ -711,6 +711,11 @@ struct Binding {
     }
     void alignment(const Player &p, float value) { physics(p).dotp = value; }
     NinjaVector &world_speed() { return world()->motion.speed; }
+    // PClearSpeed zeroes the motion-work speed and the playerwk
+    // speed independently; both owners are present on the event path.
+    void clear_speed(const Player &p, Site) {
+        sadx::clear_speed(&world()->motion, &physics(p).motion);
+    }
     std::int32_t &target_yaw() { return world()->target_yaw; }
     std::int32_t world_angle(unsigned axis, Site) {
         auto value = world();

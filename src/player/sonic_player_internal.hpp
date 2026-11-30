@@ -256,7 +256,7 @@ template <class C> auto check_spin_dash(C &c) {
     flags &= kClearSpin;
     return c.done();
 }
-// STUB: SONIC 0x496f50 Sonic_Act1 prefix only; DamageSuffix and RemainingChecks are unrecovered
+// STUB: SONIC 0x496f50 Sonic_Act1 prefixes, modes 1-5 and 12; DamageSuffix and other mode cases remain unrecovered
 template <class C> auto action_checks(C &c) {
     c.require_task(Site::ActionTask);
     const auto stage = c.stage(Site::Stage);
@@ -302,6 +302,23 @@ template <class C> auto action_checks(C &c) {
         return check_spin(c);
     if (mode == static_cast<std::uint8_t>(Mode::SpinDash))
         return check_spin_dash(c);
+    // Source case 12 (MD_SONIC_FALL) re-checks the next action, then roll
+    // release, then requires a grounded status word. The preview is airborne, so
+    // the case returns after these three verdicts. The landed chain below the
+    // guard (landing sound, PCheckBreak, idle/stand or walk re-entry) stays a
+    // seam.
+    if (mode == static_cast<std::uint8_t>(Mode::Fall)) {
+        for (auto test : {Predicate::Event, Predicate::RollRelease}) {
+            auto result = predicate(c, test);
+            c.require_value(result, c.predicate_site(test));
+            if (*result.value)
+                return c.done();
+        }
+        if ((flags & kGrounded) == 0)
+            return c.done();
+        c.unrecovered(Site::FallLanding, Operation::StageApply);
+        return c.done();
+    }
     c.unrecovered(Site::RemainingChecks, Operation::StageApply);
     return c.done();
 }
@@ -490,7 +507,9 @@ template <class C> auto jump_pressed(C &c) {
     auto result = predicate(c, Predicate::JumpClassify);
     return c.done(static_cast<std::int32_t>(*result.value) > 0 ? 2 : 1);
 }
-// STUB: SONIC 0x495fa0 FUN_00495fa0 prefix only; EventRemaining is unrecovered
+// The recovered prefix runs the event-mode and event-list branches, then the
+// next-action sub-mode 12 PLON entry; other sub-modes remain unrecovered.
+// FUNCTION: SONIC 0x495fa0 FUN_00495fa0
 template <class C> auto event_action(C &c) {
     auto &flags = c.orientation().flags;
     if (c.event_mode(Site::EventMode)) {
@@ -507,6 +526,22 @@ template <class C> auto event_action(C &c) {
     const auto submode = static_cast<std::int8_t>(c.submode(Site::EventSubmode));
     if (submode <= 0 || submode > 50)
         return c.done(0);
+    // The source's 50-entry sub-mode jump table maps sub-mode 12 (index 11) to
+    // the PLON entry: store MD_SONIC_PLON and a zero request, zero the task
+    // pitch and roll, clear both speed owners through PClearSpeed, then take the
+    // shared tail that drops the 0x500 pair and 0x2000.
+    if (submode == 12) {
+        auto p = c.require_player(Site::EventPlonPlayer);
+        set_mode(c, Mode::PlaceOn);
+        c.word(p, Word::RequestedAnimation, 0);
+        c.orientation().angles[0] = 0;
+        c.orientation().angles[2] = 0;
+        c.clear_speed(p, Site::EventPlonSpeed);
+        if (flags & kBall)
+            flags &= kClearSpin;
+        flags &= kClearPath;
+        return c.done(1);
+    }
     c.unrecovered(Site::EventRemaining, Operation::EventEffect);
     return c.done();
 }

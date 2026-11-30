@@ -382,5 +382,8 @@ enum class Site {
     GravityVector,
     RegisteredMotion,
     RegisteredMotionNull,
+    EventPlonPlayer,
+    EventPlonSpeed,
+    FallLanding,
 };
 } // namespace sadx::sonic

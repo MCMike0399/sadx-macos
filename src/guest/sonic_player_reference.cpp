@@ -374,6 +374,13 @@ struct Context {
     }
     void alignment(const Player &p, float value) { p.physics->dotp = value; }
     NinjaVector &world_speed() { return f.world->motion.speed; }
+    // PClearSpeed zeroes the motion-work speed and the playerwk
+    // speed independently; both owners are present on the event path.
+    void clear_speed(const Player &p, Site site) {
+        if (!f.world || !p.physics)
+            stop(SonicPlayerFailure::missing_native_owner, site);
+        sadx::clear_speed(&f.world->motion, &p.physics->motion);
+    }
     std::int32_t &target_yaw() { return f.world->target_yaw; }
     std::int32_t world_angle(unsigned axis, Site site) {
         auto &value = axis == 0 ? f.world->aim_pitch : f.world->aim_roll;

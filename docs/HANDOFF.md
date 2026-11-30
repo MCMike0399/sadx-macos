@@ -1946,3 +1946,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/cs-frontier-miles-mode10-before/result.json is native_miles_unrecovered_mode at frame 1334; build/cs-frontier-miles-mode10-after/result.json is sonic_unrecovered_body at frame 1334. Miles is mode 10 status 4096 before and mode 61 status 1024 after.
 * Limits: no full gate, push or judge-manifest edit. Constexpr tables exits 1 on nine changed source-evidence hashes that cover unchanged declarations in the Miles core and binding; this needs a separate evidenced judge refresh. The harness pins the older title c7d02f64, so its image assertion fails. fall_continuation and every other next-action sub-mode stay named seams.
 * Next: recover Sonic's frame-1334 mode-12 body at the new stop.
+
+### 2026-11-30 — Sonic fall mode-12 action case and PLON sub-mode (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from sonic_unrecovered_body to native_miles_jiggle_animation_action, still exit 1 at frame 1334 with semantic state passing and screenshot c86ac042; no CharacterSelect frame is presented.
+* Mapping: Sonic_Act1 0x496f50 dispatches mode minus one through the table at 0x49a850; mode 12 is 0x4979af. Its first check, SonicCheckNextAction 0x495fa0, fires because SetInputP sets status 0x1000 and sub-mode 12; that 50-entry table at 0x4967b4 selects index 11, 0x4960d6.
+* Changed: the reached sub-mode stores MD_SONIC_PLON 0x14 and request 0, zeroes the task pitch/roll, clears both speed owners through PClearSpeed 0x43c550, then the shared tail drops the 0x500 pair when 0x100 is set and clears 0x2000. action_checks gains the mode-12 Event and RollRelease verdicts and the grounded guard.
+* Verdicts: Event fires and returns, so RollRelease and the grounded guard are not evaluated; the airborne preview never reaches the landing sound, PCheckBreak, idle/stand or walk re-entry, which stay a seam. Sonic idles nowhere, so the idle-animation seam is left named.
+* Verified: make -j10 build/sadx-native rc 0. sonic-frame2-native rc 0 now runs three ticks and reports mode 20 for the next-action tick; sonic-model-native, sonic-initialization-native, sonic-animation-integration and sonic-actions rc 0.
+* Verified: oracle-sonic-model is partial identical with 80 cases, values matching, zero failures and 34 flag partials. Readability, layers and profile patches rc 0.
+* Frontier: build/cs-frontier-sonic12-before/result.json is sonic_unrecovered_body at frame 1334; build/cs-frontier-sonic12-after2/result.json is native_miles_jiggle_animation_action at frame 1334, semantic state passed. Sonic is mode 20 before and after the next stop.
+* Limits: no full gate, push or judge-manifest edit. Provenance rc 1 with only the inherited missing amy-rose inventory file and the guest 0x3b22dc0/1 overlap. Other next-action sub-modes, the landed chain and the Miles jiggle action row remain named seams.
+* Next: load or recover the Miles jiggle animation action row that now stops the frame.
