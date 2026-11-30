@@ -136,7 +136,7 @@ void store_walk_phase(Context &c, std::uint32_t value) { c.put(c.extra + 44, val
 bool has_event_action(Context &c) { return c.peek(c.peek(c.primary + 60) + 64) != 0; }
 void set_object_callback(Context &c) { c.output[1036] = 0x47f990; c.trace(18, 0x47f990); }
 [[noreturn]] void walking_sway(Context &c) { c.trace(19); throw Stop{}; }
-[[noreturn]] void event_model(Context &c) { c.trace(20); throw Stop{}; }
+void event_model(Context &c) { c.trace(20); throw Stop{}; }
 [[noreturn]] void hidden_tail(Context &c) { c.trace(21); throw Stop{}; }
 void draw_player_action(Context &c, std::uint16_t animation) {
     c.trace(22, animation); throw Stop{};
