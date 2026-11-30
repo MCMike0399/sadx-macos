@@ -31,10 +31,16 @@ Recovered path for the CharacterSelect Miles Stand actor:
 
 The first animation-14 body transform is implemented. Event models, generated
 actions and the timer-driven animation override remain named seams. The source
-then runs the tails interpolation over `MILES_OBJECTS` rows 14/15 and the fade
-tail (`0x45d9d0`, `MILES_MODELS`, morph points); those rows are not imported and
-the fade owner is not recovered, so the display stops at
-`native_miles_display_tails`/`native_miles_display_tail`.
+then runs the tails interpolation over `MILES_OBJECTS` rows 14/15 and, on the
+fade-driven branch, rows 16/17, each drawn through the shared two-step loop.
+After those draws the fade tail (`0x45d9d0`) advances `TailsMorphCounterThing`,
+morphs `MILES_MODELS` rows 9/10 from row 13, and the post-fade tail ramps the
+display target and blends rows 9/10 and 7/8/11/12. The vertex morph
+(`0x45ad40`), meshset refresh (`0x4389d0`), vertex normals (`0x4390f0`) and the
+shared `MorphPoints` (`0x439f20`, also used by `Sonic_MorphStretchyFeet`) are
+unrecovered shared engine primitives and stay named seams, so the integrated
+normal path stops at `native_miles_morph_tail_vertices`; the fade-driven draw
+(`0x45ac40`) stays `native_miles_display_fade`.
 
 Observed source float constants on the reached path: `0x7dcc98` = 0.5f (body
 center), `0x7dcb10` = 1.0f, `0x7dcb2c` = 0.0f, `0x7dd554` = 0.01f,
