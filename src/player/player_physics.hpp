@@ -73,6 +73,12 @@ inline const NinjaVector* player_contact_direction(const PlayerPhysicsState& pla
     return &*player.contact_work->direction_at_1c;
 }
 
+// NOTSA: semantic borrow of the playerwk status word consumed by the Big guards.
+inline std::optional<std::uint16_t> player_status_flags(
+    const PlayerPhysicsState& player) noexcept {
+    return player.flags_at_10;
+}
+
 // NOTSA: semantic borrow of the playerwk no-control timer consumed by GetAnalog.
 inline std::optional<std::int16_t> player_no_control_timer(
     const PlayerPhysicsState& player) noexcept {

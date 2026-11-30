@@ -205,6 +205,11 @@ struct Context {
     std::int16_t land_candidate_count = 0;
     // Borrowed source InstanceMatrices for CalcMMMatrix output and GetMMMatrix reads.
     model_matrices::State *model_matrices = nullptr;
+    // NOTSA: borrowed engine-pad held word and the source jump/attack/grab masks.
+    std::function<std::uint32_t(std::uint8_t)> held_buttons = {};
+    std::function<std::uint32_t()> jump_buttons = {};
+    std::function<std::uint32_t()> attack_buttons = {};
+    std::function<std::uint32_t()> grab_buttons = {};
 };
 } // namespace sadx::big_selection
 

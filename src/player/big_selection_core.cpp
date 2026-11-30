@@ -15,6 +15,7 @@ constexpr std::uint16_t kOnCollision = 2;
 enum class Mode : std::uint8_t { // MD_BIG, New.h names
     Initialize = 0, // MD_BIG_INIT
     Stand = 1, // MD_BIG_STND
+    Fall = 8, // MD_BIG_FALL
     PetLoop = 52, // MD_BIG_CNADE_LOOP
     Cart = 55, // MD_BIG_CART
     SwimWait = 47, // MD_BIG_W_WAIT
@@ -157,7 +158,7 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
         if ((item_word(context, player) & kItemHighBit) == 0) {
             auto &wait = wait_timer(context);
             if (wait == 0) {
-                if (!check_damage(context, motion)) {
+                if (!check_damage(context, task, motion, player)) {
                     task.status = task.status & ~kFishFlagHighBit;
                 } else {
                     task.status = task.status | kFishFlagHighBit;
@@ -182,9 +183,10 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
         }
     }
     if (static_cast<Mode>(task.mode) == Mode::Stand) {
-        if (stand_check_a(context, motion) || stand_check_b(context) ||
-            stand_check_c(context, motion) || stand_check_d(context, motion) ||
-            stand_check_e(context, motion) || stand_check_f(context, motion))
+        if (check_next_action(context, task, motion, player) ||
+            check_water_entry(context, task, player) ||
+            check_fall(context, task, player) || check_jump(context, task, player) ||
+            check_grab(context, task, player) || check_attack(context, task, player))
             return;
         if (stage_pickup(context, task, motion, player)) {
             task.mode = 51; // MD_BIG_CNADE_START
@@ -200,6 +202,16 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
             task.mode = 13; // MD_BIG_SLID
             requested_animation(context, player) = 25;
         }
+    } else if (static_cast<Mode>(task.mode) == Mode::Fall) {
+        // Source order: next action, water entry, then the ground gate. The
+        // reached preview has no ground bits, so it returns before the
+        // unrecovered fall action body.
+        if (check_next_action(context, task, motion, player) ||
+            check_water_entry(context, task, player))
+            return;
+        if ((task.status & 3) == 0)
+            return;
+        unrecovered_mode(context, task.mode);
     }
 }
 
@@ -550,6 +562,9 @@ void run(Context &context, const TaskHandle &object) {
         (void)set_position(context, task, motion, player);
         reset_position(context, task, motion, player);
         stand_tail(context, motion);
+        break;
+    case Mode::Fall:
+        fall_mode(context, task, motion, player);
         break;
     default:
         unrecovered_mode(context, task.mode);

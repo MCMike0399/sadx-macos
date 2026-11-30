@@ -105,6 +105,45 @@ void store_child_index(Context &context, const TaskHandle &child, std::uint8_t i
     player_initialization::establish_zeroed_primary(context.scheduler, child);
     player_initialization::bind_primary_view(child).player_index = index;
 }
+// NOTSA: the checker ABI reads Controllers[task.player_index].held against the
+// source jump/attack/grab mask globals.
+std::uint32_t held_buttons(Context &context, std::uint8_t index) {
+    if (!context.held_buttons)
+        missing("native_big_held_buttons");
+    return context.held_buttons(index);
+}
+std::uint32_t jump_buttons(Context &context) {
+    if (!context.jump_buttons)
+        missing("native_big_jump_buttons");
+    return context.jump_buttons();
+}
+std::uint32_t attack_buttons(Context &context) {
+    if (!context.attack_buttons)
+        missing("native_big_attack_buttons");
+    return context.attack_buttons();
+}
+std::uint32_t grab_buttons(Context &context) {
+    if (!context.grab_buttons)
+        missing("native_big_grab_buttons");
+    return context.grab_buttons();
+}
+// NOTSA: playerwk status word. A missing optional is an unobserved source byte,
+// never a supplied zero.
+std::uint16_t player_status_flags(Context &, const Player &player) {
+    const auto flags = sadx::player_status_flags(physics(player));
+    if (!flags)
+        missing("native_big_player_status_flags");
+    return *flags;
+}
+// NOTSA: taskwk secondary mode, the source byte SetInputP stores.
+std::uint8_t secondary_mode(Context &context) {
+    if (!context.task || !context.task->primary_state)
+        missing("native_big_secondary_mode_primary");
+    const auto mode = player_initialization::secondary_mode(*context.task->primary_state);
+    if (!mode)
+        missing("native_big_secondary_mode");
+    return *mode;
+}
 } // namespace
 
 State &state(Context &context) { return context.players.big; }
@@ -281,15 +320,177 @@ void underwater(Context &context, Primary primary, const TaskWorkHandle &motion_
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t) {
     missing("native_big_unrecovered_mode");
 }
-bool check_damage(Context &, const TaskWorkHandle &) { missing("native_big_check_damage"); }
+// NOTSA: BigTheCat's mode-eight ground-physics body after the fall transition.
+// Its PGetRotation/PGetAcceleration/PGetSpeed/PSetPosition/PResetPosition
+// leaves stay a named seam so a later step composes them over the shared
+// player_ground_physics owners instead of duplicating them.
+[[noreturn]] void fall_mode(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    missing("native_big_fall_body");
+}
+// NOTSA: the recovered guards are the source early-outs and the
+// player/attribute gate; the damage transition body stays a named seam.
+bool check_damage(Context &context, Primary task, const TaskWorkHandle &, const Player &player) {
+    constexpr std::uint16_t kHurt = 4;
+    constexpr std::uint16_t kNextAction = 0x1000;
+    constexpr std::uint32_t kDamageAttribute = 0x10000;
+    constexpr std::int8_t kCartMode = 0x37;
+    constexpr std::int8_t kMissMode = 0x27;
+    constexpr std::int8_t kHurtSubMode = 0x13;
+    constexpr std::int8_t kLowFirstMode = 0x23, kLowLastMode = 0x25;
+    constexpr std::int8_t kHighFirstMode = 0x2b, kHighLastMode = 0x2d;
+    const auto mode = static_cast<std::int8_t>(task.mode);
+    if (mode == kCartMode || mode == kMissMode)
+        return false;
+    if ((task.status & kNextAction) != 0 && secondary_mode(context) == kHurtSubMode)
+        return false;
+    if (mode >= kLowFirstMode && mode <= kLowLastMode)
+        return false;
+    if (mode >= kHighFirstMode && mode <= kHighLastMode)
+        return false;
+    if ((task.status & kHurt) == 0) {
+        if (!player)
+            return false;
+        if ((physics(player).attributes & kDamageAttribute) == 0)
+            return false;
+    }
+    missing("native_big_check_damage_body");
+}
 void hurt_reaction(Context &, const TaskWorkHandle &) { missing("native_big_hurt_reaction"); }
 void scatter_rings(Context &, std::uint8_t) { missing("native_big_scatter_rings"); }
-bool stand_check_a(Context &, const TaskWorkHandle &) { missing("native_big_stand_check_a"); }
-bool stand_check_b(Context &) { missing("native_big_stand_check_b"); }
-bool stand_check_c(Context &, const TaskWorkHandle &) { missing("native_big_stand_check_c"); }
-bool stand_check_d(Context &, const TaskWorkHandle &) { missing("native_big_stand_check_d"); }
-bool stand_check_e(Context &, const TaskWorkHandle &) { missing("native_big_stand_check_e"); }
-bool stand_check_f(Context &, const TaskWorkHandle &) { missing("native_big_stand_check_f"); }
+// NOTSA: the source event-work prefix and next-action gate are exact; the
+// reached sub-mode is the shared PLON case, and the other sub-mode cases stay
+// a named seam.
+bool check_next_action(Context &context, Primary task, const TaskWorkHandle &,
+                       const Player &player) {
+    constexpr std::uint16_t kNextAction = 0x1000;
+    constexpr std::uint16_t kEventRetainedFlags = 0xdbff; // byte taskwk+5 & 0xdb
+    constexpr std::uint8_t kEventMode = 0x38;
+    constexpr std::uint8_t kPlonMode = 0x0e;
+    constexpr std::uint8_t kPlonSubMode = 0x0c;
+    constexpr std::uint32_t kLastSubModeIndex = 0x31;
+    auto &memory = arena(context);
+    const auto primary_work = context.task->primary_work;
+    std::uint8_t move = 0;
+    try {
+        move = event_actions::move_mode(memory, primary_work);
+    } catch (...) {
+        missing("native_big_check_next_action_event_mode");
+    }
+    if (move != 0)
+        missing("native_big_check_next_action_event_move");
+    bool path = false;
+    try {
+        path = event_actions::has_path(memory, primary_work);
+    } catch (...) {
+        missing("native_big_check_next_action_event_path");
+    }
+    if (path) {
+        task.status = static_cast<std::uint16_t>(task.status & kEventRetainedFlags);
+        task.mode = kEventMode;
+        return true;
+    }
+    if ((task.status & kNextAction) == 0)
+        return false;
+    const auto smode = secondary_mode(context);
+    const auto index = static_cast<std::uint32_t>(
+        static_cast<std::int32_t>(static_cast<std::int8_t>(smode)) - 1);
+    if (index > kLastSubModeIndex)
+        return false;
+    if (smode != kPlonSubMode)
+        missing("native_big_check_next_action_submode");
+    // The reached sub-mode stores MD_BIG_PLON, request zero, copies the aim
+    // angles into the task, clears both speed owners and the 0x24 flag bits.
+    task.mode = kPlonMode;
+    requested_animation(context, player) = 0;
+    if (!player || !player->motion)
+        missing("native_big_check_next_action_motion");
+    auto &aim_x = sonic::native_fields::motion_angle(*player->motion, 0);
+    auto &aim_z = sonic::native_fields::motion_angle(*player->motion, 2);
+    if (!aim_x || !aim_z)
+        missing("native_big_check_next_action_aim");
+    task.rotation[0] = *aim_x;
+    task.rotation[2] = *aim_z;
+    clear_speed(&player->motion->motion, &physics(player).motion);
+    task.status = static_cast<std::uint16_t>(task.status & kEventRetainedFlags);
+    return true;
+}
+// NOTSA: the in-place helper's rod, jump-button and water-attribute guards are
+// exact; the swim-wait store is reached only past all three.
+bool check_water_entry(Context &context, Primary task, const Player &player) {
+    constexpr std::uint32_t kRodEquipment = 0x1000;
+    constexpr std::uint32_t kWaterAttribute = 0x2;
+    constexpr std::uint8_t kSwimWaitMode = 0x2f;
+    constexpr std::uint16_t kSwimWaitAnimation = 0x5c;
+    constexpr float kWaterAboveOffset = 5.0f;
+    constexpr std::uint16_t kGrounded = 3;
+    if ((equipment(context, player) & kRodEquipment) == 0)
+        return false;
+    if ((held_buttons(context, task.player_index) & jump_buttons(context)) != 0)
+        return false;
+    if ((physics(player).shadow_attributes_top & kWaterAttribute) == 0)
+        return false;
+    const auto &top = physics(player).shadow_top_y;
+    if (!top)
+        missing("native_big_check_water_entry_top_y");
+    auto &arithmetic = context.rendering.arithmetic();
+    const auto center = collision_info(context, context.task->primary_work, 0).center.y;
+    const auto compare =
+        (fidelity::ExactFloat(arithmetic, center) + kWaterAboveOffset).compare(*top);
+    if (compare != X87Comparison::less &&
+        (player_status_flags(context, player) & kGrounded) != 0)
+        return false;
+    task.mode = kSwimWaitMode;
+    requested_animation(context, player) = kSwimWaitAnimation;
+    return true;
+}
+// NOTSA: the grounded guard is exact; the held branch's object query stays a
+// named seam, and the reached fall branch stores its mode and request.
+bool check_fall(Context &context, Primary task, const Player &player) {
+    constexpr std::uint16_t kGrounded = 3;
+    constexpr std::uint16_t kHolding = 0x800;
+    constexpr std::uint8_t kFallMode = 8;
+    constexpr std::uint16_t kFallAnimation = 0x0e;
+    if (((player_status_flags(context, player) | task.status) & kGrounded) != 0)
+        return false;
+    if ((task.status & kHolding) != 0)
+        missing("native_big_check_fall_holding");
+    task.mode = kFallMode;
+    requested_animation(context, player) = kFallAnimation;
+    return true;
+}
+// NOTSA: JumpAllowed returns zero under the control-lock bit or when the held
+// word has no JumpButtons bit; the preview holds neither.
+bool check_jump(Context &context, Primary task, const Player &) {
+    constexpr std::uint16_t kDisableControl = 0x4000;
+    if ((task.status & kDisableControl) != 0)
+        return false;
+    if ((held_buttons(context, task.player_index) & jump_buttons(context)) == 0)
+        return false;
+    missing("native_big_check_jump_allowed");
+}
+// NOTSA: the first guard tests GrabButtons before any holder query; the preview
+// holds no grab button.
+bool check_grab(Context &context, Primary task, const Player &) {
+    if ((held_buttons(context, task.player_index) & grab_buttons(context)) == 0)
+        return false;
+    missing("native_big_check_grab");
+}
+// NOTSA: the stage/act gate runs before the AttackButtons test; the selection
+// stage is outside the two gated Boss acts and holds no button.
+bool check_attack(Context &context, Primary task, const Player &) {
+    constexpr std::int16_t kBossStage = 0x1a;
+    constexpr std::uint32_t kBossActZero = 0x1a00, kBossActThree = 0x1a03;
+    if (context.stage == kBossStage)
+        missing("native_big_check_attack_stage_gate");
+    const auto packed =
+        static_cast<std::uint32_t>((static_cast<std::uint32_t>(context.stage) << 8) |
+                                   static_cast<std::uint16_t>(context.act));
+    if (packed == kBossActZero || packed == kBossActThree)
+        missing("native_big_check_attack_stage_scan");
+    if ((held_buttons(context, task.player_index) & attack_buttons(context)) == 0)
+        return false;
+    missing("native_big_check_attack");
+}
 bool stage_pickup(Context &context, Primary, const TaskWorkHandle &, const Player &) {
     // The recovered owner returns zero outside the Chao stages.
     if (context.stage < 39 || context.stage > 42)

@@ -80,25 +80,28 @@ void underwater(Context &, Primary, const TaskWorkHandle &, const Player &);
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t mode);
 
 // The reached entry and stand paths of BigUpdateActionState are recovered in
-// the core; its checker callees stay named seams until their bodies land.
-// STUB: SONIC 0x48d1f0 BigCheckDamage
-bool check_damage(Context &, const TaskWorkHandle &);
+// the core; the checker transition bodies and the fall mode body stay named
+// seams until their own evidence lands.
+// FUNCTION: SONIC 0x48d1f0 BigCheckDamage
+bool check_damage(Context &, Primary, const TaskWorkHandle &motion, const Player &);
 // STUB: SONIC 0x48c550 BigHurtReaction
 void hurt_reaction(Context &, const TaskWorkHandle &);
 // STUB: SONIC 0x4506f0 DamegeRingScatter
 void scatter_rings(Context &, std::uint8_t index);
-// STUB: SONIC 0x48d400 BigStandCheckA
-bool stand_check_a(Context &, const TaskWorkHandle &);
-// STUB: SONIC 0x48c190 BigStandCheckB
-bool stand_check_b(Context &);
-// STUB: SONIC 0x48db90 BigStandCheckC
-bool stand_check_c(Context &, const TaskWorkHandle &);
-// STUB: SONIC 0x48d2a0 BigStandCheckD
-bool stand_check_d(Context &, const TaskWorkHandle &);
-// STUB: SONIC 0x48c1c0 BigStandCheckE
-bool stand_check_e(Context &, const TaskWorkHandle &);
-// STUB: SONIC 0x48d380 BigStandCheckF
-bool stand_check_f(Context &, const TaskWorkHandle &);
+// FUNCTION: SONIC 0x48d400 BigStandCheckA
+bool check_next_action(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+// FUNCTION: SONIC 0x48c190 BigStandCheckB
+bool check_water_entry(Context &, Primary, const Player &);
+// FUNCTION: SONIC 0x48db90 BigStandCheckC
+bool check_fall(Context &, Primary, const Player &);
+// FUNCTION: SONIC 0x48d2a0 BigStandCheckD
+bool check_jump(Context &, Primary, const Player &);
+// FUNCTION: SONIC 0x48c1c0 BigStandCheckE
+bool check_grab(Context &, Primary, const Player &);
+// FUNCTION: SONIC 0x48d380 BigStandCheckF
+bool check_attack(Context &, Primary, const Player &);
+// NOTSA: BigTheCat's mode-eight ground body; its physics leaves stay a seam.
+[[noreturn]] void fall_mode(Context &, Primary, const TaskWorkHandle &motion, const Player &);
 // NOTSA: native/reference bindings to the canonical stage pickup/action owners.
 bool stage_pickup(Context &, Primary, const TaskWorkHandle &, const Player &);
 bool stage_action(Context &, Primary, const Player &);
