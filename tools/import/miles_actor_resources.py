@@ -22,6 +22,10 @@ COLLISION_BYTES = 5 * 48
 TAIL_OBJECT_ROWS = (28, 31, 48, 51, 62, 63)
 SIBLING_OBJECT_ROWS = (32, 34, 52, 54, 60, 61, 64, 65)
 TAIL_MODEL_ROWS = (0, 1, 14)
+# MilesDisplay's tails interpolation adjusts these object rows. Rows 14/15 are
+# the reached idle pair; rows 16/17 belong to the fade-driven branch and stay
+# an explicit boundary until their payload is imported.
+INTERPOLATION_OBJECT_ROWS = (14, 15)
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -135,6 +139,10 @@ def append_miles(dll, exe, importer, actions):
     tail_models = [{'index': index,
                     'model': importer.model(dll.unpack('<I', model_table + 4 * index)[0])}
                    for index in TAIL_MODEL_ROWS]
+    interpolation_objects = [
+        {'index': index,
+         'object': importer.object(dll.unpack('<I', object_table + 4 * index)[0])}
+        for index in INTERPOLATION_OBJECT_ROWS]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -148,6 +156,7 @@ def append_miles(dll, exe, importer, actions):
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
         'sibling_objects': sibling_objects, 'tail_models': tail_models,
+        'interpolation_objects': interpolation_objects,
         'collision_words': list(struct.unpack('<%dI' % (COLLISION_BYTES // 4), collision)),
         'texture_character': 2}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -166,5 +175,6 @@ def append_miles(dll, exe, importer, actions):
         'limits': ['Only reached request0 action payload is appended; complete136 recipes retain explicit unavailable boundaries.',
                    'Recipe89 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',
+                   'Interpolation rows 14/15 are imported; the fade-driven rows 16/17 stay an explicit boundary.',
                    'No actor, renderer, GPU, native application, N3b or full-gate claim.']}
     return metadata, proof

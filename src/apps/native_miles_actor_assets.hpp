@@ -152,6 +152,18 @@ inline MilesActorAssets load_miles_actor_assets(const std::filesystem::path &dir
         (void)pack.model(model);
         result.tail_models[index] = model;
     }
+    constexpr std::array<unsigned, 2> kInterpolationObjectRows = {14, 15};
+    const auto interpolation_objects =
+        array(metadata[@"interpolation_objects"], 2, "Miles interpolation objects");
+    for (std::size_t index = 0; index < result.interpolation_objects.size(); ++index) {
+        const auto row = dictionary(interpolation_objects[index], "Miles interpolation object");
+        (void)integer(row[@"index"], kInterpolationObjectRows[index],
+                      kInterpolationObjectRows[index], "Miles interpolation object row");
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(row[@"object"], 1, pack.record_count(), "Miles interpolation object identity"));
+        (void)pack.object(object);
+        result.interpolation_objects[index] = object;
+    }
     const auto collision = array(metadata[@"collision_words"], 60, "Miles collision records");
     std::array<std::uint32_t, 60> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)
