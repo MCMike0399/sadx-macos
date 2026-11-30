@@ -1,1665 +1,1703 @@
 {
-  "schema": 1,
-  "scope": "Named constexpr aggregate candidates in the readability game-tier scope. Scalar masks/colors remain outside this table census. Classification concerns the table only, not whole-module conformity.",
-  "tables": {
-    "src/cpu/crt_atan2.cpp::targets": {
-      "sha256": "353516ef64e2a091ebbb618512dbc5a33ca0f62d21ff415ffd159c368c9cf18b",
-      "classification": "open_migration",
-      "purpose": "CRT argument classes select switch branches by original instruction PC; replace PCs with named cases under the unchanged numerical judge.",
-      "evidence": [
-        {
-          "path": "src/cpu/crt_atan2.cpp",
-          "line": 52,
-          "sha256": "1fbb0c6f470930b6a087655233d14dd02b93ecf5d105bb723a4894c740fb9555"
-        }
-      ],
-      "verification": [
-        "tests/unit/crt_atan2.cpp",
-        "tools/oracles/verify_original_crt_atan2.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/cpu/sse_math.cpp::modes": {
-      "sha256": "fbb1cc34ae8199414759208b19caabcf6fc2f75ed16b10d4e1896e1b4eba9a05",
-      "classification": "numeric_encoding",
-      "purpose": "MXCSR RC bits13..14 map to the exact four pinned SoftFloat rounding enumerators, in unchanged order. Formatting moved with scoped TLS operation; no table values or index policy changed.",
-      "evidence": [
-        {
-          "path": "src/cpu/sse_math.cpp",
-          "line": 75,
-          "sha256": "70e342f254628faa44a8aaf151eaa75a6ca7148aaeea178c590ed0dc3cf5911b"
-        }
-      ],
-      "verification": [
-        "tests/unit/sse_math.cpp",
-        "tools/oracles/verify_original_sse_math.py",
-        "tests/unit/sse_math_contract.cpp"
-      ],
-      "verification_limit": "Exact four enumerators and bits13..14 index policy independently preserved under complete old/current default and reserved streams. Hardware equivalence remains unqualified."
-    },
-    "src/math/ninja_sine_table.cpp::kQuarterSineTable": {
-      "sha256": "22f4685f274b1e6db8ec787e7f5a7ff7f00aacb8ed1352e2a18f97f3d57ab38f",
-      "classification": "numeric_encoding",
-      "purpose": "Numerical quarter-sine coefficients consumed by Ninja sine interpolation; source-byte validation is separate from address identity.",
-      "evidence": [
-        {
-          "path": "src/math/ninja_sine_table.cpp",
-          "line": 7,
-          "sha256": "5843cdcab33b2ec76edff60437bfb908db6d8afe720374c47b13c25ddc57c454"
-        }
-      ],
-      "verification": [
-        "tests/unit/ninja_sine_table.cpp",
-        "tools/oracles/verify_original_ninja_sine_table.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/basic_model.cpp::kTextureAddressModes": {
-      "sha256": "4a988a14a931a3a90d57b30f210d8ceefe6929248391a268db8ecb5a698f7b0c",
-      "classification": "numeric_encoding",
-      "purpose": "Device texture-address enumeration values for model state writes.",
-      "evidence": [
-        {
-          "path": "src/engine/basic_model.cpp",
-          "line": 40,
-          "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
-        }
-      ],
-      "verification": [
-        "tests/unit/basic_model.cpp",
-        "tools/oracles/verify_original_basic_model.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/basic_model.cpp::kBlendModes": {
-      "sha256": "1972de5a8e7ee2b2bb975c0ae3fb389a8d8c8c75480089dc865c518116f699dd",
-      "classification": "numeric_encoding",
-      "purpose": "Device blend enumeration values for model state writes.",
-      "evidence": [
-        {
-          "path": "src/engine/basic_model.cpp",
-          "line": 41,
-          "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
-        }
-      ],
-      "verification": [
-        "tests/unit/basic_model.cpp",
-        "tools/oracles/verify_original_basic_model.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/basic_model.cpp::kEnvironmentMapTransform": {
-      "sha256": "e009f8d9a79b9fb08a35b5e262446608d3f09b885937b964d1260e925a9de6ae",
-      "classification": "numeric_encoding",
-      "purpose": "Environment UV transform coefficients with distinct source data identity.",
-      "evidence": [
-        {
-          "path": "src/engine/basic_model.cpp",
-          "line": 43,
-          "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
-        }
-      ],
-      "verification": [
-        "tests/unit/basic_model.cpp",
-        "tools/oracles/verify_original_basic_model.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/basic_model.cpp::kResetTextureTransform": {
-      "sha256": "0d2569ac5ca1abd9ea7b044fea53f663fe01e42f6ad49ce5cbbbb0e3be0922cf",
-      "classification": "numeric_encoding",
-      "purpose": "Identity coefficients used to reset the texture transform.",
-      "evidence": [
-        {
-          "path": "src/engine/basic_model.cpp",
-          "line": 45,
-          "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
-        }
-      ],
-      "verification": [
-        "tests/unit/basic_model.cpp",
-        "tools/oracles/verify_original_basic_model.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/collision_component.cpp::kListLimit": {
-      "sha256": "4b40d797d8126621ad6927f421408f9f1d9b1730a5c0739dede3416c1c21ccaa",
-      "classification": "numeric_encoding",
-      "purpose": "The ten EntryColliList capacities, in list-id order: 16, 128, 128, 128, 256, 128, 128, 128, 256, 16. A list at its capacity returns without inserting.",
-      "evidence": [
-        {
-          "path": "src/engine/collision_component.cpp",
-          "line": 176,
-          "sha256": "a1adbdb6073ef7476f33a1b661ef8c5690531665bf3419a5ea89474eaa78077f"
-        }
-      ],
-      "verification": [
-        "tests/unit/gamma_common_tail_binding.cpp",
-        "tools/oracles/verify_original_collision_entry.py"
-      ],
-      "verification_limit": "The collision-entry oracle and the common-tail binding cover capacity, the full-list rejection and the id-0 insert. They do not claim the other nine lists are exercised by character select."
-    },
-    "src/engine/character_pack.cpp::kTitleActionDescriptors": {
-      "sha256": "b20f70b969a359c1621c736ca0b9ff66630295cb01768b53f9d02aad98a0c9e6",
-      "classification": "named_structure",
-      "purpose": "Imported-pack schema descriptors identify character/action indices, not source pointers.",
-      "evidence": [
-        {
-          "path": "src/engine/character_pack.cpp",
-          "line": 12,
-          "sha256": "102ca7087971883cf011408ea94e795af0170e382a68138306aa0fd902f1d2c2"
-        }
-      ],
-      "verification": [
-        "tests/unit/character_pack.cpp"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/character_pack.cpp::kSelectionActionDescriptors": {
-      "sha256": "2cd4bbcc4254819ccbe0c28f770895476fa87db38821793b153ec4c373a9c379",
-      "classification": "named_structure",
-      "purpose": "Pack schema descriptors distinguish exported and constructor-derived selection actions.",
-      "evidence": [
-        {
-          "path": "src/engine/character_pack.cpp",
-          "line": 15,
-          "sha256": "102ca7087971883cf011408ea94e795af0170e382a68138306aa0fd902f1d2c2"
-        }
-      ],
-      "verification": [
-        "tests/unit/character_pack.cpp"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/graphics_frame.hpp::kIdentity": {
-      "sha256": "5b42be93bd9e9433f3ee2e79e444847ba09e539edada95e50941dc608f06e963",
-      "classification": "numeric_encoding",
-      "purpose": "Numerical identity matrix for native graphics transforms.",
-      "evidence": [
-        {
-          "path": "src/engine/graphics_frame.hpp",
-          "line": 13,
-          "sha256": "001ebff8c298d0dd252433bfe9e5110a19b50ada0204185330db12a48ab22b09"
-        },
-        {
-          "path": "src/engine/graphics_frame.cpp",
-          "line": 1,
-          "sha256": "738509ac0a918990e8ea8a285beabba60acc677ab1631d8c6cb0d19ac32fde8a"
-        }
-      ],
-      "verification": [
-        "tests/unit/graphics_frame.cpp"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/menu_draw_primitives.cpp::shifts": {
-      "sha256": "58850e7d6f54904acde6dedb60ecd786f831b8c33a78f96b7284e3f9d6896c7a",
-      "classification": "numeric_encoding",
-      "purpose": "Packed color channel bit positions consumed by interpolation.",
-      "evidence": [
-        {
-          "path": "src/engine/menu_draw_primitives.cpp",
-          "line": 236,
-          "sha256": "163b20359b1d1b0ae1f4342fc38797bafedc3aa70be96a2423fd9a9ef61bdad2"
-        }
-      ],
-      "verification": [
-        "tests/unit/menu_draw_primitives.cpp",
-        "tools/oracles/verify_original_menu_draw_primitives.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/ninja_queue_consumer.cpp::body_entries": {
-      "sha256": "7f055471aef1bfffeee8263f7fef0723026678df508f0bb7af08cf6f07ab5e8a",
-      "classification": "open_migration",
-      "purpose": "Unrecovered entry diagnostics select instruction boundaries; move diagnostic metadata when the consumer migrates.",
-      "evidence": [
-        {
-          "path": "src/engine/ninja_queue_consumer.cpp",
-          "line": 82,
-          "sha256": "71457425a330793d5afaf26e303d05147c32dee353e303b2b045a08e2679c309"
-        }
-      ],
-      "verification": [
-        "tests/unit/ninja_queue_consumer.cpp",
-        "tools/oracles/verify_original_ninja_queue_consumer.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/engine/texture_selection_native.cpp::values": {
-      "sha256": "edb6e93cd2486f7f6d068caa2210b49a239b2a7d8f4c327e6fba76194c596615",
-      "classification": "numeric_encoding",
-      "purpose": "Four numerical format result values consumed by typed native texture binding.",
-      "evidence": [
-        {
-          "path": "src/engine/texture_selection_native.cpp",
-          "line": 60,
-          "sha256": "1d17d34f1bf3110360686ffad4bc4a66a3fdb9f282d7415bc687b72dd39e04cd"
-        }
-      ],
-      "verification": [
-        "src/engine/texture_selection_native.cpp"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/input/input_mod_pad.cpp::map": {
-      "sha256": "117cb556cb2a1e20704e030ca83ba6f2bf25d0138818bdd2a65149fef2af660a",
-      "classification": "numeric_encoding",
-      "purpose": "SDL button ordinals paired with the pinned controller bit masks.",
-      "evidence": [
-        {
-          "path": "src/input/input_mod_pad.cpp",
-          "line": 36,
-          "sha256": "236237ddd8fc2d46eb941012ff6bf495524e6026bb764cfbe01135499f7c0525"
-        }
-      ],
-      "verification": [
-        "tests/unit/input_mod_pad.cpp",
-        "tools/oracles/verify_original_input_mod_pad.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/ground_acceleration_native.cpp::values": {
-      "sha256": "561761af91d87cc8dfa54ee1babf136c983faa6d4cbf8b9181d9dec2221f2783",
-      "classification": "numeric_encoding",
-      "purpose": "Default GroundConstants aggregate of compiler numerical literals, not an instruction recipe.",
-      "evidence": [
-        {
-          "path": "src/player/ground_acceleration_native.cpp",
-          "line": 14,
-          "sha256": "e19f125e5aadcefc3e9514e3cbfde25497bf3ede404bbdab56b3fa22037abfa4"
-        },
-        {
-          "path": "src/player/ground_acceleration_internal.hpp",
-          "line": 1,
-          "sha256": "45ed64cab154db62eb4cc67a1a08d870ebbfef231ee2d1bf6436f9c122c19bfb"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_ground_acceleration.cpp",
-        "tools/oracles/verify_original_ground_acceleration.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_contact_attributes.cpp::boundaries": {
-      "sha256": "76873c1a8572e8975b776dff8341c48b5144b4fc9edbfdb50c3ffd0c273f416e",
-      "classification": "open_migration",
-      "purpose": "Null-motion diagnostics select original instruction sites inside game logic.",
-      "evidence": [
-        {
-          "path": "src/player/player_contact_attributes.cpp",
-          "line": 43,
-          "sha256": "03a7022aef4b70648fa2b60fbe8c318ca769c4620b3de0cdca754746d9d8b877"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_contact_attributes.cpp",
-        "tools/oracles/verify_original_player_contact_attributes.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_contact_initializer.hpp::addresses": {
-      "sha256": "8fb02a2fc2a751ba860e7968098fdc2dbdd28e88059b775695e9d8a1306120be",
-      "classification": "open_migration",
-      "purpose": "Executable addresses key numerical contact-initialization constants.",
-      "evidence": [
-        {
-          "path": "src/player/player_contact_initializer.hpp",
-          "line": 9,
-          "sha256": "5b664af75665144851a85118f6414c82c9f95f7c11757c5f103ec1dd70a248b8"
-        },
-        {
-          "path": "src/player/player_contact_initializer.cpp",
-          "line": 1,
-          "sha256": "10489fda406e458b4406eb5ae5751042c820d4b9d291f0cfc69520e6e9e4625a"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_contact_initializer.cpp",
-        "tools/oracles/verify_original_player_contact_initializer.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_contact_response.cpp::sites": {
-      "sha256": "34a2123d3af9d0f2811d302800a4b74e31f0e3fcea675a4e7b34934d2a4a6cfb",
-      "classification": "open_migration",
-      "purpose": "Per-contact instruction-site diagnostics remain inside the algorithm.",
-      "evidence": [
-        {
-          "path": "src/player/player_contact_response.cpp",
-          "line": 15,
-          "sha256": "e263fba0e09a776eb89c4b4023a3e5359f3e598808fdb499f81603a339f24c63"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_contact_response.cpp",
-        "tools/oracles/verify_original_player_contact_response.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_hold.cpp::classes": {
-      "sha256": "e00a6b5a40501f48285c45d821c24abb4714d2cc416e5c39e1e720fa8dd9f00c",
-      "classification": "named_structure",
-      "purpose": "Character ordinal to held-object capability class mapping.",
-      "evidence": [
-        {
-          "path": "src/player/player_hold.cpp",
-          "line": 10,
-          "sha256": "909cd849ff2c29fa5cd33eb8a454a69b4244e0b170ab018d0ef11a59b13d5504"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_hold.cpp",
-        "tools/oracles/verify_original_player_hold.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_mesh_registry.cpp::fabs_sites": {
-      "sha256": "5cadc22a29084490deca6409669fd28b64580d8abb35d8ca89a912e4e7dea367",
-      "classification": "open_migration",
-      "purpose": "Per-edge arithmetic diagnostics retain original instruction sites.",
-      "evidence": [
-        {
-          "path": "src/player/player_mesh_registry.cpp",
-          "line": 151,
-          "sha256": "3df8f5a39895ef6ecf4ff51c0ffad27e2da043cd74641a89de5dbf5eab0beb63"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_mesh_registry.cpp",
-        "tools/oracles/verify_original_player_mesh_registry.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_mesh_registry.cpp::message": {
-      "sha256": "b9937c3cda2fb614ac4f4347ac9ee1099150ad59f6671ff2dbf62810e5f10443",
-      "classification": "typed_content",
-      "purpose": "Encoded source diagnostic text passed to fwrite; whole-module text/import review remains open.",
-      "evidence": [
-        {
-          "path": "src/player/player_mesh_registry.cpp",
-          "line": 215,
-          "sha256": "3df8f5a39895ef6ecf4ff51c0ffad27e2da043cd74641a89de5dbf5eab0beb63"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_mesh_registry.cpp",
-        "tools/oracles/verify_original_player_mesh_registry.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_rotation.hpp::float_addresses": {
-      "sha256": "5369d82e6fe606b09609a671a0dc94593f4e65f36c96348b7a6b5da57b06422e",
-      "classification": "open_migration",
-      "purpose": "Executable addresses key binary32 rotation coefficients.",
-      "evidence": [
-        {
-          "path": "src/player/player_rotation.hpp",
-          "line": 10,
-          "sha256": "8bdf5a75ca53c7857db86c6f15778095257d3e58428de71b7f34e4b0b2cbeb32"
-        },
-        {
-          "path": "src/player/player_rotation.cpp",
-          "line": 1,
-          "sha256": "fd2660121807b6fbda597a3d5e852087e35cdf5a76ad36724af13393984aa133"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_rotation.cpp",
-        "tools/oracles/verify_original_player_rotation.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_rotation.hpp::double_addresses": {
-      "sha256": "8c92c16d2516dd30a827637485dd5faee11d5f750d7e280bf0ef8b9db6932d42",
-      "classification": "open_migration",
-      "purpose": "Executable addresses key binary64 rotation coefficients; preserve operand widths during migration.",
-      "evidence": [
-        {
-          "path": "src/player/player_rotation.hpp",
-          "line": 14,
-          "sha256": "8bdf5a75ca53c7857db86c6f15778095257d3e58428de71b7f34e4b0b2cbeb32"
-        },
-        {
-          "path": "src/player/player_rotation.cpp",
-          "line": 1,
-          "sha256": "fd2660121807b6fbda597a3d5e852087e35cdf5a76ad36724af13393984aa133"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_rotation.cpp",
-        "tools/oracles/verify_original_player_rotation.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_scene_registration.cpp::message": {
-      "sha256": "addb5cb0f8c5aadf4f028b04108d4ace530477e6f01943e1233ed996a67f457a",
-      "classification": "typed_content",
-      "purpose": "Encoded source diagnostic text passed to fwrite, not executable targets.",
-      "evidence": [
-        {
-          "path": "src/player/player_scene_registration.cpp",
-          "line": 77,
-          "sha256": "d11f264669d75203e764fb926610d6f5f861a8fce163f76e6c8a3311d54ed3dd"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_scene.cpp",
-        "tools/oracles/verify_original_player_scene.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/scene_input_producer.cpp::enable_reads": {
-      "sha256": "65c5b5ad089b73816a088c057114241f15381b953962c9b5fd107d2183d5cf90",
-      "classification": "open_migration",
-      "purpose": "One declaration groups enable_reads, pointer_loads and copies with original instruction-site diagnostics.",
-      "evidence": [
-        {
-          "path": "src/player/scene_input_producer.cpp",
-          "line": 62,
-          "sha256": "a995ae53cdcb46727994b0febaf61644c8f2a0b5d02aa38123d608625989e8e3"
-        }
-      ],
-      "verification": [
-        "tests/unit/scene_input_producer.cpp",
-        "tools/oracles/verify_original_scene_input_producer.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/game_cleanup.cpp::life_slots": {
-      "sha256": "fe2b8ba060a7297790c0665720eb4412a7c19c39dd3bad86592fe69462142d20",
-      "classification": "named_structure",
-      "purpose": "Character-to-save life-slot choices preserve source character aliases.",
-      "evidence": [
-        {
-          "path": "src/game/game_cleanup.cpp",
-          "line": 55,
-          "sha256": "024c23e264893b083234cd4acd187a9f08496a9aae650f21a446740cb8f46b9b"
-        }
-      ],
-      "verification": [
-        "tests/unit/game_cleanup.cpp",
-        "tools/oracles/verify_original_game_cleanup.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/level_sounds.cpp::kStageBanks": {
-      "sha256": "ceed81ee01c3418f020884eed446d7585e77e703e12638ada7b946759492d4aa",
-      "classification": "named_structure",
-      "purpose": "Source switch immediates expressed as stage-to-bank choices; sound payload comes from imported banks.",
-      "evidence": [
-        {
-          "path": "src/game/level_sounds.cpp",
-          "line": 9,
-          "sha256": "11ca277befbbab24562fbab6bbf52ba8d43058efae351b5e42d56167c7d45cdf"
-        }
-      ],
-      "verification": [
-        "tests/unit/level_sounds.cpp",
-        "tools/oracles/verify_original_level_sounds.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/main_menu.cpp::positions_x": {
-      "sha256": "964644e5c9a2cacfb72a4b59ff4de762aeaa712b4709cd30546d2af13d6ce934",
-      "classification": "numeric_encoding",
-      "purpose": "Horizontal offsets for source background tile draw calls.",
-      "evidence": [
-        {
-          "path": "src/game/main_menu.cpp",
-          "line": 220,
-          "sha256": "b5f03cb7a953ea9fba84fe4a9e128ff6be47d1366dbed0031e813bf897681f43"
-        }
-      ],
-      "verification": [
-        "tools/oracles/verify_original_main_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/main_menu.cpp::positions_y": {
-      "sha256": "e6fc6fe8cdd6e65a8f48315e0aaf0923e4d01de787ed48d867a4c884535529c6",
-      "classification": "numeric_encoding",
-      "purpose": "Vertical offsets for source background tile draw calls.",
-      "evidence": [
-        {
-          "path": "src/game/main_menu.cpp",
-          "line": 221,
-          "sha256": "b5f03cb7a953ea9fba84fe4a9e128ff6be47d1366dbed0031e813bf897681f43"
-        }
-      ],
-      "verification": [
-        "tools/oracles/verify_original_main_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/main_menu_eligibility.cpp::clear_flags": {
-      "sha256": "3be394b1545cfd66c373dbcba394d431f2be120d278e53fc1cb4b95d60eb8f8a",
-      "classification": "named_structure",
-      "purpose": "Story clear-flag indices consumed by eligibility predicates.",
-      "evidence": [
-        {
-          "path": "src/game/main_menu_eligibility.cpp",
-          "line": 12,
-          "sha256": "f76786029850e55a2ed0948bc8038c426b01638c1a72854c87cb680ee3146039"
-        }
-      ],
-      "verification": [
-        "tests/unit/main_menu_eligibility.cpp",
-        "tools/oracles/verify_original_main_menu_eligibility.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/menu_eligibility.cpp::flags": {
-      "sha256": "ff7fa1fc222aa575d9fce0cbb7b59897bebe7f676f14bc2f73c5159dd5807e83",
-      "classification": "named_structure",
-      "purpose": "Character-to-story availability flag indices.",
-      "evidence": [
-        {
-          "path": "src/game/menu_eligibility.cpp",
-          "line": 31,
-          "sha256": "fb655e82d982bc0cbc4aea78fd76a191d4847b481d7de411c33616b2c1eb9396"
-        }
-      ],
-      "verification": [
-        "tests/unit/menu_eligibility.cpp",
-        "tools/oracles/verify_original_menu_eligibility.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/model_dlls.hpp::kModelDllNames": {
-      "sha256": "509954910a914802df490e0b09f2c14a674c2f914aee13790f4edebe93cf63f3",
-      "classification": "open_migration",
-      "purpose": "Legacy DLL container paths still couple game-tier code to original resource acquisition; move to importer/reference boundary.",
-      "evidence": [
-        {
-          "path": "src/game/model_dlls.hpp",
-          "line": 42,
-          "sha256": "ad30ce9d7074911a4fbff81d270083202930959dfd034c4f3ac1b1937189a81c"
-        },
-        {
-          "path": "src/game/model_dlls.cpp",
-          "line": 1,
-          "sha256": "9640ce6cecf32a944922b68926e0d1987f0784334b8d02f406558ff35f23cfaa"
-        }
-      ],
-      "verification": [
-        "tests/unit/model_dlls.cpp",
-        "tools/oracles/verify_original_model_dlls.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/model_dlls.hpp::kModelDllBindings": {
-      "sha256": "01681eb7707fc646d3b93e57b88d791283acb5f5ceaf4d83c4e9251fd8ff6a47",
-      "classification": "open_migration",
-      "purpose": "Export/global-address bindings model executable storage in the game tier.",
-      "evidence": [
-        {
-          "path": "src/game/model_dlls.hpp",
-          "line": 43,
-          "sha256": "ad30ce9d7074911a4fbff81d270083202930959dfd034c4f3ac1b1937189a81c"
-        },
-        {
-          "path": "src/game/model_dlls.cpp",
-          "line": 1,
-          "sha256": "9640ce6cecf32a944922b68926e0d1987f0784334b8d02f406558ff35f23cfaa"
-        }
-      ],
-      "verification": [
-        "tests/unit/model_dlls.cpp",
-        "tools/oracles/verify_original_model_dlls.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/save_creation.cpp::slots": {
-      "sha256": "c94a752ca000d963f0d1d43e378c934d192df9cf149ee48477522089b663e0af",
-      "classification": "named_structure",
-      "purpose": "Character-to-save life-slot choices with source aliases.",
-      "evidence": [
-        {
-          "path": "src/game/save_creation.cpp",
-          "line": 9,
-          "sha256": "9a66942a201d7a3daff243173e9ed83adb96d1d8a4cbafbc9c26800d5c299945"
-        }
-      ],
-      "verification": [
-        "tests/unit/save_creation.cpp",
-        "tools/oracles/verify_original_save_creation.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/title_menu.cpp::shifts": {
-      "sha256": "e07a619617931b411cd6e5ca0199966f19a9e818b42afff3c73f333ac5ef551c",
-      "classification": "numeric_encoding",
-      "purpose": "Packed title color component shifts used by channel interpolation.",
-      "evidence": [
-        {
-          "path": "src/game/title_menu.cpp",
-          "line": 11,
-          "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/oracles/verify_original_title_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/title_menu.cpp::tiles": {
-      "sha256": "ff60af864032bde15d678da522f7feffcc9b9d1e16ebe5c56a9031b174cfbddc",
-      "classification": "numeric_encoding",
-      "purpose": "Packed descriptors forwarded to draw_scaled_texture contain draw flags and texture ordinals, not call targets.",
-      "evidence": [
-        {
-          "path": "src/game/title_menu.cpp",
-          "line": 802,
-          "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/oracles/verify_original_title_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/title_menu.cpp::first_columns": {
-      "sha256": "1542f5e502d40ce5b8cfec30b09e56965ebf0eaa7b93d6f440d907f389db4dec",
-      "classification": "named_structure",
-      "purpose": "Starting columns for source logo tile rows.",
-      "evidence": [
-        {
-          "path": "src/game/title_menu.cpp",
-          "line": 815,
-          "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/oracles/verify_original_title_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/title_menu.cpp::end_columns": {
-      "sha256": "0cbf7896033bdba76524f320c6bfec28b2fafb0a4caa41b56f6061abc4895dd4",
-      "classification": "named_structure",
-      "purpose": "Exclusive ending columns for source logo tile rows.",
-      "evidence": [
-        {
-          "path": "src/game/title_menu.cpp",
-          "line": 816,
-          "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/oracles/verify_original_title_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/title_menu.cpp::horizontal_offsets": {
-      "sha256": "37e09308925aae60de5fdea62596e61d31828277ef52f30ea20c5a326c088434",
-      "classification": "numeric_encoding",
-      "purpose": "Numerical X spacing of source logo tiles.",
-      "evidence": [
-        {
-          "path": "src/game/title_menu.cpp",
-          "line": 817,
-          "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/oracles/verify_original_title_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/title_menu.cpp::vertical_offsets": {
-      "sha256": "80f9bf7ca05cc8b6e74b2ac548049787851c8ab945baf68550f822b5a1a93b1a",
-      "classification": "numeric_encoding",
-      "purpose": "Numerical Y spacing of source logo tiles.",
-      "evidence": [
-        {
-          "path": "src/game/title_menu.cpp",
-          "line": 818,
-          "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/oracles/verify_original_title_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/game/title_menu.cpp::factories": {
-      "sha256": "9097adadac991790fb89ed952dcbae4df8dee56e7f4cf899ad0a1a77f22e92df",
-      "classification": "named_structure",
-      "purpose": "Named native C++ member-function factories for menu objects replace original PCs.",
-      "evidence": [
-        {
-          "path": "src/game/title_menu.cpp",
-          "line": 959,
-          "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/oracles/verify_original_title_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/runtime/logo_renderer.cpp::names": {
-      "sha256": "c7f6a5f6150e62648ed35432944a915e3fd38f4ba0507a1a1de583ba6c401b40",
-      "classification": "typed_content",
-      "purpose": "Resource names matched to imported logo textures.",
-      "evidence": [
-        {
-          "path": "src/runtime/logo_renderer.cpp",
-          "line": 58,
-          "sha256": "901b8773c7a913b4f0fcc74893eb3cf89c9fb23de03a6f8541ba8c764f755798"
-        }
-      ],
-      "verification": [
-        "tools/journey/compare_native_startup.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/runtime/native_input.cpp::masks": {
-      "sha256": "0f6c6a61694827efcb197d09c971eb781857a6b2f7fbb36fd17045dcca337972",
-      "classification": "numeric_encoding",
-      "purpose": "Pinned input action bit masks indexed by semantic KeyBinding.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_input.cpp",
-          "line": 230,
-          "sha256": "d9aee6b59a5d23c10cea951c7ecf1353d3e763ddfce4f1fc7d343f6dffc621af"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_input.cpp",
-        "tools/oracles/verify_original_native_input.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/runtime/native_input.cpp::directions": {
-      "sha256": "72deeef9a76b474b7a918cfebb9b4cf01d27cc9c73693eccbf360f7c9753a1db",
-      "classification": "numeric_encoding",
-      "purpose": "Directional button masks for the two native sticks.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_input.cpp",
-          "line": 238,
-          "sha256": "d9aee6b59a5d23c10cea951c7ecf1353d3e763ddfce4f1fc7d343f6dffc621af"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_input.cpp",
-        "tools/oracles/verify_original_native_input.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/runtime/native_title_tasks.cpp::names": {
-      "sha256": "01135e293e8f46eb2f275fdc3f96e8686c4477dd0c88240fe396724db14e4451",
-      "classification": "typed_content",
-      "purpose": "Readable suffixes used for menu task stop diagnostics.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_title_tasks.cpp",
-          "line": 13,
-          "sha256": "851c57d3644c27e659c64561bed508d76a0e47a6c059719a62aa64335e28e81c"
-        }
-      ],
-      "verification": [
-        "tests/unit/title_menu.cpp",
-        "tools/journey/check_native_main_menu.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/animation/sonic_animation_content.hpp::kSonicRecipes": {
-      "sha256": "2db1a3a3a4823e926317627d26bbe507fd99ec36fa9735d9099a12ad978e94e8",
-      "classification": "typed_content",
-      "purpose": "Typed Sonic animation content: export identities/indices, object counts, named modes/next and exact transition/frame coefficients. Shared semantic initializer publishes fields directly; decoder uses counts. No instruction recipe or address-dispatch meaning.",
-      "evidence": [
-        {
-          "path": "src/player/animation/sonic_animation_content.hpp",
-          "line": 8,
-          "sha256": "4a19944124840a61fa4a97aae8c6bfa6bfb39c76db76f958e8148ba48946da4a"
-        },
-        {
-          "path": "src/player/animation/animation_content.hpp",
-          "line": 1,
-          "sha256": "e23ff8d5b43fd3e046f94223dc530d20b99575477db372b3f2007972941ea4a7"
-        },
-        {
-          "path": "src/player/animation/sonic_animation_initialize.hpp",
-          "line": 1,
-          "sha256": "25c0d5cb6471832b66e9335feb22ebb5c0d2675545a50f77b60d39e1fd841ab9"
-        },
-        {
-          "path": "src/player/sonic_animation_table.cpp",
-          "line": 1,
-          "sha256": "b1b9de5049667fbb38faf1033db6cdc631e07721e9cfa87da1a186c798279d3c"
-        },
-        {
-          "path": "src/guest/sonic_animation_table_reference.cpp",
-          "line": 1,
-          "sha256": "4a2c2d2c66261c02aa0facd0c53e5f9c742d38f31f969018a293a565eb895779"
-        },
-        {
-          "path": "src/guest/player_animation_decode_reference.cpp",
-          "line": 1,
-          "sha256": "be4e9a28cb03706885564af525ca44764e427d3f24a6241e8ffd2cdf2bf34426"
-        }
-      ],
-      "verification": [
-        "tools/oracles/animation_judges/table.py",
-        "tests/unit/animation_table_publication.cpp",
-        "tests/probes/native_plain_sonic_animation_table_probe.cpp"
-      ],
-      "verification_limit": "Independent Source reviews and exact original table/publication/defaultreplays support contentmeaning, not automatic wholemodule/player conformity."
-    },
-    "src/player/gamma_setup_resource.cpp::kMagic": {
-      "sha256": "319c88d7a1432665fce95479df0bc73cd3ed62cedb20ae0ebf5e8d3953647431",
-      "classification": "named_structure",
-      "purpose": "SDXGSP01 is the maintained pointer-free Gamma setup pack format marker, checked before payload decode. It contains no source instruction targets or game-content table.",
-      "evidence": [
-        {
-          "path": "src/player/gamma_setup_resource.cpp",
-          "line": 43,
-          "sha256": "f8900b313b373365722b1368abf5ad31b978ec20347dfc51140b22b59b71ee94"
-        }
-      ],
-      "verification": [
-        "tests/unit/gamma_setup_resource.cpp",
-        "tests/python/test_gamma_setup_resource.py"
-      ],
-      "verification_limit": "Actual valid/synthetic import inverse, malformed magic/count/truncation checks passed in this integration; this classification does not certify particle gameplay."
-    },
-    "src/player/sonic_player_internal.hpp::kStageCharacterSounds": {
-      "sha256": "9e6c9c2e5160aab4e74a4858052763929a315f528a34a9ea4de5275419e8e333",
-      "classification": "typed_content",
-      "purpose": "Eight source character sound identifiers indexed by character, consumed by play_sound; Gamma uses the explicit voice branch. No instruction dispatch or executable lookup.",
-      "evidence": [
-        {
-          "path": "src/player/sonic_player_internal.hpp",
-          "line": 719,
-          "sha256": "6b7d7421c37390e31b22392941ee647b527794d67241984c0b05b08fa77f05fc"
-        }
-      ],
-      "verification": [
-        "tools/oracles/sonic_controller/observe.py",
-        "tools/oracles/verify_original_sonic_actions.py"
-      ],
-      "verification_limit": "Accepted source packet plus current complete old/current records. Not native sound composition or a completed actor frame."
-    },
-    "src/runtime/native_miles_binding.cpp::kTailObjectRows": {
-      "sha256": "f1efd017611dfdf7a7807440a472d1011c3c696348066e97a1ae1568d8fc557f",
-      "classification": "numeric_encoding",
-      "purpose": "Miles tail object table rows the binding may address, in MILES_OBJECTS table order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_miles_binding.cpp",
-          "line": 466,
-          "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
-    },
-    "src/runtime/native_miles_binding.cpp::kSiblingObjectRows": {
-      "sha256": "08a553d37921bbb309c6817ea06bb36733aefae99a75e0843c57873b3b9d3c62",
-      "classification": "numeric_encoding",
-      "purpose": "Miles sibling object table rows the tail swaps may address, in MILES_OBJECTS table order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_miles_binding.cpp",
-          "line": 471,
-          "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
-    },
-    "src/runtime/native_miles_binding.cpp::kTailModelRows": {
-      "sha256": "6a8f9ab44c732a4eba7b4018f236c5024da0ca9e161c9a64562bf72e6b14363c",
-      "classification": "numeric_encoding",
-      "purpose": "Miles tail model table rows the binding may address, in MILES_MODELS table order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_miles_binding.cpp",
-          "line": 476,
-          "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
-    },
-    "src/runtime/native_amy_binding.cpp::kSubmodeEntry": {
-      "sha256": "932e8c0132aa60c228d5b430d1c50ddae1b448173528b30fea11bf6cfe1641ee",
-      "classification": "numeric_encoding",
-      "purpose": "AmyCheckNextAction 0x487810 sub-mode index bytes (SONIC 0x487c34, 50 entries for sub-modes 1..50) selecting the 24-entry jump table at 0x487bd4; entry 7 is the reached sub-mode 12 PLON store and entry 23 the shared return-zero target.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_amy_binding.cpp",
-          "line": 410,
-          "sha256": "a9d9636c6fc29b8f9741318d64b73db36898f8834cd23f006cd7ed587e72bf77"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_amy_assets.mm"
-      ],
-      "verification_limit": "Only sub-mode 12 and the shared return-zero entry are recovered; other entries stay named seams."
-    },
-    "src/runtime/native_amy_binding.cpp::kStageWords": {
-      "sha256": "c1fa7929a222f7b921c6f249cd74809ab8109723addcf13a1062757392bad8a7",
-      "classification": "numeric_encoding",
-      "purpose": "The Amy stage-event table stage words (stage<<8|act) scanned by the 0x486a40 initializer, in source order: 0x0a00, 0x0a00, 0x0301.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_amy_binding.cpp",
-          "line": 642,
-          "sha256": "a9d9636c6fc29b8f9741318d64b73db36898f8834cd23f006cd7ed587e72bf77"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_amy_assets.mm"
-      ],
-      "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
-    },
-    "src/player/miles_selection_core.cpp::kWeldPatches": {
-      "sha256": "650de236cb09faf32306062fe58bf0dadea7598f562c8630e53b43ca671b06d8",
-      "classification": "named_structure",
-      "purpose": "Miles weld patch rows (object row, source row, destination row) applied by the selection core equipment step, in source order.",
-      "evidence": [
-        {
-          "path": "src/player/miles_selection_core.cpp",
-          "line": 101,
-          "sha256": "3a24f727a802c3c65d20d5bd8c5781fe4fde4a1b88a47f204e7e5ff25dd3bcf6"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "Asset closure tests bind the imported identities; weld reachability in gameplay is not claimed."
-    },
-    "src/player/knuckles_selection_core.cpp::kNoUpgradeModels": {
-      "sha256": "3624287ea5bf6bb9ef3ec77953c58a311c5e4859559d6df8450ca4cc92f4f59f",
-      "classification": "numeric_encoding",
-      "purpose": "KNUCKLES_MODELS row indices written into KNUCKLES_OBJECTS rows 58..73 when neither Knuckles upgrade bit is set, in source store order.",
-      "evidence": [
-        {
-          "path": "src/player/knuckles_selection_core.cpp",
-          "line": 84,
-          "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_knuckles_assets.mm",
-        "tools/import/knuckles_actor_resources.py"
-      ],
-      "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
-    },
-    "src/player/knuckles_selection_core.cpp::kFightingGlovesModels": {
-      "sha256": "f0b11c55e774d3a08b4c456285ba8179a60db84207a2e0afd826b1144fec1b18",
-      "classification": "numeric_encoding",
-      "purpose": "KNUCKLES_MODELS row indices written when the Fighting Gloves bit is set, in source store order.",
-      "evidence": [
-        {
-          "path": "src/player/knuckles_selection_core.cpp",
-          "line": 86,
-          "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_knuckles_assets.mm",
-        "tools/import/knuckles_actor_resources.py"
-      ],
-      "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
-    },
-    "src/player/knuckles_selection_core.cpp::kShovelClawModels": {
-      "sha256": "e50434c424006e4f9db2d83cd570c6c82c002d3d3167082a6949ba19bc9237ea",
-      "classification": "numeric_encoding",
-      "purpose": "KNUCKLES_MODELS row indices written when the Shovel Claw bit is set, including the two claw model rows that replace the hand rows, in source store order.",
-      "evidence": [
-        {
-          "path": "src/player/knuckles_selection_core.cpp",
-          "line": 88,
-          "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_knuckles_assets.mm",
-        "tools/import/knuckles_actor_resources.py"
-      ],
-      "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
-    },
-    "src/player/knuckles_selection_core.cpp::kFightingGlovesShovelClawModels": {
-      "sha256": "e331a67562f6bcee7155f2254af8deb0bdedfb12bbf84dfb33b1982dbfca2580",
-      "classification": "numeric_encoding",
-      "purpose": "KNUCKLES_MODELS row indices written when both Knuckles upgrade bits are set, in source store order.",
-      "evidence": [
-        {
-          "path": "src/player/knuckles_selection_core.cpp",
-          "line": 90,
-          "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_knuckles_assets.mm",
-        "tools/import/knuckles_actor_resources.py"
-      ],
-      "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
-    },
-    "src/runtime/native_knuckles_binding.cpp::kReferenceLevels": {
-      "sha256": "3aa4516da4a1b5f6653c4e872362251e1b5440db6bdaa585f4976c0b67d711bf",
-      "classification": "numeric_encoding",
-      "purpose": "Knuckles_PositionReference far-distance binary32 levels copied when the reference displacement is at least 20 units, in source store order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_knuckles_binding.cpp",
-          "line": 152,
-          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
-        }
-      ],
-      "verification": [
-        "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
-      ],
-      "verification_limit": "The dossier retains the emulator comparison of the three level branches. The frontier exercises the writer but does not compare its levels, and no differential oracle covers the function."
-    },
-    "src/runtime/native_knuckles_binding.cpp::kReferenceWrappedMiddleLevels": {
-      "sha256": "717ec3e2f1bc0d94b7e6d576cc2d35256df6c18fea7c60f4ef0391c73e5da56d",
-      "classification": "numeric_encoding",
-      "purpose": "Knuckles_PositionReference binary32 levels copied when the raw-to-wrapped offset is between four and twenty units, in source store order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_knuckles_binding.cpp",
-          "line": 154,
-          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
-        }
-      ],
-      "verification": [
-        "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
-      ],
-      "verification_limit": "The dossier retains the emulator comparison of the three level branches. The frontier exercises the writer but does not compare its levels, and no differential oracle covers the function."
-    },
-    "src/runtime/native_knuckles_binding.cpp::kReferenceWrappedNearLevels": {
-      "sha256": "bf38cd8712d2126291273c5954cbe7da3e793c1e390532bef54791d182829617",
-      "classification": "numeric_encoding",
-      "purpose": "Knuckles_PositionReference binary32 levels copied when the raw-to-wrapped offset is under four units, in source store order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_knuckles_binding.cpp",
-          "line": 156,
-          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
-        }
-      ],
-      "verification": [
-        "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
-      ],
-      "verification_limit": "The dossier retains the emulator comparison of the three level branches. The frontier exercises the writer but does not compare its levels, and no differential oracle covers the function."
-    },
-    "src/runtime/native_knuckles_binding.cpp::kDeathZoneCharacters": {
-      "sha256": "8744b8cedbe9fbe9ce34dd26632f95409c8cfccbb907b427ace21f1dcadbdd7b",
-      "classification": "named_structure",
-      "purpose": "Stage and act index into the source killing-collision list. Each value is the OR of the PL_KILLCOLLI character masks; zero is a null stage or act entry, including the absent fourth act slot of the three-act stage arrays.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_knuckles_binding.cpp",
-          "line": 162,
-          "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
-        }
-      ],
-      "verification": [
-        "tools/testing/check_native_character_select_display.py",
-        "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
-      ],
-      "verification_limit": "The CharacterSelect frontier stage zero exercises the null entry only. A matching nonzero mask reports the unrecovered TestObjectIntersect boundary; no oracle covers non-null stages."
-    },
-    "src/runtime/native_miles_binding.cpp::kInterpolationObjectRows": {
-      "sha256": "3fef01fb52b5662364b34104844e9dd5f00f9237066c654291a8fc3287b4fe01",
-      "classification": "numeric_encoding",
-      "purpose": "Miles MILES_OBJECTS rows 14/15 whose object angles the display tails interpolation adjusts, in source table order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_miles_binding.cpp",
-          "line": 481,
-          "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "The asset closure test binds the imported identities; the interpolation reach is observed only in the real display callback."
-    },
-    "src/player/miles_selection_core.cpp::kMorphCounterSteps": {
-      "sha256": "ec5d41925c94a630fe13f2046882ede8cf171fe90e8553bdd8a5bf6af96f1b91",
-      "classification": "numeric_encoding",
-      "purpose": "Miles shape-key counter step selected by the low two bits of the morph selector, in source order.",
-      "evidence": [
-        {
-          "path": "src/player/miles_selection_core.cpp",
-          "line": 77,
-          "sha256": "3a24f727a802c3c65d20d5bd8c5781fe4fde4a1b88a47f204e7e5ff25dd3bcf6"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "The asset unit binds the display path; the counter advance is observed only through the reached fade tail seam."
-    },
-    "src/runtime/native_miles_binding.cpp::kFadeObjectRows": {
-      "sha256": "0f2b771c8cee51669ecdace83dbb9b599ffcc335ae2170d16bf846436cd6aa89",
-      "classification": "numeric_encoding",
-      "purpose": "Miles MILES_OBJECTS rows 12/13 whose model word the fade tail rewrites, in MILES_OBJECTS table order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_miles_binding.cpp",
-          "line": 487,
-          "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "Asset closure tests bind the imported identities; fade-tail reachability in gameplay is not claimed."
-    },
-    "src/runtime/native_miles_binding.cpp::kFadeBranchObjectRows": {
-      "sha256": "438592d38cbe9a34eab5b2bf509b78613e3e39b773336b2a87946e4e706c8005",
-      "classification": "numeric_encoding",
-      "purpose": "Miles MILES_OBJECTS rows 16/17 whose object angles the fade-driven tails branch adjusts, in MILES_OBJECTS table order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_miles_binding.cpp",
-          "line": 492,
-          "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "The asset unit drives the timer-gated fade branch and counts its two draws; gameplay reachability is not claimed."
-    },
-    "src/runtime/native_miles_binding.cpp::kMorphModelRows": {
-      "sha256": "4cc71675b871cb5588c8b56d9be8ee41bbf2af4e13b2c5330345ade7398d3c99",
-      "classification": "numeric_encoding",
-      "purpose": "Miles MILES_MODELS rows 7..13 morphed by the fade tail and post-fade blend, in MILES_MODELS table order.",
-      "evidence": [
-        {
-          "path": "src/runtime/native_miles_binding.cpp",
-          "line": 498,
-          "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
-        }
-      ],
-      "verification": [
-        "tests/unit/native_miles_assets.mm"
-      ],
-      "verification_limit": "Asset closure tests bind the imported model identities; the morph primitives remain shared engine seams."
-    },
-    "src/player/face_table.cpp::kRows": {
-      "sha256": "b799fb3ecd1287cf75e31942a541598ffd2ae9d2e19d007c1b5f0cf94b0b47c5",
-      "classification": "typed_content",
-      "purpose": "Shared source FACETBL rows for every expression sequence, including each zero terminator.",
-      "evidence": [
-        {
-          "path": "src/player/face_table.cpp",
-          "line": 7,
-          "sha256": "f5edd300740015da3646cc9a586bc2e389cd77e92b6df5ccc06b1d4a255fc426"
-        },
-        {
-          "path": "tools/emit/emit_face_table.py",
-          "line": 1,
-          "sha256": "eb94964039c5c2ca4334362a8b50e7ee5eb87bec3d22a4a56df39e268ffe19c8"
-        }
-      ],
-      "verification": [
-        "tools/emit/emit_face_table.py"
-      ],
-      "verification_limit": "The emitter --check reproduces the pinned rows; the source table is shared imported content, not a new tuning choice."
-    },
-    "src/player/face_table.cpp::kSequenceStarts": {
-      "sha256": "459ca38cbbd68f0c2608a853268b8990052a1799475645d500ccc386dde7e941",
-      "classification": "typed_content",
-      "purpose": "First flat row of each shared source FACETBL sequence, in source order.",
-      "evidence": [
-        {
-          "path": "src/player/face_table.cpp",
-          "line": 164,
-          "sha256": "f5edd300740015da3646cc9a586bc2e389cd77e92b6df5ccc06b1d4a255fc426"
-        },
-        {
-          "path": "tools/emit/emit_face_table.py",
-          "line": 1,
-          "sha256": "eb94964039c5c2ca4334362a8b50e7ee5eb87bec3d22a4a56df39e268ffe19c8"
-        }
-      ],
-      "verification": [
-        "tools/emit/emit_face_table.py"
-      ],
-      "verification_limit": "The emitter --check reproduces the pinned rows; the source table is shared imported content, not a new tuning choice."
-    },
-    "src/player/char_bubble_table.cpp::kCharacterBubbleTable": {
-      "sha256": "4961800aaaba04f2cb45af4d5500942e7fd864b1cf7776d326d87fe5a8712792",
-      "classification": "typed_content",
-      "purpose": "Imported CharBubble group table: five 216-byte groups and three 72-byte variant rows. The task reads the group character at +0 and the variant roll threshold at +0x34; the emitter renders the pinned image and the unit compares every value.",
-      "evidence": [
-        {
-          "path": "src/player/char_bubble_table.cpp",
-          "line": 6,
-          "sha256": "8f4cd5fdb876b68b783956cf69146e501448f82c8e64e5b9a7676956bccb4a14"
-        }
-      ],
-      "verification": [
-        "tests/unit/char_bubble.cpp",
-        "tools/oracles/verify_original_player_auxiliary_effect.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/gamma_ground_tail.cpp::kStandRequests": {
-      "sha256": "9ba6b3c0a7758fa3d996138def58fca4219c8e661266b928dc7aa8725c8c0c4c",
-      "classification": "numeric_encoding",
-      "purpose": "Source stand-request animation IDs (0x00, 0x2a, 0x2b, 0x49, 0x4a, 0x4b) tested for membership by the recovered gamma ground tail at SONIC 0x47f760; these are animation identifiers, not executable addresses.",
-      "evidence": [
-        {
-          "path": "src/player/gamma_ground_tail.cpp",
-          "line": 12,
-          "sha256": "1caee2e5f885f268371cbfc5b5e7af9761e4b9573b987f4c0bff13bd5dff3b88"
-        }
-      ],
-      "verification": [
-        "tests/unit/gamma_ground_tail.cpp"
-      ],
-      "verification_limit": "The unit exercises the membership set through the recovered tail; a separate byte-for-byte isolation of this literal set is not claimed."
-    },
-    "src/player/player_physics_constants.cpp::kRotationFloatBits": {
-      "sha256": "2f9898011b760f2ad6e751ba676c0f09a2888532916c7ffd675d74b4c050cec8",
-      "classification": "numeric_encoding",
-      "purpose": "Sixteen binary32 rotation-coefficient bit patterns in the named role order (high-input, cross-slope, low-input, ...), mirroring the first 64 bytes of build/assets/player-rotation-constants.bin extracted from exe addresses 0x7dfff0..0x7dcb60; bits are source data, not recomputed values.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 5,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_rotation.cpp",
-        "tools/oracles/verify_original_player_rotation.py"
-      ],
-      "verification_limit": "player_rotation.cpp hashes the 88-byte source-constant artifact and the oracle judges the rotation routines; table support itself is not exhaustively replayed."
-    },
-    "src/player/player_physics_constants.cpp::kRotationDoubleBits": {
-      "sha256": "8571b10edb1ed7309fee740f05109baa9b65f8009adce4cc153e50d6037c14e0",
-      "classification": "numeric_encoding",
-      "purpose": "Three binary64 rotation-coefficient bit patterns mirroring the last 24 bytes of build/assets/player-rotation-constants.bin from exe addresses 0x7e0168, 0x7dccd0 and 0x7dcce8; bits are source data, not recomputed values.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 13,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_rotation.cpp",
-        "tools/oracles/verify_original_player_rotation.py"
-      ],
-      "verification_limit": "player_rotation.cpp hashes the 88-byte source-constant artifact and the oracle judges the rotation routines; table support itself is not exhaustively replayed."
-    },
-    "src/player/player_physics_constants.cpp::kRotationConstants": {
-      "sha256": "b86b6019c95d38e4d49dd3fbc87c70c5e6c058beb4bd2593777fe9691aed365a",
-      "classification": "named_structure",
-      "purpose": "Named PlayerRotationConstants aggregate grouping the binary32 and binary64 rotation bit tables into their float_bits and double_bits members; the coefficients originate from exe addresses 0x7dfff0..0x7dcce8 via build/assets/player-rotation-constants.bin.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 15,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_rotation.cpp",
-        "tools/oracles/verify_original_player_rotation.py"
-      ],
-      "verification_limit": "The unit and oracle exercise the rotation routines over the assembled constants; the aggregate grouping itself is not separately replayed."
-    },
-    "src/player/player_physics_constants.cpp::kFloorAngleConstants": {
-      "sha256": "8846285184999ecb88e63bae10da9dcbf389d5fd6e6dd5d3d124332dfdd7d1ef",
-      "classification": "numeric_encoding",
-      "purpose": "Six floor-angle coefficients (upper/lower cuts, axis epsilon, angle units and positive/negative factors) mirroring build/assets/floor-angle-constants.bin from exe addresses 0x7e66d8, 0x7e66d4, 0x7e00e0 and 0x7dccd0/0x7dccc8/0x7dcce8.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 17,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_scene_position.cpp",
-        "tests/unit/floor_angles.cpp",
-        "tools/oracles/verify_original_floor_angles.py"
-      ],
-      "verification_limit": "player_scene_position.cpp copies the floor-angle artifact into the constants; floor_angles and the oracle exercise the arithmetic rather than a separate byte equality for this table."
-    },
-    "src/player/player_physics_constants.cpp::kPositionConstants": {
-      "sha256": "eb6b8ff9b1a842a795757a1d20be5cfab80c825b6e7fa5c6f43a6456606b938c",
-      "classification": "numeric_encoding",
-      "purpose": "Five position coefficients (speed cap, opposing dot, angle units and positive/negative factors) from exe addresses 0x7e012c, 0x7e01ac, 0x7dccd0, 0x7dccc8 and 0x7dcce8, mirroring build/assets/player-position-constants.bin.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 20,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_position.cpp",
-        "tools/oracles/verify_original_player_position.py"
-      ],
-      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-    },
-    "src/player/player_physics_constants.cpp::kAxisConstants": {
-      "sha256": "1958b282c900d48ad950290fd8d5bc170c3774b1f9800267f5695394c37eb44d",
-      "classification": "numeric_encoding",
-      "purpose": "The zero/one coordinate-axis comparison pair from exe addresses 0x7dcb2c and 0x7dcb10, mirroring build/assets/coordinate-axis-constants.bin.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 23,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/axis_projection.cpp",
-        "tools/oracles/verify_original_axis_projection.py"
-      ],
-      "verification_limit": "axis_projection.cpp requires the exact zero/one source words; the oracle exercises the axis and projection routines."
-    },
-    "src/player/player_physics_constants.cpp::kProjectionConstants": {
-      "sha256": "9972ca4419983dc78cea4414c8103f5a64dabafc305333df7bef3a0d28556166",
-      "classification": "numeric_encoding",
-      "purpose": "Projection-angle constants (negative one, angle units and angle factor) from exe addresses 0x7dcb0c, 0x7dccd0 and 0x7dccc8, mirroring build/assets/projection-angle-constants.bin.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 24,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_projection.cpp",
-        "tools/oracles/verify_original_projection_angle.py"
-      ],
-      "verification_limit": "player_projection.cpp digests the 28-byte source-constant artifact and checks zero/one/negative-one; the oracle judges the projection routines."
-    },
-    "src/player/player_physics_constants.cpp::kContactInitializerConstants": {
-      "sha256": "f40d2c40e71b28c5217de289aaabfe262a406b2dae15c3808f30f3f14a52b740",
-      "classification": "numeric_encoding",
-      "purpose": "Thirteen binary32 contact-offset coefficients from the pinned exe addresses in PlayerContactInitializationConstants::addresses (0x7dcb2c..0x7dcc98), mirroring build/assets/player-contact-initialization-constants.bin; bits are source data.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 27,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_contact_constants.cpp",
-        "tests/unit/player_contact_initializer.cpp",
-        "tools/oracles/verify_original_player_contact_initializer.py"
-      ],
-      "verification_limit": "player_contact_constants.cpp compares every initializer word against the 52-byte artifact; the initializer unit and oracle exercise the offset arithmetic."
-    },
-    "src/player/player_physics_constants.cpp::kContactAttributeConstants": {
-      "sha256": "b2cf3170540ae0299199f8c49f0bc6689a999dfd98d2928daf7aeb1fd00ec672",
-      "classification": "numeric_encoding",
-      "purpose": "Five material multipliers from exe data addresses 0x7dcc98, 0x7dd588, 0x7e0060, 0x7e007c and 0x7dd584 plus the five friction-priority floats from immediate stores at 0x43ccac..0x43ccda, mirroring build/assets/player-contact-attribute-constants.bin.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 33,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_contact_constants.cpp",
-        "tests/unit/player_contact_attributes.cpp",
-        "tools/oracles/verify_original_player_contact_attributes.py"
-      ],
-      "verification_limit": "player_contact_constants.cpp compares the multipliers and friction stores against the 40-byte artifact; the attribute unit and oracle exercise the application path."
-    },
-    "src/player/player_physics_constants.cpp::kBroadphaseConstants": {
-      "sha256": "e8cd302db51695648522f5be617029521be5981d986592b36581e597a725d29a",
-      "classification": "numeric_encoding",
-      "purpose": "Scene broadphase land padding and node distance scale from exe addresses 0x7df1c8 and 0x7e0600, mirroring the first eight bytes of build/assets/player-scene-constants.bin.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 35,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_contact_constants.cpp",
-        "tests/unit/player_scene.cpp",
-        "tools/oracles/verify_original_player_scene.py"
-      ],
-      "verification_limit": "player_contact_constants.cpp compares both fields against the 12-byte scene artifact; player_scene and the oracle exercise the broadphase query."
-    },
-    "src/player/player_physics_constants.cpp::kContactParameterRows": {
-      "sha256": "2882bc3def134bc90d8d29e9653f5ea253388fec43012e013845ce91f36dcb50",
-      "classification": "named_structure",
-      "purpose": "Eight per-character contact-parameter rows (weight, air_resist_y, run_accel) read from the source player-parameter records at exe address 0x9154e8, mirroring build/assets/player-parameters.bin offsets +120, +88 and +60; rows beyond the eight characters stay unobserved.",
-      "evidence": [
-        {
-          "path": "src/player/player_physics_constants.cpp",
-          "line": 38,
-          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_contact_constants.cpp",
-        "tests/unit/player_contact_initializer.cpp",
-        "tests/unit/player_contact_attributes.cpp"
-      ],
-      "verification_limit": "player_contact_constants.cpp compares the three observed fields of all eight rows against the parameter artifact and requires rows 8 and beyond absent."
-    },
-    "src/player/player_scene_position_composition.cpp::kSceneTuning": {
-      "sha256": "11a751b5794e6c087c75ff64b6deac7b9f048bde88fb00c0faa290ad0fc49764",
-      "classification": "named_structure",
-      "purpose": "Compiler-pool scene tuning coefficients (wall alignment, push distance, landing speeds, angle factors) read from exe addresses 0x7dcc74..0x7e0188; the empty aggregate uses the literal defaults declared in player_scene_position_internal.hpp and mapped by the guest reference.",
-      "evidence": [
-        {
-          "path": "src/player/player_scene_position_composition.cpp",
-          "line": 14,
-          "sha256": "22581dbb2b6ec286c15004aec0af9b83ce211ff15a2afed64beeaddfbf6ce039"
-        },
-        {
-          "path": "src/player/player_scene_position_internal.hpp",
-          "line": 248,
-          "sha256": "0b5b8b44362d39744808cc453cdf3688276cb3b9e9ebfc17e8ac4a6978f2cb09"
-        }
-      ],
-      "verification": [
-        "tests/unit/player_scene_position_composition.cpp",
-        "tests/unit/player_scene_position.cpp",
-        "tests/unit/player_scene_position_binding.cpp",
-        "tools/oracles/verify_original_player_scene_position.py"
-      ],
-      "verification_limit": "The composition unit exercises the reached phases; player_scene_position and the binding unit compare against the source scene-position artifact via GAME_EXE. Full contact-response tuning reachability is not claimed."
+ "schema": 1,
+ "scope": "Named constexpr aggregate candidates in the readability game-tier scope. Scalar masks/colors remain outside this table census. Classification concerns the table only, not whole-module conformity.",
+ "tables": {
+  "src/cpu/crt_atan2.cpp::targets": {
+   "sha256": "353516ef64e2a091ebbb618512dbc5a33ca0f62d21ff415ffd159c368c9cf18b",
+   "classification": "open_migration",
+   "purpose": "CRT argument classes select switch branches by original instruction PC; replace PCs with named cases under the unchanged numerical judge.",
+   "evidence": [
+    {
+     "path": "src/cpu/crt_atan2.cpp",
+     "line": 52,
+     "sha256": "1fbb0c6f470930b6a087655233d14dd02b93ecf5d105bb723a4894c740fb9555"
     }
+   ],
+   "verification": [
+    "tests/unit/crt_atan2.cpp",
+    "tools/oracles/verify_original_crt_atan2.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
   },
-  "retired": {
-    "src/player/sonic_animation_operations.hpp::sonic_animation_operations": {
-      "review": {
-        "sha256": "4275f9c40a8ac8a88166e7e5659a7861f37e546cbbc5a041aaa14363903ad6dc",
-        "classification": "open_migration",
-        "purpose": "1027 read/store operations carry PCs, slots, field offsets and bit patterns; consumer interprets instruction recipes and partial field masks.",
-        "evidence": [
-          {
-            "path": "src/player/sonic_animation_operations.hpp",
-            "line": 6,
-            "sha256": "8af69713c6bf0807f92460079f675d0f05c123bb873090155f4244bf5ee775ea"
-          },
-          {
-            "path": "src/player/sonic_animation_table.cpp",
-            "line": 1,
-            "sha256": "c4ad3db54a8eaa4032a692653a2eb2b99232544fd00f8c5f3aa44f2981dcdafb"
-          }
-        ],
-        "verification": [
-          "tests/unit/sonic_animation_table.cpp",
-          "tools/oracles/verify_original_sonic_animation_table.py"
-        ],
-        "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-      },
-      "outcome": "migrated",
-      "reason": "One canonical typed content declaration plus shared semantic initializer replace the old instruction/legacy arrays. Prior reviews and debt classifications remain in immutable lineage; no exemption granted.",
-      "evidence": [
-        {
-          "path": "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json",
-          "line": 1,
-          "sha256": "fb0689dfc2eb467112cf3d3d80e68040c114703c4f9181e4193355c8d0ccd238"
-        }
-      ],
-      "verification": [
-        "tools/oracles/animation_judges/table.py",
-        "tests/unit/animation_table_publication.cpp",
-        "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json"
-      ],
-      "successor": {
-        "path": "src/player/animation/sonic_animation_content.hpp",
-        "symbol": "kSonicRecipes",
-        "sha256": "4a19944124840a61fa4a97aae8c6bfa6bfb39c76db76f958e8148ba48946da4a"
-      },
-      "history": []
-    },
-    "src/player/sonic_animation_table_data.hpp::sonic_animation_recipes": {
-      "review": {
-        "sha256": "0b91a0cb4b1a287b309e6ed881051860ccfe0e8932d192ee3d6bd8ece2df8935",
-        "classification": "open_review",
-        "purpose": "Typed action-export indices, object counts, animation mode/next fields and binary32 encodings inform resource graph counts in player_animation_decode; content/import boundary remains unresolved. Hex entries are not all PCs.",
-        "evidence": [
-          {
-            "path": "src/player/sonic_animation_table_data.hpp",
-            "line": 7,
-            "sha256": "d8c8aa041e018a67edfe0e01fcabeb752a80362f8ee1f0b680414bfc8e119f03"
-          },
-          {
-            "path": "src/player/player_animation_decode.cpp",
-            "line": 1,
-            "sha256": "27e1a4cc025b9291bbf4d40beb0f2ab960629017619a57c3961af3e3d04ff9f6"
-          }
-        ],
-        "verification": [
-          "src/player/player_animation_decode.cpp",
-          "tests/unit/sonic_animation_table.cpp"
-        ],
-        "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
-      },
-      "outcome": "migrated",
-      "reason": "One canonical typed content declaration plus shared semantic initializer replace the old instruction/legacy arrays. Prior reviews and debt classifications remain in immutable lineage; no exemption granted.",
-      "evidence": [
-        {
-          "path": "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json",
-          "line": 1,
-          "sha256": "fb0689dfc2eb467112cf3d3d80e68040c114703c4f9181e4193355c8d0ccd238"
-        }
-      ],
-      "verification": [
-        "tools/oracles/animation_judges/table.py",
-        "tests/unit/animation_table_publication.cpp",
-        "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json"
-      ],
-      "successor": {
-        "path": "src/player/animation/sonic_animation_content.hpp",
-        "symbol": "kSonicRecipes",
-        "sha256": "4a19944124840a61fa4a97aae8c6bfa6bfb39c76db76f958e8148ba48946da4a"
-      },
-      "history": []
-    },
-    "src/player/sonic_player.cpp::table": {
-      "review": {
-        "sha256": "8c10f93faf97038a8dae94424046caf2cd7dcb3600ae6eedb73d0da00d8f4b08",
-        "classification": "open_migration",
-        "purpose": "Sonic action classification returns basic-block PCs used by action dispatch.",
-        "evidence": [
-          {
-            "path": "src/player/sonic_player.cpp",
-            "line": 219,
-            "sha256": "c507f14c52ae584700123d427a655790206831bf9c21d5d684d9a0338cb5ef78"
-          }
-        ],
-        "verification": [
-          "tests/unit/sonic_player.cpp",
-          "tools/oracles/verify_original_sonic_player.py"
-        ],
-        "verification_limit": "Evidence revalidated after animation binding changes. Dispatch meaning and OPEN_MIGRATION remain unchanged; no Sonic control-flow migration claimed."
-      },
-      "outcome": "migrated",
-      "reason": "Semantic Mode/Body switch replaces the PC result table. Reference sites retain ABI diagnostics; all complete default observations preserve dispatch outputs.",
-      "evidence": [
-        {
-          "path": "reference/production-integration-20261102/sonic-judge-reconciliation.json",
-          "line": 1,
-          "sha256": "b998087f54c27101690b34eb39790d818b9ea15cb78519446f1d5be6255cf52b"
-        }
-      ],
-      "verification": [
-        "tools/oracles/sonic_controller/observe.py",
-        "tests/unit/sonic_controller_native.cpp"
-      ],
-      "successor": {
-        "path": "src/player/sonic_player.cpp",
-        "symbol": "body",
-        "sha256": "c507f14c52ae584700123d427a655790206831bf9c21d5d684d9a0338cb5ef78"
-      },
-      "history": []
-    },
-    "src/player/sonic_player.hpp::addresses": {
-      "review": {
-        "sha256": "a6a48f24e8e57254e7d94a66e99a962f8a805fc00b9058293169860c028b31b1",
-        "classification": "open_migration",
-        "purpose": "Executable addresses key Sonic numerical constants.",
-        "evidence": [
-          {
-            "path": "src/player/sonic_player.hpp",
-            "line": 70,
-            "sha256": "cd6c2556f5944cee132e040e80ae878ada8b0f388f7faa6e914a96df73842f87"
-          },
-          {
-            "path": "src/player/sonic_player.cpp",
-            "line": 1,
-            "sha256": "c507f14c52ae584700123d427a655790206831bf9c21d5d684d9a0338cb5ef78"
-          }
-        ],
-        "verification": [
-          "tests/unit/sonic_player.cpp",
-          "tools/oracles/verify_original_sonic_player.py"
-        ],
-        "verification_limit": "Evidence revalidated after animation binding changes. Dispatch meaning and OPEN_MIGRATION remain unchanged; no Sonic control-flow migration claimed."
-      },
-      "outcome": "migrated",
-      "reason": "Constant-address lookup metadata is reference-only; the shared native algorithm uses literals. This retirement alone is not behavioral readability progress.",
-      "evidence": [
-        {
-          "path": "reference/production-integration-20261102/sonic-judge-reconciliation.json",
-          "line": 1,
-          "sha256": "b998087f54c27101690b34eb39790d818b9ea15cb78519446f1d5be6255cf52b"
-        }
-      ],
-      "verification": [
-        "tools/oracles/sonic_controller/observe.py",
-        "tests/unit/sonic_controller_native.cpp"
-      ],
-      "successor": {
-        "path": "src/guest/sonic_player_reference.hpp",
-        "symbol": "addresses",
-        "sha256": "37a969e44625b4d031916bfe3ee8c020702cfc38f54514517afde8b541e8a4f4"
-      },
-      "history": []
+  "src/cpu/sse_math.cpp::modes": {
+   "sha256": "fbb1cc34ae8199414759208b19caabcf6fc2f75ed16b10d4e1896e1b4eba9a05",
+   "classification": "numeric_encoding",
+   "purpose": "MXCSR RC bits13..14 map to the exact four pinned SoftFloat rounding enumerators, in unchanged order. Formatting moved with scoped TLS operation; no table values or index policy changed.",
+   "evidence": [
+    {
+     "path": "src/cpu/sse_math.cpp",
+     "line": 75,
+     "sha256": "70e342f254628faa44a8aaf151eaa75a6ca7148aaeea178c590ed0dc3cf5911b"
     }
+   ],
+   "verification": [
+    "tests/unit/sse_math.cpp",
+    "tools/oracles/verify_original_sse_math.py",
+    "tests/unit/sse_math_contract.cpp"
+   ],
+   "verification_limit": "Exact four enumerators and bits13..14 index policy independently preserved under complete old/current default and reserved streams. Hardware equivalence remains unqualified."
+  },
+  "src/math/ninja_sine_table.cpp::kQuarterSineTable": {
+   "sha256": "22f4685f274b1e6db8ec787e7f5a7ff7f00aacb8ed1352e2a18f97f3d57ab38f",
+   "classification": "numeric_encoding",
+   "purpose": "Numerical quarter-sine coefficients consumed by Ninja sine interpolation; source-byte validation is separate from address identity.",
+   "evidence": [
+    {
+     "path": "src/math/ninja_sine_table.cpp",
+     "line": 7,
+     "sha256": "5843cdcab33b2ec76edff60437bfb908db6d8afe720374c47b13c25ddc57c454"
+    }
+   ],
+   "verification": [
+    "tests/unit/ninja_sine_table.cpp",
+    "tools/oracles/verify_original_ninja_sine_table.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/basic_model.cpp::kTextureAddressModes": {
+   "sha256": "4a988a14a931a3a90d57b30f210d8ceefe6929248391a268db8ecb5a698f7b0c",
+   "classification": "numeric_encoding",
+   "purpose": "Device texture-address enumeration values for model state writes.",
+   "evidence": [
+    {
+     "path": "src/engine/basic_model.cpp",
+     "line": 40,
+     "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
+    }
+   ],
+   "verification": [
+    "tests/unit/basic_model.cpp",
+    "tools/oracles/verify_original_basic_model.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/basic_model.cpp::kBlendModes": {
+   "sha256": "1972de5a8e7ee2b2bb975c0ae3fb389a8d8c8c75480089dc865c518116f699dd",
+   "classification": "numeric_encoding",
+   "purpose": "Device blend enumeration values for model state writes.",
+   "evidence": [
+    {
+     "path": "src/engine/basic_model.cpp",
+     "line": 41,
+     "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
+    }
+   ],
+   "verification": [
+    "tests/unit/basic_model.cpp",
+    "tools/oracles/verify_original_basic_model.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/basic_model.cpp::kEnvironmentMapTransform": {
+   "sha256": "e009f8d9a79b9fb08a35b5e262446608d3f09b885937b964d1260e925a9de6ae",
+   "classification": "numeric_encoding",
+   "purpose": "Environment UV transform coefficients with distinct source data identity.",
+   "evidence": [
+    {
+     "path": "src/engine/basic_model.cpp",
+     "line": 43,
+     "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
+    }
+   ],
+   "verification": [
+    "tests/unit/basic_model.cpp",
+    "tools/oracles/verify_original_basic_model.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/basic_model.cpp::kResetTextureTransform": {
+   "sha256": "0d2569ac5ca1abd9ea7b044fea53f663fe01e42f6ad49ce5cbbbb0e3be0922cf",
+   "classification": "numeric_encoding",
+   "purpose": "Identity coefficients used to reset the texture transform.",
+   "evidence": [
+    {
+     "path": "src/engine/basic_model.cpp",
+     "line": 45,
+     "sha256": "0291b4b9156d7d9e7ebe0a2ae9688152c5d240d4a0d26bade21630294be9e120"
+    }
+   ],
+   "verification": [
+    "tests/unit/basic_model.cpp",
+    "tools/oracles/verify_original_basic_model.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/collision_component.cpp::kListLimit": {
+   "sha256": "4b40d797d8126621ad6927f421408f9f1d9b1730a5c0739dede3416c1c21ccaa",
+   "classification": "numeric_encoding",
+   "purpose": "The ten EntryColliList capacities, in list-id order: 16, 128, 128, 128, 256, 128, 128, 128, 256, 16. A list at its capacity returns without inserting.",
+   "evidence": [
+    {
+     "path": "src/engine/collision_component.cpp",
+     "line": 176,
+     "sha256": "a1adbdb6073ef7476f33a1b661ef8c5690531665bf3419a5ea89474eaa78077f"
+    }
+   ],
+   "verification": [
+    "tests/unit/gamma_common_tail_binding.cpp",
+    "tools/oracles/verify_original_collision_entry.py"
+   ],
+   "verification_limit": "The collision-entry oracle and the common-tail binding cover capacity, the full-list rejection and the id-0 insert. They do not claim the other nine lists are exercised by character select."
+  },
+  "src/engine/character_pack.cpp::kTitleActionDescriptors": {
+   "sha256": "b20f70b969a359c1621c736ca0b9ff66630295cb01768b53f9d02aad98a0c9e6",
+   "classification": "named_structure",
+   "purpose": "Imported-pack schema descriptors identify character/action indices, not source pointers.",
+   "evidence": [
+    {
+     "path": "src/engine/character_pack.cpp",
+     "line": 12,
+     "sha256": "102ca7087971883cf011408ea94e795af0170e382a68138306aa0fd902f1d2c2"
+    }
+   ],
+   "verification": [
+    "tests/unit/character_pack.cpp"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/character_pack.cpp::kSelectionActionDescriptors": {
+   "sha256": "2cd4bbcc4254819ccbe0c28f770895476fa87db38821793b153ec4c373a9c379",
+   "classification": "named_structure",
+   "purpose": "Pack schema descriptors distinguish exported and constructor-derived selection actions.",
+   "evidence": [
+    {
+     "path": "src/engine/character_pack.cpp",
+     "line": 15,
+     "sha256": "102ca7087971883cf011408ea94e795af0170e382a68138306aa0fd902f1d2c2"
+    }
+   ],
+   "verification": [
+    "tests/unit/character_pack.cpp"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/graphics_frame.hpp::kIdentity": {
+   "sha256": "5b42be93bd9e9433f3ee2e79e444847ba09e539edada95e50941dc608f06e963",
+   "classification": "numeric_encoding",
+   "purpose": "Numerical identity matrix for native graphics transforms.",
+   "evidence": [
+    {
+     "path": "src/engine/graphics_frame.hpp",
+     "line": 13,
+     "sha256": "001ebff8c298d0dd252433bfe9e5110a19b50ada0204185330db12a48ab22b09"
+    },
+    {
+     "path": "src/engine/graphics_frame.cpp",
+     "line": 1,
+     "sha256": "738509ac0a918990e8ea8a285beabba60acc677ab1631d8c6cb0d19ac32fde8a"
+    }
+   ],
+   "verification": [
+    "tests/unit/graphics_frame.cpp"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/menu_draw_primitives.cpp::shifts": {
+   "sha256": "58850e7d6f54904acde6dedb60ecd786f831b8c33a78f96b7284e3f9d6896c7a",
+   "classification": "numeric_encoding",
+   "purpose": "Packed color channel bit positions consumed by interpolation.",
+   "evidence": [
+    {
+     "path": "src/engine/menu_draw_primitives.cpp",
+     "line": 236,
+     "sha256": "163b20359b1d1b0ae1f4342fc38797bafedc3aa70be96a2423fd9a9ef61bdad2"
+    }
+   ],
+   "verification": [
+    "tests/unit/menu_draw_primitives.cpp",
+    "tools/oracles/verify_original_menu_draw_primitives.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/ninja_queue_consumer.cpp::body_entries": {
+   "sha256": "7f055471aef1bfffeee8263f7fef0723026678df508f0bb7af08cf6f07ab5e8a",
+   "classification": "open_migration",
+   "purpose": "Unrecovered entry diagnostics select instruction boundaries; move diagnostic metadata when the consumer migrates.",
+   "evidence": [
+    {
+     "path": "src/engine/ninja_queue_consumer.cpp",
+     "line": 82,
+     "sha256": "71457425a330793d5afaf26e303d05147c32dee353e303b2b045a08e2679c309"
+    }
+   ],
+   "verification": [
+    "tests/unit/ninja_queue_consumer.cpp",
+    "tools/oracles/verify_original_ninja_queue_consumer.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/engine/texture_selection_native.cpp::values": {
+   "sha256": "edb6e93cd2486f7f6d068caa2210b49a239b2a7d8f4c327e6fba76194c596615",
+   "classification": "numeric_encoding",
+   "purpose": "Four numerical format result values consumed by typed native texture binding.",
+   "evidence": [
+    {
+     "path": "src/engine/texture_selection_native.cpp",
+     "line": 60,
+     "sha256": "1d17d34f1bf3110360686ffad4bc4a66a3fdb9f282d7415bc687b72dd39e04cd"
+    }
+   ],
+   "verification": [
+    "src/engine/texture_selection_native.cpp"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/input/input_mod_pad.cpp::map": {
+   "sha256": "117cb556cb2a1e20704e030ca83ba6f2bf25d0138818bdd2a65149fef2af660a",
+   "classification": "numeric_encoding",
+   "purpose": "SDL button ordinals paired with the pinned controller bit masks.",
+   "evidence": [
+    {
+     "path": "src/input/input_mod_pad.cpp",
+     "line": 36,
+     "sha256": "236237ddd8fc2d46eb941012ff6bf495524e6026bb764cfbe01135499f7c0525"
+    }
+   ],
+   "verification": [
+    "tests/unit/input_mod_pad.cpp",
+    "tools/oracles/verify_original_input_mod_pad.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/ground_acceleration_native.cpp::values": {
+   "sha256": "561761af91d87cc8dfa54ee1babf136c983faa6d4cbf8b9181d9dec2221f2783",
+   "classification": "numeric_encoding",
+   "purpose": "Default GroundConstants aggregate of compiler numerical literals, not an instruction recipe.",
+   "evidence": [
+    {
+     "path": "src/player/ground_acceleration_native.cpp",
+     "line": 14,
+     "sha256": "e19f125e5aadcefc3e9514e3cbfde25497bf3ede404bbdab56b3fa22037abfa4"
+    },
+    {
+     "path": "src/player/ground_acceleration_internal.hpp",
+     "line": 1,
+     "sha256": "45ed64cab154db62eb4cc67a1a08d870ebbfef231ee2d1bf6436f9c122c19bfb"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_ground_acceleration.cpp",
+    "tools/oracles/verify_original_ground_acceleration.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_contact_attributes.cpp::boundaries": {
+   "sha256": "76873c1a8572e8975b776dff8341c48b5144b4fc9edbfdb50c3ffd0c273f416e",
+   "classification": "open_migration",
+   "purpose": "Null-motion diagnostics select original instruction sites inside game logic.",
+   "evidence": [
+    {
+     "path": "src/player/player_contact_attributes.cpp",
+     "line": 43,
+     "sha256": "03a7022aef4b70648fa2b60fbe8c318ca769c4620b3de0cdca754746d9d8b877"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_contact_attributes.cpp",
+    "tools/oracles/verify_original_player_contact_attributes.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_contact_initializer.hpp::addresses": {
+   "sha256": "8fb02a2fc2a751ba860e7968098fdc2dbdd28e88059b775695e9d8a1306120be",
+   "classification": "open_migration",
+   "purpose": "Executable addresses key numerical contact-initialization constants.",
+   "evidence": [
+    {
+     "path": "src/player/player_contact_initializer.hpp",
+     "line": 9,
+     "sha256": "5b664af75665144851a85118f6414c82c9f95f7c11757c5f103ec1dd70a248b8"
+    },
+    {
+     "path": "src/player/player_contact_initializer.cpp",
+     "line": 1,
+     "sha256": "10489fda406e458b4406eb5ae5751042c820d4b9d291f0cfc69520e6e9e4625a"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_contact_initializer.cpp",
+    "tools/oracles/verify_original_player_contact_initializer.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_contact_response.cpp::sites": {
+   "sha256": "34a2123d3af9d0f2811d302800a4b74e31f0e3fcea675a4e7b34934d2a4a6cfb",
+   "classification": "open_migration",
+   "purpose": "Per-contact instruction-site diagnostics remain inside the algorithm.",
+   "evidence": [
+    {
+     "path": "src/player/player_contact_response.cpp",
+     "line": 15,
+     "sha256": "e263fba0e09a776eb89c4b4023a3e5359f3e598808fdb499f81603a339f24c63"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_contact_response.cpp",
+    "tools/oracles/verify_original_player_contact_response.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_hold.cpp::classes": {
+   "sha256": "e00a6b5a40501f48285c45d821c24abb4714d2cc416e5c39e1e720fa8dd9f00c",
+   "classification": "named_structure",
+   "purpose": "Character ordinal to held-object capability class mapping.",
+   "evidence": [
+    {
+     "path": "src/player/player_hold.cpp",
+     "line": 10,
+     "sha256": "909cd849ff2c29fa5cd33eb8a454a69b4244e0b170ab018d0ef11a59b13d5504"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_hold.cpp",
+    "tools/oracles/verify_original_player_hold.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_mesh_registry.cpp::fabs_sites": {
+   "sha256": "5cadc22a29084490deca6409669fd28b64580d8abb35d8ca89a912e4e7dea367",
+   "classification": "open_migration",
+   "purpose": "Per-edge arithmetic diagnostics retain original instruction sites.",
+   "evidence": [
+    {
+     "path": "src/player/player_mesh_registry.cpp",
+     "line": 151,
+     "sha256": "3df8f5a39895ef6ecf4ff51c0ffad27e2da043cd74641a89de5dbf5eab0beb63"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_mesh_registry.cpp",
+    "tools/oracles/verify_original_player_mesh_registry.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_mesh_registry.cpp::message": {
+   "sha256": "b9937c3cda2fb614ac4f4347ac9ee1099150ad59f6671ff2dbf62810e5f10443",
+   "classification": "typed_content",
+   "purpose": "Encoded source diagnostic text passed to fwrite; whole-module text/import review remains open.",
+   "evidence": [
+    {
+     "path": "src/player/player_mesh_registry.cpp",
+     "line": 215,
+     "sha256": "3df8f5a39895ef6ecf4ff51c0ffad27e2da043cd74641a89de5dbf5eab0beb63"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_mesh_registry.cpp",
+    "tools/oracles/verify_original_player_mesh_registry.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_rotation.hpp::float_addresses": {
+   "sha256": "5369d82e6fe606b09609a671a0dc94593f4e65f36c96348b7a6b5da57b06422e",
+   "classification": "open_migration",
+   "purpose": "Executable addresses key binary32 rotation coefficients.",
+   "evidence": [
+    {
+     "path": "src/player/player_rotation.hpp",
+     "line": 10,
+     "sha256": "8bdf5a75ca53c7857db86c6f15778095257d3e58428de71b7f34e4b0b2cbeb32"
+    },
+    {
+     "path": "src/player/player_rotation.cpp",
+     "line": 1,
+     "sha256": "fd2660121807b6fbda597a3d5e852087e35cdf5a76ad36724af13393984aa133"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_rotation.cpp",
+    "tools/oracles/verify_original_player_rotation.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_rotation.hpp::double_addresses": {
+   "sha256": "8c92c16d2516dd30a827637485dd5faee11d5f750d7e280bf0ef8b9db6932d42",
+   "classification": "open_migration",
+   "purpose": "Executable addresses key binary64 rotation coefficients; preserve operand widths during migration.",
+   "evidence": [
+    {
+     "path": "src/player/player_rotation.hpp",
+     "line": 14,
+     "sha256": "8bdf5a75ca53c7857db86c6f15778095257d3e58428de71b7f34e4b0b2cbeb32"
+    },
+    {
+     "path": "src/player/player_rotation.cpp",
+     "line": 1,
+     "sha256": "fd2660121807b6fbda597a3d5e852087e35cdf5a76ad36724af13393984aa133"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_rotation.cpp",
+    "tools/oracles/verify_original_player_rotation.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_scene_registration.cpp::message": {
+   "sha256": "addb5cb0f8c5aadf4f028b04108d4ace530477e6f01943e1233ed996a67f457a",
+   "classification": "typed_content",
+   "purpose": "Encoded source diagnostic text passed to fwrite, not executable targets.",
+   "evidence": [
+    {
+     "path": "src/player/player_scene_registration.cpp",
+     "line": 77,
+     "sha256": "d11f264669d75203e764fb926610d6f5f861a8fce163f76e6c8a3311d54ed3dd"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_scene.cpp",
+    "tools/oracles/verify_original_player_scene.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/scene_input_producer.cpp::enable_reads": {
+   "sha256": "65c5b5ad089b73816a088c057114241f15381b953962c9b5fd107d2183d5cf90",
+   "classification": "open_migration",
+   "purpose": "One declaration groups enable_reads, pointer_loads and copies with original instruction-site diagnostics.",
+   "evidence": [
+    {
+     "path": "src/player/scene_input_producer.cpp",
+     "line": 62,
+     "sha256": "a995ae53cdcb46727994b0febaf61644c8f2a0b5d02aa38123d608625989e8e3"
+    }
+   ],
+   "verification": [
+    "tests/unit/scene_input_producer.cpp",
+    "tools/oracles/verify_original_scene_input_producer.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/game_cleanup.cpp::life_slots": {
+   "sha256": "fe2b8ba060a7297790c0665720eb4412a7c19c39dd3bad86592fe69462142d20",
+   "classification": "named_structure",
+   "purpose": "Character-to-save life-slot choices preserve source character aliases.",
+   "evidence": [
+    {
+     "path": "src/game/game_cleanup.cpp",
+     "line": 55,
+     "sha256": "024c23e264893b083234cd4acd187a9f08496a9aae650f21a446740cb8f46b9b"
+    }
+   ],
+   "verification": [
+    "tests/unit/game_cleanup.cpp",
+    "tools/oracles/verify_original_game_cleanup.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/level_sounds.cpp::kStageBanks": {
+   "sha256": "ceed81ee01c3418f020884eed446d7585e77e703e12638ada7b946759492d4aa",
+   "classification": "named_structure",
+   "purpose": "Source switch immediates expressed as stage-to-bank choices; sound payload comes from imported banks.",
+   "evidence": [
+    {
+     "path": "src/game/level_sounds.cpp",
+     "line": 9,
+     "sha256": "11ca277befbbab24562fbab6bbf52ba8d43058efae351b5e42d56167c7d45cdf"
+    }
+   ],
+   "verification": [
+    "tests/unit/level_sounds.cpp",
+    "tools/oracles/verify_original_level_sounds.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/main_menu.cpp::positions_x": {
+   "sha256": "964644e5c9a2cacfb72a4b59ff4de762aeaa712b4709cd30546d2af13d6ce934",
+   "classification": "numeric_encoding",
+   "purpose": "Horizontal offsets for source background tile draw calls.",
+   "evidence": [
+    {
+     "path": "src/game/main_menu.cpp",
+     "line": 220,
+     "sha256": "b5f03cb7a953ea9fba84fe4a9e128ff6be47d1366dbed0031e813bf897681f43"
+    }
+   ],
+   "verification": [
+    "tools/oracles/verify_original_main_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/main_menu.cpp::positions_y": {
+   "sha256": "e6fc6fe8cdd6e65a8f48315e0aaf0923e4d01de787ed48d867a4c884535529c6",
+   "classification": "numeric_encoding",
+   "purpose": "Vertical offsets for source background tile draw calls.",
+   "evidence": [
+    {
+     "path": "src/game/main_menu.cpp",
+     "line": 221,
+     "sha256": "b5f03cb7a953ea9fba84fe4a9e128ff6be47d1366dbed0031e813bf897681f43"
+    }
+   ],
+   "verification": [
+    "tools/oracles/verify_original_main_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/main_menu_eligibility.cpp::clear_flags": {
+   "sha256": "3be394b1545cfd66c373dbcba394d431f2be120d278e53fc1cb4b95d60eb8f8a",
+   "classification": "named_structure",
+   "purpose": "Story clear-flag indices consumed by eligibility predicates.",
+   "evidence": [
+    {
+     "path": "src/game/main_menu_eligibility.cpp",
+     "line": 12,
+     "sha256": "f76786029850e55a2ed0948bc8038c426b01638c1a72854c87cb680ee3146039"
+    }
+   ],
+   "verification": [
+    "tests/unit/main_menu_eligibility.cpp",
+    "tools/oracles/verify_original_main_menu_eligibility.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/menu_eligibility.cpp::flags": {
+   "sha256": "ff7fa1fc222aa575d9fce0cbb7b59897bebe7f676f14bc2f73c5159dd5807e83",
+   "classification": "named_structure",
+   "purpose": "Character-to-story availability flag indices.",
+   "evidence": [
+    {
+     "path": "src/game/menu_eligibility.cpp",
+     "line": 31,
+     "sha256": "fb655e82d982bc0cbc4aea78fd76a191d4847b481d7de411c33616b2c1eb9396"
+    }
+   ],
+   "verification": [
+    "tests/unit/menu_eligibility.cpp",
+    "tools/oracles/verify_original_menu_eligibility.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/model_dlls.hpp::kModelDllNames": {
+   "sha256": "509954910a914802df490e0b09f2c14a674c2f914aee13790f4edebe93cf63f3",
+   "classification": "open_migration",
+   "purpose": "Legacy DLL container paths still couple game-tier code to original resource acquisition; move to importer/reference boundary.",
+   "evidence": [
+    {
+     "path": "src/game/model_dlls.hpp",
+     "line": 42,
+     "sha256": "ad30ce9d7074911a4fbff81d270083202930959dfd034c4f3ac1b1937189a81c"
+    },
+    {
+     "path": "src/game/model_dlls.cpp",
+     "line": 1,
+     "sha256": "9640ce6cecf32a944922b68926e0d1987f0784334b8d02f406558ff35f23cfaa"
+    }
+   ],
+   "verification": [
+    "tests/unit/model_dlls.cpp",
+    "tools/oracles/verify_original_model_dlls.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/model_dlls.hpp::kModelDllBindings": {
+   "sha256": "01681eb7707fc646d3b93e57b88d791283acb5f5ceaf4d83c4e9251fd8ff6a47",
+   "classification": "open_migration",
+   "purpose": "Export/global-address bindings model executable storage in the game tier.",
+   "evidence": [
+    {
+     "path": "src/game/model_dlls.hpp",
+     "line": 43,
+     "sha256": "ad30ce9d7074911a4fbff81d270083202930959dfd034c4f3ac1b1937189a81c"
+    },
+    {
+     "path": "src/game/model_dlls.cpp",
+     "line": 1,
+     "sha256": "9640ce6cecf32a944922b68926e0d1987f0784334b8d02f406558ff35f23cfaa"
+    }
+   ],
+   "verification": [
+    "tests/unit/model_dlls.cpp",
+    "tools/oracles/verify_original_model_dlls.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/save_creation.cpp::slots": {
+   "sha256": "c94a752ca000d963f0d1d43e378c934d192df9cf149ee48477522089b663e0af",
+   "classification": "named_structure",
+   "purpose": "Character-to-save life-slot choices with source aliases.",
+   "evidence": [
+    {
+     "path": "src/game/save_creation.cpp",
+     "line": 9,
+     "sha256": "9a66942a201d7a3daff243173e9ed83adb96d1d8a4cbafbc9c26800d5c299945"
+    }
+   ],
+   "verification": [
+    "tests/unit/save_creation.cpp",
+    "tools/oracles/verify_original_save_creation.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/title_menu.cpp::shifts": {
+   "sha256": "e07a619617931b411cd6e5ca0199966f19a9e818b42afff3c73f333ac5ef551c",
+   "classification": "numeric_encoding",
+   "purpose": "Packed title color component shifts used by channel interpolation.",
+   "evidence": [
+    {
+     "path": "src/game/title_menu.cpp",
+     "line": 11,
+     "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/oracles/verify_original_title_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/title_menu.cpp::tiles": {
+   "sha256": "ff60af864032bde15d678da522f7feffcc9b9d1e16ebe5c56a9031b174cfbddc",
+   "classification": "numeric_encoding",
+   "purpose": "Packed descriptors forwarded to draw_scaled_texture contain draw flags and texture ordinals, not call targets.",
+   "evidence": [
+    {
+     "path": "src/game/title_menu.cpp",
+     "line": 802,
+     "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/oracles/verify_original_title_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/title_menu.cpp::first_columns": {
+   "sha256": "1542f5e502d40ce5b8cfec30b09e56965ebf0eaa7b93d6f440d907f389db4dec",
+   "classification": "named_structure",
+   "purpose": "Starting columns for source logo tile rows.",
+   "evidence": [
+    {
+     "path": "src/game/title_menu.cpp",
+     "line": 815,
+     "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/oracles/verify_original_title_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/title_menu.cpp::end_columns": {
+   "sha256": "0cbf7896033bdba76524f320c6bfec28b2fafb0a4caa41b56f6061abc4895dd4",
+   "classification": "named_structure",
+   "purpose": "Exclusive ending columns for source logo tile rows.",
+   "evidence": [
+    {
+     "path": "src/game/title_menu.cpp",
+     "line": 816,
+     "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/oracles/verify_original_title_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/title_menu.cpp::horizontal_offsets": {
+   "sha256": "37e09308925aae60de5fdea62596e61d31828277ef52f30ea20c5a326c088434",
+   "classification": "numeric_encoding",
+   "purpose": "Numerical X spacing of source logo tiles.",
+   "evidence": [
+    {
+     "path": "src/game/title_menu.cpp",
+     "line": 817,
+     "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/oracles/verify_original_title_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/title_menu.cpp::vertical_offsets": {
+   "sha256": "80f9bf7ca05cc8b6e74b2ac548049787851c8ab945baf68550f822b5a1a93b1a",
+   "classification": "numeric_encoding",
+   "purpose": "Numerical Y spacing of source logo tiles.",
+   "evidence": [
+    {
+     "path": "src/game/title_menu.cpp",
+     "line": 818,
+     "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/oracles/verify_original_title_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/game/title_menu.cpp::factories": {
+   "sha256": "9097adadac991790fb89ed952dcbae4df8dee56e7f4cf899ad0a1a77f22e92df",
+   "classification": "named_structure",
+   "purpose": "Named native C++ member-function factories for menu objects replace original PCs.",
+   "evidence": [
+    {
+     "path": "src/game/title_menu.cpp",
+     "line": 959,
+     "sha256": "6b61dedd857004f9e2b27ba1c378c2160055010b0c37474b93a15dcaeedb9fcb"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/oracles/verify_original_title_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/runtime/logo_renderer.cpp::names": {
+   "sha256": "c7f6a5f6150e62648ed35432944a915e3fd38f4ba0507a1a1de583ba6c401b40",
+   "classification": "typed_content",
+   "purpose": "Resource names matched to imported logo textures.",
+   "evidence": [
+    {
+     "path": "src/runtime/logo_renderer.cpp",
+     "line": 58,
+     "sha256": "901b8773c7a913b4f0fcc74893eb3cf89c9fb23de03a6f8541ba8c764f755798"
+    }
+   ],
+   "verification": [
+    "tools/journey/compare_native_startup.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/runtime/native_input.cpp::masks": {
+   "sha256": "0f6c6a61694827efcb197d09c971eb781857a6b2f7fbb36fd17045dcca337972",
+   "classification": "numeric_encoding",
+   "purpose": "Pinned input action bit masks indexed by semantic KeyBinding.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_input.cpp",
+     "line": 230,
+     "sha256": "d9aee6b59a5d23c10cea951c7ecf1353d3e763ddfce4f1fc7d343f6dffc621af"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_input.cpp",
+    "tools/oracles/verify_original_native_input.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/runtime/native_input.cpp::directions": {
+   "sha256": "72deeef9a76b474b7a918cfebb9b4cf01d27cc9c73693eccbf360f7c9753a1db",
+   "classification": "numeric_encoding",
+   "purpose": "Directional button masks for the two native sticks.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_input.cpp",
+     "line": 238,
+     "sha256": "d9aee6b59a5d23c10cea951c7ecf1353d3e763ddfce4f1fc7d343f6dffc621af"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_input.cpp",
+    "tools/oracles/verify_original_native_input.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/runtime/native_title_tasks.cpp::names": {
+   "sha256": "01135e293e8f46eb2f275fdc3f96e8686c4477dd0c88240fe396724db14e4451",
+   "classification": "typed_content",
+   "purpose": "Readable suffixes used for menu task stop diagnostics.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_title_tasks.cpp",
+     "line": 13,
+     "sha256": "851c57d3644c27e659c64561bed508d76a0e47a6c059719a62aa64335e28e81c"
+    }
+   ],
+   "verification": [
+    "tests/unit/title_menu.cpp",
+    "tools/journey/check_native_main_menu.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/animation/sonic_animation_content.hpp::kSonicRecipes": {
+   "sha256": "2db1a3a3a4823e926317627d26bbe507fd99ec36fa9735d9099a12ad978e94e8",
+   "classification": "typed_content",
+   "purpose": "Typed Sonic animation content: export identities/indices, object counts, named modes/next and exact transition/frame coefficients. Shared semantic initializer publishes fields directly; decoder uses counts. No instruction recipe or address-dispatch meaning.",
+   "evidence": [
+    {
+     "path": "src/player/animation/sonic_animation_content.hpp",
+     "line": 8,
+     "sha256": "4a19944124840a61fa4a97aae8c6bfa6bfb39c76db76f958e8148ba48946da4a"
+    },
+    {
+     "path": "src/player/animation/animation_content.hpp",
+     "line": 1,
+     "sha256": "e23ff8d5b43fd3e046f94223dc530d20b99575477db372b3f2007972941ea4a7"
+    },
+    {
+     "path": "src/player/animation/sonic_animation_initialize.hpp",
+     "line": 1,
+     "sha256": "25c0d5cb6471832b66e9335feb22ebb5c0d2675545a50f77b60d39e1fd841ab9"
+    },
+    {
+     "path": "src/player/sonic_animation_table.cpp",
+     "line": 1,
+     "sha256": "b1b9de5049667fbb38faf1033db6cdc631e07721e9cfa87da1a186c798279d3c"
+    },
+    {
+     "path": "src/guest/sonic_animation_table_reference.cpp",
+     "line": 1,
+     "sha256": "4a2c2d2c66261c02aa0facd0c53e5f9c742d38f31f969018a293a565eb895779"
+    },
+    {
+     "path": "src/guest/player_animation_decode_reference.cpp",
+     "line": 1,
+     "sha256": "be4e9a28cb03706885564af525ca44764e427d3f24a6241e8ffd2cdf2bf34426"
+    }
+   ],
+   "verification": [
+    "tools/oracles/animation_judges/table.py",
+    "tests/unit/animation_table_publication.cpp",
+    "tests/probes/native_plain_sonic_animation_table_probe.cpp"
+   ],
+   "verification_limit": "Independent Source reviews and exact original table/publication/defaultreplays support contentmeaning, not automatic wholemodule/player conformity."
+  },
+  "src/player/gamma_setup_resource.cpp::kMagic": {
+   "sha256": "319c88d7a1432665fce95479df0bc73cd3ed62cedb20ae0ebf5e8d3953647431",
+   "classification": "named_structure",
+   "purpose": "SDXGSP01 is the maintained pointer-free Gamma setup pack format marker, checked before payload decode. It contains no source instruction targets or game-content table.",
+   "evidence": [
+    {
+     "path": "src/player/gamma_setup_resource.cpp",
+     "line": 43,
+     "sha256": "f8900b313b373365722b1368abf5ad31b978ec20347dfc51140b22b59b71ee94"
+    }
+   ],
+   "verification": [
+    "tests/unit/gamma_setup_resource.cpp",
+    "tests/python/test_gamma_setup_resource.py"
+   ],
+   "verification_limit": "Actual valid/synthetic import inverse, malformed magic/count/truncation checks passed in this integration; this classification does not certify particle gameplay."
+  },
+  "src/player/sonic_player_internal.hpp::kStageCharacterSounds": {
+   "sha256": "9e6c9c2e5160aab4e74a4858052763929a315f528a34a9ea4de5275419e8e333",
+   "classification": "typed_content",
+   "purpose": "Eight source character sound identifiers indexed by character, consumed by play_sound; Gamma uses the explicit voice branch. No instruction dispatch or executable lookup.",
+   "evidence": [
+    {
+     "path": "src/player/sonic_player_internal.hpp",
+     "line": 719,
+     "sha256": "3f2b8a89e292d81fd49b3209b22aa78ba73731be17f494e84b979d73c1fc20c9"
+    }
+   ],
+   "verification": [
+    "tools/oracles/sonic_controller/observe.py",
+    "tools/oracles/verify_original_sonic_actions.py"
+   ],
+   "verification_limit": "Accepted source packet plus current complete old/current records. Not native sound composition or a completed actor frame."
+  },
+  "src/runtime/native_miles_binding.cpp::kTailObjectRows": {
+   "sha256": "f1efd017611dfdf7a7807440a472d1011c3c696348066e97a1ae1568d8fc557f",
+   "classification": "numeric_encoding",
+   "purpose": "Miles tail object table rows the binding may address, in MILES_OBJECTS table order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_miles_binding.cpp",
+     "line": 466,
+     "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
+  },
+  "src/runtime/native_miles_binding.cpp::kSiblingObjectRows": {
+   "sha256": "08a553d37921bbb309c6817ea06bb36733aefae99a75e0843c57873b3b9d3c62",
+   "classification": "numeric_encoding",
+   "purpose": "Miles sibling object table rows the tail swaps may address, in MILES_OBJECTS table order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_miles_binding.cpp",
+     "line": 471,
+     "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
+  },
+  "src/runtime/native_miles_binding.cpp::kTailModelRows": {
+   "sha256": "6a8f9ab44c732a4eba7b4018f236c5024da0ca9e161c9a64562bf72e6b14363c",
+   "classification": "numeric_encoding",
+   "purpose": "Miles tail model table rows the binding may address, in MILES_MODELS table order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_miles_binding.cpp",
+     "line": 476,
+     "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
+  },
+  "src/runtime/native_amy_binding.cpp::kSubmodeEntry": {
+   "sha256": "932e8c0132aa60c228d5b430d1c50ddae1b448173528b30fea11bf6cfe1641ee",
+   "classification": "numeric_encoding",
+   "purpose": "AmyCheckNextAction 0x487810 sub-mode index bytes (SONIC 0x487c34, 50 entries for sub-modes 1..50) selecting the 24-entry jump table at 0x487bd4; entry 7 is the reached sub-mode 12 PLON store and entry 23 the shared return-zero target.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_amy_binding.cpp",
+     "line": 410,
+     "sha256": "a9d9636c6fc29b8f9741318d64b73db36898f8834cd23f006cd7ed587e72bf77"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_amy_assets.mm"
+   ],
+   "verification_limit": "Only sub-mode 12 and the shared return-zero entry are recovered; other entries stay named seams."
+  },
+  "src/runtime/native_amy_binding.cpp::kStageWords": {
+   "sha256": "c1fa7929a222f7b921c6f249cd74809ab8109723addcf13a1062757392bad8a7",
+   "classification": "numeric_encoding",
+   "purpose": "The Amy stage-event table stage words (stage<<8|act) scanned by the 0x486a40 initializer, in source order: 0x0a00, 0x0a00, 0x0301.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_amy_binding.cpp",
+     "line": 642,
+     "sha256": "a9d9636c6fc29b8f9741318d64b73db36898f8834cd23f006cd7ed587e72bf77"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_amy_assets.mm"
+   ],
+   "verification_limit": "Asset closure tests bind the imported identities; row reachability in gameplay is not claimed."
+  },
+  "src/player/miles_selection_core.cpp::kWeldPatches": {
+   "sha256": "650de236cb09faf32306062fe58bf0dadea7598f562c8630e53b43ca671b06d8",
+   "classification": "named_structure",
+   "purpose": "Miles weld patch rows (object row, source row, destination row) applied by the selection core equipment step, in source order.",
+   "evidence": [
+    {
+     "path": "src/player/miles_selection_core.cpp",
+     "line": 101,
+     "sha256": "3a24f727a802c3c65d20d5bd8c5781fe4fde4a1b88a47f204e7e5ff25dd3bcf6"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "Asset closure tests bind the imported identities; weld reachability in gameplay is not claimed."
+  },
+  "src/player/knuckles_selection_core.cpp::kNoUpgradeModels": {
+   "sha256": "3624287ea5bf6bb9ef3ec77953c58a311c5e4859559d6df8450ca4cc92f4f59f",
+   "classification": "numeric_encoding",
+   "purpose": "KNUCKLES_MODELS row indices written into KNUCKLES_OBJECTS rows 58..73 when neither Knuckles upgrade bit is set, in source store order.",
+   "evidence": [
+    {
+     "path": "src/player/knuckles_selection_core.cpp",
+     "line": 84,
+     "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_knuckles_assets.mm",
+    "tools/import/knuckles_actor_resources.py"
+   ],
+   "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
+  },
+  "src/player/knuckles_selection_core.cpp::kFightingGlovesModels": {
+   "sha256": "f0b11c55e774d3a08b4c456285ba8179a60db84207a2e0afd826b1144fec1b18",
+   "classification": "numeric_encoding",
+   "purpose": "KNUCKLES_MODELS row indices written when the Fighting Gloves bit is set, in source store order.",
+   "evidence": [
+    {
+     "path": "src/player/knuckles_selection_core.cpp",
+     "line": 86,
+     "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_knuckles_assets.mm",
+    "tools/import/knuckles_actor_resources.py"
+   ],
+   "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
+  },
+  "src/player/knuckles_selection_core.cpp::kShovelClawModels": {
+   "sha256": "e50434c424006e4f9db2d83cd570c6c82c002d3d3167082a6949ba19bc9237ea",
+   "classification": "numeric_encoding",
+   "purpose": "KNUCKLES_MODELS row indices written when the Shovel Claw bit is set, including the two claw model rows that replace the hand rows, in source store order.",
+   "evidence": [
+    {
+     "path": "src/player/knuckles_selection_core.cpp",
+     "line": 88,
+     "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_knuckles_assets.mm",
+    "tools/import/knuckles_actor_resources.py"
+   ],
+   "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
+  },
+  "src/player/knuckles_selection_core.cpp::kFightingGlovesShovelClawModels": {
+   "sha256": "e331a67562f6bcee7155f2254af8deb0bdedfb12bbf84dfb33b1982dbfca2580",
+   "classification": "numeric_encoding",
+   "purpose": "KNUCKLES_MODELS row indices written when both Knuckles upgrade bits are set, in source store order.",
+   "evidence": [
+    {
+     "path": "src/player/knuckles_selection_core.cpp",
+     "line": 90,
+     "sha256": "31430b2ac54950095dc66fa36532fba30f64eb41c6cea476c5ad1c951edd2306"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_knuckles_assets.mm",
+    "tools/import/knuckles_actor_resources.py"
+   ],
+   "verification_limit": "The asset closure test binds the imported model identities; the native upgrade update is not covered by an oracle."
+  },
+  "src/runtime/native_knuckles_binding.cpp::kReferenceLevels": {
+   "sha256": "3aa4516da4a1b5f6653c4e872362251e1b5440db6bdaa585f4976c0b67d711bf",
+   "classification": "numeric_encoding",
+   "purpose": "Knuckles_PositionReference far-distance binary32 levels copied when the reference displacement is at least 20 units, in source store order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_knuckles_binding.cpp",
+     "line": 152,
+     "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
+    }
+   ],
+   "verification": [
+    "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
+   ],
+   "verification_limit": "The dossier retains the emulator comparison of the three level branches. The frontier exercises the writer but does not compare its levels, and no differential oracle covers the function."
+  },
+  "src/runtime/native_knuckles_binding.cpp::kReferenceWrappedMiddleLevels": {
+   "sha256": "717ec3e2f1bc0d94b7e6d576cc2d35256df6c18fea7c60f4ef0391c73e5da56d",
+   "classification": "numeric_encoding",
+   "purpose": "Knuckles_PositionReference binary32 levels copied when the raw-to-wrapped offset is between four and twenty units, in source store order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_knuckles_binding.cpp",
+     "line": 154,
+     "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
+    }
+   ],
+   "verification": [
+    "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
+   ],
+   "verification_limit": "The dossier retains the emulator comparison of the three level branches. The frontier exercises the writer but does not compare its levels, and no differential oracle covers the function."
+  },
+  "src/runtime/native_knuckles_binding.cpp::kReferenceWrappedNearLevels": {
+   "sha256": "bf38cd8712d2126291273c5954cbe7da3e793c1e390532bef54791d182829617",
+   "classification": "numeric_encoding",
+   "purpose": "Knuckles_PositionReference binary32 levels copied when the raw-to-wrapped offset is under four units, in source store order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_knuckles_binding.cpp",
+     "line": 156,
+     "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
+    }
+   ],
+   "verification": [
+    "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
+   ],
+   "verification_limit": "The dossier retains the emulator comparison of the three level branches. The frontier exercises the writer but does not compare its levels, and no differential oracle covers the function."
+  },
+  "src/runtime/native_knuckles_binding.cpp::kDeathZoneCharacters": {
+   "sha256": "8744b8cedbe9fbe9ce34dd26632f95409c8cfccbb907b427ace21f1dcadbdd7b",
+   "classification": "named_structure",
+   "purpose": "Stage and act index into the source killing-collision list. Each value is the OR of the PL_KILLCOLLI character masks; zero is a null stage or act entry, including the absent fourth act slot of the three-act stage arrays.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_knuckles_binding.cpp",
+     "line": 162,
+     "sha256": "1f7f070ae3981d1fc18a3adaacd14c06f63243ed734c84424173d31593e649f5"
+    }
+   ],
+   "verification": [
+    "tools/testing/check_native_character_select_display.py",
+    "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
+   ],
+   "verification_limit": "The CharacterSelect frontier stage zero exercises the null entry only. A matching nonzero mask reports the unrecovered TestObjectIntersect boundary; no oracle covers non-null stages."
+  },
+  "src/runtime/native_miles_binding.cpp::kInterpolationObjectRows": {
+   "sha256": "3fef01fb52b5662364b34104844e9dd5f00f9237066c654291a8fc3287b4fe01",
+   "classification": "numeric_encoding",
+   "purpose": "Miles MILES_OBJECTS rows 14/15 whose object angles the display tails interpolation adjusts, in source table order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_miles_binding.cpp",
+     "line": 481,
+     "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "The asset closure test binds the imported identities; the interpolation reach is observed only in the real display callback."
+  },
+  "src/player/miles_selection_core.cpp::kMorphCounterSteps": {
+   "sha256": "ec5d41925c94a630fe13f2046882ede8cf171fe90e8553bdd8a5bf6af96f1b91",
+   "classification": "numeric_encoding",
+   "purpose": "Miles shape-key counter step selected by the low two bits of the morph selector, in source order.",
+   "evidence": [
+    {
+     "path": "src/player/miles_selection_core.cpp",
+     "line": 77,
+     "sha256": "3a24f727a802c3c65d20d5bd8c5781fe4fde4a1b88a47f204e7e5ff25dd3bcf6"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "The asset unit binds the display path; the counter advance is observed only through the reached fade tail seam."
+  },
+  "src/runtime/native_miles_binding.cpp::kFadeObjectRows": {
+   "sha256": "0f2b771c8cee51669ecdace83dbb9b599ffcc335ae2170d16bf846436cd6aa89",
+   "classification": "numeric_encoding",
+   "purpose": "Miles MILES_OBJECTS rows 12/13 whose model word the fade tail rewrites, in MILES_OBJECTS table order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_miles_binding.cpp",
+     "line": 487,
+     "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "Asset closure tests bind the imported identities; fade-tail reachability in gameplay is not claimed."
+  },
+  "src/runtime/native_miles_binding.cpp::kFadeBranchObjectRows": {
+   "sha256": "438592d38cbe9a34eab5b2bf509b78613e3e39b773336b2a87946e4e706c8005",
+   "classification": "numeric_encoding",
+   "purpose": "Miles MILES_OBJECTS rows 16/17 whose object angles the fade-driven tails branch adjusts, in MILES_OBJECTS table order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_miles_binding.cpp",
+     "line": 492,
+     "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "The asset unit drives the timer-gated fade branch and counts its two draws; gameplay reachability is not claimed."
+  },
+  "src/runtime/native_miles_binding.cpp::kMorphModelRows": {
+   "sha256": "4cc71675b871cb5588c8b56d9be8ee41bbf2af4e13b2c5330345ade7398d3c99",
+   "classification": "numeric_encoding",
+   "purpose": "Miles MILES_MODELS rows 7..13 morphed by the fade tail and post-fade blend, in MILES_MODELS table order.",
+   "evidence": [
+    {
+     "path": "src/runtime/native_miles_binding.cpp",
+     "line": 498,
+     "sha256": "96d4d6d98043d950c342a9ed5259cb079776f5acee173f2cd29823b3fbcf3563"
+    }
+   ],
+   "verification": [
+    "tests/unit/native_miles_assets.mm"
+   ],
+   "verification_limit": "Asset closure tests bind the imported model identities; the morph primitives remain shared engine seams."
+  },
+  "src/player/face_table.cpp::kRows": {
+   "sha256": "b799fb3ecd1287cf75e31942a541598ffd2ae9d2e19d007c1b5f0cf94b0b47c5",
+   "classification": "typed_content",
+   "purpose": "Shared source FACETBL rows for every expression sequence, including each zero terminator.",
+   "evidence": [
+    {
+     "path": "src/player/face_table.cpp",
+     "line": 7,
+     "sha256": "f5edd300740015da3646cc9a586bc2e389cd77e92b6df5ccc06b1d4a255fc426"
+    },
+    {
+     "path": "tools/emit/emit_face_table.py",
+     "line": 1,
+     "sha256": "eb94964039c5c2ca4334362a8b50e7ee5eb87bec3d22a4a56df39e268ffe19c8"
+    }
+   ],
+   "verification": [
+    "tools/emit/emit_face_table.py"
+   ],
+   "verification_limit": "The emitter --check reproduces the pinned rows; the source table is shared imported content, not a new tuning choice."
+  },
+  "src/player/face_table.cpp::kSequenceStarts": {
+   "sha256": "459ca38cbbd68f0c2608a853268b8990052a1799475645d500ccc386dde7e941",
+   "classification": "typed_content",
+   "purpose": "First flat row of each shared source FACETBL sequence, in source order.",
+   "evidence": [
+    {
+     "path": "src/player/face_table.cpp",
+     "line": 164,
+     "sha256": "f5edd300740015da3646cc9a586bc2e389cd77e92b6df5ccc06b1d4a255fc426"
+    },
+    {
+     "path": "tools/emit/emit_face_table.py",
+     "line": 1,
+     "sha256": "eb94964039c5c2ca4334362a8b50e7ee5eb87bec3d22a4a56df39e268ffe19c8"
+    }
+   ],
+   "verification": [
+    "tools/emit/emit_face_table.py"
+   ],
+   "verification_limit": "The emitter --check reproduces the pinned rows; the source table is shared imported content, not a new tuning choice."
+  },
+  "src/player/char_bubble_table.cpp::kCharacterBubbleTable": {
+   "sha256": "4961800aaaba04f2cb45af4d5500942e7fd864b1cf7776d326d87fe5a8712792",
+   "classification": "typed_content",
+   "purpose": "Imported CharBubble group table: five 216-byte groups and three 72-byte variant rows. The task reads the group character at +0 and the variant roll threshold at +0x34; the emitter renders the pinned image and the unit compares every value.",
+   "evidence": [
+    {
+     "path": "src/player/char_bubble_table.cpp",
+     "line": 6,
+     "sha256": "8f4cd5fdb876b68b783956cf69146e501448f82c8e64e5b9a7676956bccb4a14"
+    }
+   ],
+   "verification": [
+    "tests/unit/char_bubble.cpp",
+    "tools/oracles/verify_original_player_auxiliary_effect.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/gamma_ground_tail.cpp::kStandRequests": {
+   "sha256": "9ba6b3c0a7758fa3d996138def58fca4219c8e661266b928dc7aa8725c8c0c4c",
+   "classification": "numeric_encoding",
+   "purpose": "Source stand-request animation IDs (0x00, 0x2a, 0x2b, 0x49, 0x4a, 0x4b) tested for membership by the recovered gamma ground tail at SONIC 0x47f760; these are animation identifiers, not executable addresses.",
+   "evidence": [
+    {
+     "path": "src/player/gamma_ground_tail.cpp",
+     "line": 12,
+     "sha256": "1caee2e5f885f268371cbfc5b5e7af9761e4b9573b987f4c0bff13bd5dff3b88"
+    }
+   ],
+   "verification": [
+    "tests/unit/gamma_ground_tail.cpp"
+   ],
+   "verification_limit": "The unit exercises the membership set through the recovered tail; a separate byte-for-byte isolation of this literal set is not claimed."
+  },
+  "src/player/player_physics_constants.cpp::kRotationFloatBits": {
+   "sha256": "2f9898011b760f2ad6e751ba676c0f09a2888532916c7ffd675d74b4c050cec8",
+   "classification": "numeric_encoding",
+   "purpose": "Sixteen binary32 rotation-coefficient bit patterns in the named role order (high-input, cross-slope, low-input, ...), mirroring the first 64 bytes of build/assets/player-rotation-constants.bin extracted from exe addresses 0x7dfff0..0x7dcb60; bits are source data, not recomputed values.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 5,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_rotation.cpp",
+    "tools/oracles/verify_original_player_rotation.py"
+   ],
+   "verification_limit": "player_rotation.cpp hashes the 88-byte source-constant artifact and the oracle judges the rotation routines; table support itself is not exhaustively replayed."
+  },
+  "src/player/player_physics_constants.cpp::kRotationDoubleBits": {
+   "sha256": "8571b10edb1ed7309fee740f05109baa9b65f8009adce4cc153e50d6037c14e0",
+   "classification": "numeric_encoding",
+   "purpose": "Three binary64 rotation-coefficient bit patterns mirroring the last 24 bytes of build/assets/player-rotation-constants.bin from exe addresses 0x7e0168, 0x7dccd0 and 0x7dcce8; bits are source data, not recomputed values.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 13,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_rotation.cpp",
+    "tools/oracles/verify_original_player_rotation.py"
+   ],
+   "verification_limit": "player_rotation.cpp hashes the 88-byte source-constant artifact and the oracle judges the rotation routines; table support itself is not exhaustively replayed."
+  },
+  "src/player/player_physics_constants.cpp::kRotationConstants": {
+   "sha256": "b86b6019c95d38e4d49dd3fbc87c70c5e6c058beb4bd2593777fe9691aed365a",
+   "classification": "named_structure",
+   "purpose": "Named PlayerRotationConstants aggregate grouping the binary32 and binary64 rotation bit tables into their float_bits and double_bits members; the coefficients originate from exe addresses 0x7dfff0..0x7dcce8 via build/assets/player-rotation-constants.bin.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 15,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_rotation.cpp",
+    "tools/oracles/verify_original_player_rotation.py"
+   ],
+   "verification_limit": "The unit and oracle exercise the rotation routines over the assembled constants; the aggregate grouping itself is not separately replayed."
+  },
+  "src/player/player_physics_constants.cpp::kFloorAngleConstants": {
+   "sha256": "8846285184999ecb88e63bae10da9dcbf389d5fd6e6dd5d3d124332dfdd7d1ef",
+   "classification": "numeric_encoding",
+   "purpose": "Six floor-angle coefficients (upper/lower cuts, axis epsilon, angle units and positive/negative factors) mirroring build/assets/floor-angle-constants.bin from exe addresses 0x7e66d8, 0x7e66d4, 0x7e00e0 and 0x7dccd0/0x7dccc8/0x7dcce8.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 17,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_scene_position.cpp",
+    "tests/unit/floor_angles.cpp",
+    "tools/oracles/verify_original_floor_angles.py"
+   ],
+   "verification_limit": "player_scene_position.cpp copies the floor-angle artifact into the constants; floor_angles and the oracle exercise the arithmetic rather than a separate byte equality for this table."
+  },
+  "src/player/player_physics_constants.cpp::kPositionConstants": {
+   "sha256": "eb6b8ff9b1a842a795757a1d20be5cfab80c825b6e7fa5c6f43a6456606b938c",
+   "classification": "numeric_encoding",
+   "purpose": "Five position coefficients (speed cap, opposing dot, angle units and positive/negative factors) from exe addresses 0x7e012c, 0x7e01ac, 0x7dccd0, 0x7dccc8 and 0x7dcce8, mirroring build/assets/player-position-constants.bin.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 20,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_position.cpp",
+    "tools/oracles/verify_original_player_position.py"
+   ],
+   "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+  },
+  "src/player/player_physics_constants.cpp::kAxisConstants": {
+   "sha256": "1958b282c900d48ad950290fd8d5bc170c3774b1f9800267f5695394c37eb44d",
+   "classification": "numeric_encoding",
+   "purpose": "The zero/one coordinate-axis comparison pair from exe addresses 0x7dcb2c and 0x7dcb10, mirroring build/assets/coordinate-axis-constants.bin.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 23,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/axis_projection.cpp",
+    "tools/oracles/verify_original_axis_projection.py"
+   ],
+   "verification_limit": "axis_projection.cpp requires the exact zero/one source words; the oracle exercises the axis and projection routines."
+  },
+  "src/player/player_physics_constants.cpp::kProjectionConstants": {
+   "sha256": "9972ca4419983dc78cea4414c8103f5a64dabafc305333df7bef3a0d28556166",
+   "classification": "numeric_encoding",
+   "purpose": "Projection-angle constants (negative one, angle units and angle factor) from exe addresses 0x7dcb0c, 0x7dccd0 and 0x7dccc8, mirroring build/assets/projection-angle-constants.bin.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 24,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_projection.cpp",
+    "tools/oracles/verify_original_projection_angle.py"
+   ],
+   "verification_limit": "player_projection.cpp digests the 28-byte source-constant artifact and checks zero/one/negative-one; the oracle judges the projection routines."
+  },
+  "src/player/player_physics_constants.cpp::kContactInitializerConstants": {
+   "sha256": "f40d2c40e71b28c5217de289aaabfe262a406b2dae15c3808f30f3f14a52b740",
+   "classification": "numeric_encoding",
+   "purpose": "Thirteen binary32 contact-offset coefficients from the pinned exe addresses in PlayerContactInitializationConstants::addresses (0x7dcb2c..0x7dcc98), mirroring build/assets/player-contact-initialization-constants.bin; bits are source data.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 27,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_contact_constants.cpp",
+    "tests/unit/player_contact_initializer.cpp",
+    "tools/oracles/verify_original_player_contact_initializer.py"
+   ],
+   "verification_limit": "player_contact_constants.cpp compares every initializer word against the 52-byte artifact; the initializer unit and oracle exercise the offset arithmetic."
+  },
+  "src/player/player_physics_constants.cpp::kContactAttributeConstants": {
+   "sha256": "b2cf3170540ae0299199f8c49f0bc6689a999dfd98d2928daf7aeb1fd00ec672",
+   "classification": "numeric_encoding",
+   "purpose": "Five material multipliers from exe data addresses 0x7dcc98, 0x7dd588, 0x7e0060, 0x7e007c and 0x7dd584 plus the five friction-priority floats from immediate stores at 0x43ccac..0x43ccda, mirroring build/assets/player-contact-attribute-constants.bin.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 33,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_contact_constants.cpp",
+    "tests/unit/player_contact_attributes.cpp",
+    "tools/oracles/verify_original_player_contact_attributes.py"
+   ],
+   "verification_limit": "player_contact_constants.cpp compares the multipliers and friction stores against the 40-byte artifact; the attribute unit and oracle exercise the application path."
+  },
+  "src/player/player_physics_constants.cpp::kBroadphaseConstants": {
+   "sha256": "e8cd302db51695648522f5be617029521be5981d986592b36581e597a725d29a",
+   "classification": "numeric_encoding",
+   "purpose": "Scene broadphase land padding and node distance scale from exe addresses 0x7df1c8 and 0x7e0600, mirroring the first eight bytes of build/assets/player-scene-constants.bin.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 35,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_contact_constants.cpp",
+    "tests/unit/player_scene.cpp",
+    "tools/oracles/verify_original_player_scene.py"
+   ],
+   "verification_limit": "player_contact_constants.cpp compares both fields against the 12-byte scene artifact; player_scene and the oracle exercise the broadphase query."
+  },
+  "src/player/player_physics_constants.cpp::kContactParameterRows": {
+   "sha256": "2882bc3def134bc90d8d29e9653f5ea253388fec43012e013845ce91f36dcb50",
+   "classification": "named_structure",
+   "purpose": "Eight per-character contact-parameter rows (weight, air_resist_y, run_accel) read from the source player-parameter records at exe address 0x9154e8, mirroring build/assets/player-parameters.bin offsets +120, +88 and +60; rows beyond the eight characters stay unobserved.",
+   "evidence": [
+    {
+     "path": "src/player/player_physics_constants.cpp",
+     "line": 38,
+     "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_contact_constants.cpp",
+    "tests/unit/player_contact_initializer.cpp",
+    "tests/unit/player_contact_attributes.cpp"
+   ],
+   "verification_limit": "player_contact_constants.cpp compares the three observed fields of all eight rows against the parameter artifact and requires rows 8 and beyond absent."
+  },
+  "src/player/player_scene_position_composition.cpp::kSceneTuning": {
+   "sha256": "11a751b5794e6c087c75ff64b6deac7b9f048bde88fb00c0faa290ad0fc49764",
+   "classification": "named_structure",
+   "purpose": "Compiler-pool scene tuning coefficients (wall alignment, push distance, landing speeds, angle factors) read from exe addresses 0x7dcc74..0x7e0188; the empty aggregate uses the literal defaults declared in player_scene_position_internal.hpp and mapped by the guest reference.",
+   "evidence": [
+    {
+     "path": "src/player/player_scene_position_composition.cpp",
+     "line": 14,
+     "sha256": "22581dbb2b6ec286c15004aec0af9b83ce211ff15a2afed64beeaddfbf6ce039"
+    },
+    {
+     "path": "src/player/player_scene_position_internal.hpp",
+     "line": 248,
+     "sha256": "0b5b8b44362d39744808cc453cdf3688276cb3b9e9ebfc17e8ac4a6978f2cb09"
+    }
+   ],
+   "verification": [
+    "tests/unit/player_scene_position_composition.cpp",
+    "tests/unit/player_scene_position.cpp",
+    "tests/unit/player_scene_position_binding.cpp",
+    "tools/oracles/verify_original_player_scene_position.py"
+   ],
+   "verification_limit": "The composition unit exercises the reached phases; player_scene_position and the binding unit compare against the source scene-position artifact via GAME_EXE. Full contact-response tuning reachability is not claimed."
   }
+ },
+ "retired": {
+  "src/player/sonic_animation_operations.hpp::sonic_animation_operations": {
+   "review": {
+    "sha256": "4275f9c40a8ac8a88166e7e5659a7861f37e546cbbc5a041aaa14363903ad6dc",
+    "classification": "open_migration",
+    "purpose": "1027 read/store operations carry PCs, slots, field offsets and bit patterns; consumer interprets instruction recipes and partial field masks.",
+    "evidence": [
+     {
+      "path": "src/player/sonic_animation_operations.hpp",
+      "line": 6,
+      "sha256": "8af69713c6bf0807f92460079f675d0f05c123bb873090155f4244bf5ee775ea"
+     },
+     {
+      "path": "src/player/sonic_animation_table.cpp",
+      "line": 1,
+      "sha256": "c4ad3db54a8eaa4032a692653a2eb2b99232544fd00f8c5f3aa44f2981dcdafb"
+     }
+    ],
+    "verification": [
+     "tests/unit/sonic_animation_table.cpp",
+     "tools/oracles/verify_original_sonic_animation_table.py"
+    ],
+    "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+   },
+   "outcome": "migrated",
+   "reason": "One canonical typed content declaration plus shared semantic initializer replace the old instruction/legacy arrays. Prior reviews and debt classifications remain in immutable lineage; no exemption granted.",
+   "evidence": [
+    {
+     "path": "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json",
+     "line": 1,
+     "sha256": "fb0689dfc2eb467112cf3d3d80e68040c114703c4f9181e4193355c8d0ccd238"
+    }
+   ],
+   "verification": [
+    "tools/oracles/animation_judges/table.py",
+    "tests/unit/animation_table_publication.cpp",
+    "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json"
+   ],
+   "successor": {
+    "path": "src/player/animation/sonic_animation_content.hpp",
+    "symbol": "kSonicRecipes",
+    "sha256": "4a19944124840a61fa4a97aae8c6bfa6bfb39c76db76f958e8148ba48946da4a"
+   },
+   "history": []
+  },
+  "src/player/sonic_animation_table_data.hpp::sonic_animation_recipes": {
+   "review": {
+    "sha256": "0b91a0cb4b1a287b309e6ed881051860ccfe0e8932d192ee3d6bd8ece2df8935",
+    "classification": "open_review",
+    "purpose": "Typed action-export indices, object counts, animation mode/next fields and binary32 encodings inform resource graph counts in player_animation_decode; content/import boundary remains unresolved. Hex entries are not all PCs.",
+    "evidence": [
+     {
+      "path": "src/player/sonic_animation_table_data.hpp",
+      "line": 7,
+      "sha256": "d8c8aa041e018a67edfe0e01fcabeb752a80362f8ee1f0b680414bfc8e119f03"
+     },
+     {
+      "path": "src/player/player_animation_decode.cpp",
+      "line": 1,
+      "sha256": "27e1a4cc025b9291bbf4d40beb0f2ab960629017619a57c3961af3e3d04ff9f6"
+     }
+    ],
+    "verification": [
+     "src/player/player_animation_decode.cpp",
+     "tests/unit/sonic_animation_table.cpp"
+    ],
+    "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+   },
+   "outcome": "migrated",
+   "reason": "One canonical typed content declaration plus shared semantic initializer replace the old instruction/legacy arrays. Prior reviews and debt classifications remain in immutable lineage; no exemption granted.",
+   "evidence": [
+    {
+     "path": "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json",
+     "line": 1,
+     "sha256": "fb0689dfc2eb467112cf3d3d80e68040c114703c4f9181e4193355c8d0ccd238"
+    }
+   ],
+   "verification": [
+    "tools/oracles/animation_judges/table.py",
+    "tests/unit/animation_table_publication.cpp",
+    "docs/refactor-inventory/packets/animation-contract/SONIC-TABLE-LINEAGE.json"
+   ],
+   "successor": {
+    "path": "src/player/animation/sonic_animation_content.hpp",
+    "symbol": "kSonicRecipes",
+    "sha256": "4a19944124840a61fa4a97aae8c6bfa6bfb39c76db76f958e8148ba48946da4a"
+   },
+   "history": []
+  },
+  "src/player/sonic_player.cpp::table": {
+   "review": {
+    "sha256": "8c10f93faf97038a8dae94424046caf2cd7dcb3600ae6eedb73d0da00d8f4b08",
+    "classification": "open_migration",
+    "purpose": "Sonic action classification returns basic-block PCs used by action dispatch.",
+    "evidence": [
+     {
+      "path": "src/player/sonic_player.cpp",
+      "line": 219,
+      "sha256": "c507f14c52ae584700123d427a655790206831bf9c21d5d684d9a0338cb5ef78"
+     }
+    ],
+    "verification": [
+     "tests/unit/sonic_player.cpp",
+     "tools/oracles/verify_original_sonic_player.py"
+    ],
+    "verification_limit": "Evidence revalidated after animation binding changes. Dispatch meaning and OPEN_MIGRATION remain unchanged; no Sonic control-flow migration claimed."
+   },
+   "outcome": "migrated",
+   "reason": "Semantic Mode/Body switch replaces the PC result table. Reference sites retain ABI diagnostics; all complete default observations preserve dispatch outputs.",
+   "evidence": [
+    {
+     "path": "reference/production-integration-20261102/sonic-judge-reconciliation.json",
+     "line": 1,
+     "sha256": "b998087f54c27101690b34eb39790d818b9ea15cb78519446f1d5be6255cf52b"
+    }
+   ],
+   "verification": [
+    "tools/oracles/sonic_controller/observe.py",
+    "tests/unit/sonic_controller_native.cpp"
+   ],
+   "successor": {
+    "path": "src/player/sonic_player.cpp",
+    "symbol": "body",
+    "sha256": "d2fe029c895a4228726c8503be6b6bd126b8729d14e04757c82cda2e6de74fdb"
+   },
+   "history": [
+    {
+     "review": {
+      "sha256": "8c10f93faf97038a8dae94424046caf2cd7dcb3600ae6eedb73d0da00d8f4b08",
+      "classification": "open_migration",
+      "purpose": "Sonic action classification returns basic-block PCs used by action dispatch.",
+      "evidence": [
+       {
+        "path": "src/player/sonic_player.cpp",
+        "line": 219,
+        "sha256": "c507f14c52ae584700123d427a655790206831bf9c21d5d684d9a0338cb5ef78"
+       }
+      ],
+      "verification": [
+       "tests/unit/sonic_player.cpp",
+       "tools/oracles/verify_original_sonic_player.py"
+      ],
+      "verification_limit": "Evidence revalidated after animation binding changes. Dispatch meaning and OPEN_MIGRATION remain unchanged; no Sonic control-flow migration claimed."
+     },
+     "outcome": "migrated",
+     "reason": "Semantic Mode/Body switch replaces the PC result table. Reference sites retain ABI diagnostics; all complete default observations preserve dispatch outputs.",
+     "evidence": [
+      {
+       "path": "reference/production-integration-20261102/sonic-judge-reconciliation.json",
+       "line": 1,
+       "sha256": "b998087f54c27101690b34eb39790d818b9ea15cb78519446f1d5be6255cf52b"
+      }
+     ],
+     "verification": [
+      "tools/oracles/sonic_controller/observe.py",
+      "tests/unit/sonic_controller_native.cpp"
+     ],
+     "successor": {
+      "path": "src/player/sonic_player.cpp",
+      "symbol": "body",
+      "sha256": "c507f14c52ae584700123d427a655790206831bf9c21d5d684d9a0338cb5ef78"
+     }
+    }
+   ]
+  },
+  "src/player/sonic_player.hpp::addresses": {
+   "review": {
+    "sha256": "a6a48f24e8e57254e7d94a66e99a962f8a805fc00b9058293169860c028b31b1",
+    "classification": "open_migration",
+    "purpose": "Executable addresses key Sonic numerical constants.",
+    "evidence": [
+     {
+      "path": "src/player/sonic_player.hpp",
+      "line": 70,
+      "sha256": "cd6c2556f5944cee132e040e80ae878ada8b0f388f7faa6e914a96df73842f87"
+     },
+     {
+      "path": "src/player/sonic_player.cpp",
+      "line": 1,
+      "sha256": "c507f14c52ae584700123d427a655790206831bf9c21d5d684d9a0338cb5ef78"
+     }
+    ],
+    "verification": [
+     "tests/unit/sonic_player.cpp",
+     "tools/oracles/verify_original_sonic_player.py"
+    ],
+    "verification_limit": "Evidence revalidated after animation binding changes. Dispatch meaning and OPEN_MIGRATION remain unchanged; no Sonic control-flow migration claimed."
+   },
+   "outcome": "migrated",
+   "reason": "Constant-address lookup metadata is reference-only; the shared native algorithm uses literals. This retirement alone is not behavioral readability progress.",
+   "evidence": [
+    {
+     "path": "reference/production-integration-20261102/sonic-judge-reconciliation.json",
+     "line": 1,
+     "sha256": "b998087f54c27101690b34eb39790d818b9ea15cb78519446f1d5be6255cf52b"
+    }
+   ],
+   "verification": [
+    "tools/oracles/sonic_controller/observe.py",
+    "tests/unit/sonic_controller_native.cpp"
+   ],
+   "successor": {
+    "path": "src/guest/sonic_player_reference.hpp",
+    "symbol": "addresses",
+    "sha256": "37a969e44625b4d031916bfe3ee8c020702cfc38f54514517afde8b541e8a4f4"
+   },
+   "history": []
+  }
+ }
 }
