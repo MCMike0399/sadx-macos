@@ -2,7 +2,8 @@
 
 Reads only user-owned, hash-pinned source images. No original code is executed.
 Existing record IDs and bindings are unchanged; Miles declarations whose payload
-is outside the reached request-0 closure keep explicit unavailable boundaries.
+is outside the reached request-0, fall-0x13 and prop-0x29 closures keep explicit
+unavailable boundaries.
 """
 import copy
 import struct
@@ -21,6 +22,10 @@ COLLISION_BYTES = 5 * 48
 # declaration indices are different spaces; miles_declarations.recipes proves
 # the mapping from the sentinel fold of the Miles action initializer.
 FALL_RECIPE = 19
+# MilesCheckNextAction sub-mode 49 stores MD_MILES_PROP and request 0x29 (41).
+# Recipe 41 resolves through declaration 20, and its action object is
+# MILES_OBJECTS row 1, one of the two Tails_Jiggle_Main source rows.
+PROP_RECIPE = 41
 # The recovered common tail mutates these object rows and the model words of
 # rows 62/63; the weld patch rewrites join rows 8, 9, 20 and 21.
 TAIL_OBJECT_ROWS = (28, 31, 48, 51, 62, 63)
@@ -111,8 +116,32 @@ def append_miles(dll, exe, importer, actions):
         'interpolation': fall_interpolation, 'action': fall_identity,
         'round_trip_exact': True,
         'weld_rows': 'recipe 19 shares the 30 Miles weld rows imported once above'}
-    # Every declaration now reflects the reached closures: Stand (request 0) and
-    # the fall recipe 19 payload. The rest keep explicit unavailable boundaries.
+    # Import the prop request 0x29 (recipe 41) closure before the declaration
+    # table is rebuilt, so its declaration binds. Tails_Jiggle_Main resolves the
+    # current request's action object against MILES_OBJECTS rows 0/1, and
+    # sub-mode 49 stores this request, so a loaded row is what lets the tick run.
+    prop_declaration = rows[PROP_RECIPE]['declaration']
+    if not isinstance(prop_declaration, int):
+        raise ValueError('Miles prop recipe has no declaration')
+    prop_address = declarations[prop_declaration]
+    prop_root, prop_motion = dll.unpack('<II', prop_address)
+    _, prop_frames, prop_channels, prop_interpolation = dll.unpack('<IIHH', prop_motion)
+    prop_object_count = importer.animated_objects(prop_root)
+    pre_prop_records = list(importer.records)
+    prop_identity = importer.action(prop_address)
+    if importer.records[:len(pre_prop_records)] != pre_prop_records:
+        raise ValueError('Miles prop append changed an existing Miles record')
+    prop_closure = {'recipe': PROP_RECIPE, 'declaration': prop_declaration,
+        'declaration_marker': rows[PROP_RECIPE]['declaration_marker'],
+        'source_action': hex(prop_address), 'source_object': hex(prop_root),
+        'source_motion': hex(prop_motion), 'object_count': prop_object_count,
+        'frames': prop_frames, 'channels': prop_channels,
+        'interpolation': prop_interpolation, 'action': prop_identity,
+        'round_trip_exact': True,
+        'weld_rows': 'recipe 41 shares the 30 Miles weld rows imported once above'}
+    # Every declaration now reflects the reached closures: Stand (request 0),
+    # the fall recipe 19 and the prop recipe 41 payloads. The rest keep explicit
+    # unavailable boundaries.
     declaration_metadata = []
     for index, address in enumerate(declarations):
         identity = importer.ids.get(('action', address, 1)) if address else None
@@ -248,7 +277,7 @@ def append_miles(dll, exe, importer, actions):
         'initial_animation_action': initial,
         'declarations': declaration_metadata, 'constructed_action': construction,
         'recipes': rows, 'joins': joins, 'tail_objects': tail_objects,
-        'fall_closure': fall_closure,
+        'fall_closure': fall_closure, 'prop_closure': prop_closure,
         'sibling_objects': sibling_objects, 'tail_models': tail_models,
         'interpolation_objects': interpolation_objects,
         'fade_objects': fade_objects, 'fade_branch_objects': fade_branch_objects,
@@ -269,7 +298,7 @@ def append_miles(dll, exe, importer, actions):
                   'motion': hex(stand_motion), 'object_count': stand_count,
                   'frames': stand_frames, 'channels': stand_channels,
                   'interpolation': stand_interpolation},
-        'fall_closure': fall_closure,
+        'fall_closure': fall_closure, 'prop_closure': prop_closure,
         'constructed_action': construction,
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
@@ -280,7 +309,7 @@ def append_miles(dll, exe, importer, actions):
             {'name': 'MilesDirectAheadModelsB', 'source_address': '0x7c6d60',
              'rows': [7, 10, 11], 'objects': direct_ahead_objects_b,
              'bytes': direct_code_b.hex()}],
-        'limits': ['Only the reached request0 and fall request0x13 action payloads are appended; the other recipes retain explicit unavailable boundaries.',
+        'limits': ['Only the reached request0, fall request0x13 and prop request0x29 action payloads are appended; the other recipes retain explicit unavailable boundaries.',
                    'Recipe89 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',
                    'Interpolation rows 14/15 and fade rows 16/17 are imported; the 0x45d9d0 morph callees stay shared engine seams.',
