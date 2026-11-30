@@ -2,6 +2,14 @@
 #include "player/player_coordinates.hpp"
 
 namespace sadx::physics {
+namespace {
+thread_local GroundRotationServices *rotation_services = nullptr;
+}
+GroundRotationServices *set_ground_rotation_services(GroundRotationServices *services) {
+    auto *previous = rotation_services;
+    rotation_services = services;
+    return previous;
+}
 const GroundConstants &ground_constants(GroundContext &) {
     static constexpr GroundConstants values{};
     return values;
@@ -40,16 +48,24 @@ void attribute_ground_acceleration(GroundContext &) {
 void alternate_ground_acceleration(GroundContext &) {
     throw UnavailableGroundOperation("alternate_acceleration");
 }
-void passive_ground_rotation(GroundContext &) {
-    throw UnavailableGroundOperation("passive_rotation");
+void passive_ground_rotation(GroundContext &context) {
+    if (!rotation_services)
+        throw UnavailableGroundOperation("passive_rotation");
+    rotation_services->passive(context);
 }
-void reset_ground_direction(GroundContext &) {
-    throw UnavailableGroundOperation("direction_reset");
+void reset_ground_direction(GroundContext &context) {
+    if (!rotation_services)
+        throw UnavailableGroundOperation("direction_reset");
+    rotation_services->reset(context);
 }
-void rotate_ground_attribute(GroundContext &) {
-    throw UnavailableGroundOperation("attribute_rotation");
+void rotate_ground_attribute(GroundContext &context) {
+    if (!rotation_services)
+        throw UnavailableGroundOperation("attribute_rotation");
+    rotation_services->attribute(context);
 }
-void turn_ground_yaw(GroundContext &, std::int32_t, GroundYaw) {
-    throw UnavailableGroundOperation("turn_ground_yaw");
+void turn_ground_yaw(GroundContext &context, std::int32_t angle, GroundYaw yaw) {
+    if (!rotation_services)
+        throw UnavailableGroundOperation("turn_ground_yaw");
+    rotation_services->turn(context, angle, yaw);
 }
 } // namespace sadx::physics

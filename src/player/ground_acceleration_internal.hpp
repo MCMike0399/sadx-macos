@@ -63,6 +63,17 @@ float ground_input_magnitude(GroundContext &, InputGainBand);
 NinjaVector ground_contact_direction(GroundContext &);
 // NOTSA: observation of the local acceleration, with no native gameplay effect.
 void report_ground_acceleration(GroundContext &);
+// NOTSA: a shared native composition installs its rotation owners for the
+// duration of one acceleration call. Without it the maintained native units
+// keep their named seams.
+struct GroundRotationServices {
+    virtual ~GroundRotationServices() = default;
+    virtual void passive(GroundContext &) = 0;
+    virtual void reset(GroundContext &) = 0;
+    virtual void attribute(GroundContext &) = 0;
+    virtual void turn(GroundContext &, std::int32_t, GroundYaw) = 0;
+};
+GroundRotationServices *set_ground_rotation_services(GroundRotationServices *);
 // NOTSA: composition seams to the existing recovered mutation owners; native bindings remain open.
 void event_ground_acceleration(GroundContext &);
 void attribute_ground_acceleration(GroundContext &);

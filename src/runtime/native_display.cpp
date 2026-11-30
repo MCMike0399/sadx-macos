@@ -63,6 +63,7 @@ bool Display::convert_player_to_global(const PlayerOrientation &orientation, Nin
     PlayerCoordinates coordinates(sine_, runtime::engine_code_tables().unit_matrix, matrices_);
     return static_cast<bool>(coordinates.task_to_world(&orientation, vector, arithmetic_));
 }
+PlayerCoordinates &Display::player_coordinates() { return *coordinates_; }
 bool Display::late_texture_list_not_ready() const {
     return texture_selection::list_not_ready(queued_texture_list_);
 }
@@ -159,7 +160,7 @@ Display::Display(const std::filesystem::path &directory, frame::ModeState &mode,
     pvr::set_default_texture_stage_state(device_state_);
     view_.depth.viewport = {0, 0, 640, 480, 0, 1065353216U};
     view_.depth.base_transform = screen_transform_;
-    coordinates_ = std::make_unique<NinjaMatrixPrimitives>(
+    coordinates_ = std::make_unique<PlayerCoordinates>(
         sine_, runtime::engine_code_tables().unit_matrix, matrices_);
     view::initialize_camera(view_.camera);
     set_camera();

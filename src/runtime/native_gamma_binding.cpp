@@ -6,6 +6,11 @@
 #include "player/selection_player_queries.hpp"
 #include "player/player_input.hpp"
 #include "player/player_rotation.hpp"
+#include "player/player_movement.hpp"
+#include "player/player_physics_constants.hpp"
+#include "player/player_ground_physics.hpp"
+#include "player/sonic_player_internal.hpp"
+#include "runtime/native_sonic_fields.hpp"
 #include "player/player_task.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/gamma_input_buffer.hpp"
@@ -190,25 +195,215 @@ void bind_weld_table(Context &context, const Player &player) {
 // order. Each leaf keeps its own native owner boundary so an incomplete leaf
 // names the exact fact it is missing instead of running a partial body.
 namespace {
-// NOTSA: PGetRotation seam
-void ground_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // The recovered body is sonic::detail::ground_input. It needs a native
-    // rotation-constant owner plus the passive and regular yaw owners; no
-    // production owner exists for either yet.
-    missing("native_gamma_ground_rotation");
+// NOTSA: the Sonic ground-input template consumes this adapter; every value is
+// a borrow of the Gamma task/player/motion/display owners, never a copy.
+class GroundAdapter {
+  public:
+    using Site = sonic::Site;
+    using Operation = sonic::Operation;
+    struct Reply {
+        std::optional<std::uint32_t> value;
+    };
+    using Result = Reply;
+    GroundAdapter(Context &context, Primary, const TaskWorkHandle &, const Player &player)
+        : context(context), record(player) {
+        if (!context.task || !context.task->primary_state) missing("native_gamma_ground_primary");
+        if (!record || !record->physics) missing("native_gamma_ground_player");
+        if (!record->motion) missing("native_gamma_ground_motion");
+        if (!context.input_runtime) missing("native_gamma_ground_input_runtime");
+        const auto &gravity = context.bootstrap.gravity;
+        gravity_value = NinjaVector{gravity[0], gravity[1], gravity[2]};
+    }
+    struct Scope {
+        ~Scope() {}
+    };
+    Scope capture_motion() { return {}; }
+    Result done(std::optional<std::uint32_t> value = {}) { return {value}; }
+    PlayerTaskState &task() { return *context.task->primary_state; }
+    PlayerMotionState &world() { return *record->motion; }
+    PlayerOrientation &orientation() { return task().orientation; }
+    Player require_player(Site) {
+        if (!record || !record->physics) missing("native_gamma_ground_player");
+        return record;
+    }
+    Player player_unchecked() { return record; }
+    void require_task(Site) { (void)task(); }
+    void require_world(Site) { (void)world(); }
+    void require_motion(Site, Operation = Operation::SetMotion) { (void)world(); }
+    void require_speed_frame(Site site) {
+        require_task(site);
+        require_world(site);
+    }
+    void require_dispatch_frame(Site site) { require_speed_frame(site); }
+    std::uint8_t index() { return task().player_index; }
+    NinjaVector &speed(const Player &value) {
+        if (!value || !value->physics) missing("native_gamma_ground_player");
+        return value->physics->motion.speed;
+    }
+    NinjaVector &world_speed() { return world().motion.speed; }
+    std::uint32_t attributes(const Player &value) {
+        if (!value || !value->physics) missing("native_gamma_ground_player");
+        return value->physics->attributes;
+    }
+    std::uint32_t attributes(const Player &value, Site) { return attributes(value); }
+    std::uint32_t prior_attributes(const Player &value) {
+        if (!value || !value->physics || !value->physics->prior_attributes)
+            missing("native_gamma_ground_prior_attributes");
+        return *value->physics->prior_attributes;
+    }
+    std::uint32_t prior_attributes(const Player &value, Site) {
+        return prior_attributes(value);
+    }
+    const NinjaVector &floor_normal(const Player &value, Site) {
+        if (!value || !value->physics || !value->physics->floor_normal)
+            missing("native_gamma_ground_floor_normal");
+        return *value->physics->floor_normal;
+    }
+    const NinjaVector &world_gravity(Site) { return gravity_value; }
+    std::int32_t &target_yaw() { return world().target_yaw; }
+    std::int32_t world_angle(unsigned axis, Site) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle) missing(axis == 0 ? "native_gamma_ground_angle_x"
+                                      : "native_gamma_ground_angle_z");
+        return *angle;
+    }
+    void world_angle(unsigned axis, std::int32_t value) {
+        auto &angle = sonic::native_fields::motion_angle(world(), axis);
+        if (!angle) missing(axis == 0 ? "native_gamma_ground_angle_x"
+                                      : "native_gamma_ground_angle_z");
+        *angle = value;
+    }
+    void alignment(const Player &value, float alignment) {
+        if (!value || !value->physics) missing("native_gamma_ground_player");
+        value->physics->dotp = alignment;
+    }
+    PlayerParameters &parameters(const Player &value, Site) {
+        if (!value) missing("native_gamma_ground_parameters");
+        return value->parameters;
+    }
+    PlayerCoordinates &coordinates() { return context.rendering.player_coordinates(); }
+    auto &fp() { return context.rendering.arithmetic(); }
+    struct Input {
+        bool active = false;
+        bool angle_written = false;
+        std::int32_t angle = 0;
+    };
+    Input input(Site) {
+        std::int32_t angle = 0;
+        const auto result = get_player_input(input_task_view(task()), *context.input_runtime, fp(),
+                                             &angle, nullptr, {});
+        if (!result || !result.active) missing("native_gamma_ground_input");
+        return {*result.active, (result.outputs_written & 1) != 0, angle};
+    }
+    void require_angle(const Input &value, Site) {
+        if (!value.angle_written) missing("native_gamma_ground_input_angle");
+    }
+    std::array<std::int16_t, 2> raw_axes(Site) {
+        missing("native_gamma_ground_raw_axes");
+    }
+    std::array<std::int32_t, 2> camera_angles(Site) {
+        missing("native_gamma_ground_camera_angles");
+    }
+    const CoordinateAxisConstants &axis() { return player_coordinate_axis_constants(); }
+    double surface_angle_units() { return player_position_constants().angle_units; }
+    double surface_positive_factor() { return player_position_constants().positive_factor; }
+    std::int32_t project_angle(NinjaVector first, NinjaVector second, const NinjaVector &normal,
+                               Site) {
+        const auto result = projection_vector_angle(
+            first, second, &normal, player_coordinate_axis_constants(),
+            player_projection_angle_constants(), player_inverse_math(), fp());
+        if (!result) missing("native_gamma_ground_projection");
+        return *result.angle;
+    }
+    void coordinate_result(const CoordinateResult &result, Site) {
+        if (!result) missing("native_gamma_ground_coordinate");
+    }
+    void world_to_player(NinjaVector &vector, Site site) {
+        coordinate_result(coordinates().world_to_player(orientation(), vector, fp()), site);
+    }
+    void task_to_world(NinjaVector &vector, Site site) {
+        coordinate_result(coordinates().task_to_world(&orientation(), vector, fp()), site);
+    }
+    NormalAngles floor_angles(const NinjaVector &normal, Site) {
+        const auto result = floor_normal_angles(normal, player_floor_angle_constants(),
+                                                player_inverse_math(), fp());
+        if (!result.angles || result.failure != CrtAsinFailure::none)
+            missing("native_gamma_ground_floor_angles");
+        return *result.angles;
+    }
+    void reset_ground_direction(const Player &, Site) {
+        missing("native_gamma_ground_reset_direction");
+    }
+    void passive_rotation(const Player &, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_passive(owners, fp()))
+            missing("native_gamma_ground_passive_rotation");
+    }
+    void blended_rotation(const Player &, std::int32_t target, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_blended(owners, target, fp()))
+            missing("native_gamma_ground_blended_rotation");
+    }
+    void regular_rotation(const Player &, std::int32_t target, Site) {
+        auto owners = physics_owners();
+        if (!ground_rotate_regular(owners, target, fp()))
+            missing("native_gamma_ground_regular_rotation");
+    }
+
+  private:
+    PlayerGroundPhysics physics_owners() {
+        return PlayerGroundPhysics{task(),
+                                   world(),
+                                   *record->physics,
+                                   record->parameters,
+                                   coordinates(),
+                                   *context.input_runtime,
+                                   gravity_value,
+                                   ForcedInputAngleConversion{}};
+    }
+    Context &context;
+    Player record;
+    NinjaVector gravity_value{};
+};
+// NOTSA: PGetRotation via the shared ground-input template.
+void ground_rotation(Context &context, Primary primary, const TaskWorkHandle &motion,
+                     const Player &player) {
+    GroundAdapter adapter(context, primary, motion, player);
+    (void)sonic::detail::ground_input(adapter);
 }
-// NOTSA: PGetAcceleration seam
-void ground_acceleration(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // physics::calculate_ground_acceleration is recovered, but its environment
-    // requires the display's player coordinates and the player contact
-    // direction; the binding exposes no accessor for either yet.
-    missing("native_gamma_ground_acceleration");
+// NOTSA: PGetAcceleration over the shared rotation owners.
+void ground_acceleration(Context &context, Primary primary, const TaskWorkHandle &motion,
+                         const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime)
+        missing("native_gamma_ground_acceleration_owner");
+    PlayerGroundPhysics owners{*context.task->primary_state,
+                               *player->motion,
+                               *player->physics,
+                               player->parameters,
+                               context.rendering.player_coordinates(),
+                               *context.input_runtime,
+                               NinjaVector{context.bootstrap.gravity[0],
+                                           context.bootstrap.gravity[1],
+                                           context.bootstrap.gravity[2]},
+                               {}};
+    if (!ground_calculate_acceleration(owners, context.rendering.arithmetic()))
+        missing("native_gamma_ground_acceleration");
+    (void)primary;
+    (void)motion;
 }
-// NOTSA: PGetSpeed seam
-void ground_speed(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // get_player_speed is recovered; run_player_movement still needs the
-    // display's player coordinates and the floor-angle constants.
-    missing("native_gamma_ground_speed");
+// NOTSA: PGetSpeed over the shared movement owner.
+void ground_speed(Context &context, Primary primary, const TaskWorkHandle &motion,
+                  const Player &player) {
+    if (!player || !player->physics || !player->motion || !context.input_runtime)
+        missing("native_gamma_ground_speed_owner");
+    const auto result = run_player_movement(
+        *context.task->primary_state, *context.input_runtime, player->motion->motion,
+        *player->physics, player->parameters, context.rendering.player_coordinates(),
+        player_floor_angle_constants(), player_inverse_math(),
+        context.rendering.arithmetic());
+    if (!result) missing("native_gamma_ground_speed");
+    (void)primary;
+    (void)motion;
 }
 // NOTSA: PSetPosition seam
 void ground_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
@@ -217,11 +412,11 @@ void ground_position(Context &, Primary, const TaskWorkHandle &, const Player &)
     // owns that scene yet.
     missing("native_gamma_ground_position");
 }
-// NOTSA: PResetPosition seam
-void ground_reset_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
-    // The recovered body is sonic::detail::copy_local_speed over the player's
-    // world speed, gravity, floor normal and parameters.
-    missing("native_gamma_ground_reset_position");
+// NOTSA: PResetPosition via the shared copy-local-speed template.
+void ground_reset_position(Context &context, Primary primary, const TaskWorkHandle &motion,
+                           const Player &player) {
+    GroundAdapter adapter(context, primary, motion, player);
+    (void)sonic::detail::copy_local_speed(adapter);
 }
 // NOTSA: the mode-one ground tail seam
 void ground_tail(Context &, Primary, const TaskWorkHandle &, const Player &) {

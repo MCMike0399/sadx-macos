@@ -29,6 +29,7 @@
 #include "game/game_library_init.hpp"
 #include "engine/render_state_snapshot.hpp"
 #include "player/player_motion.hpp"
+#include "player/player_coordinates.hpp"
 #include <memory>
 
 namespace sadx::gamma_display { struct Context; }
@@ -73,6 +74,9 @@ class Display {
     // NOTSA: PConvertVector_P2G through the recovered PlayerCoordinates owner
     // over this display's matrix stack. False is the coordinate failure.
     bool convert_player_to_global(const PlayerOrientation &orientation, NinjaVector &vector);
+    // NOTSA: the same source matrix/sine owner viewed as the player coordinate
+    // transformer. Ground physics borrows it; no second coordinate state exists.
+    PlayerCoordinates &player_coordinates();
     // NOTSA: the fan borrows the existing display sine coefficients and arithmetic.
     X87Value sine(std::int32_t angle) {
         return NinjaMath(sine_, arithmetic_).sin_extended(angle);
@@ -187,7 +191,7 @@ class Display {
     view::State view_;
     NinjaMath::SineTable sine_;
     NinjaMatrixStack matrices_;
-    std::unique_ptr<NinjaMatrixPrimitives> coordinates_;
+    std::unique_ptr<PlayerCoordinates> coordinates_;
     D3dxMatrix screen_transform_;
     std::array<float, 4> material_argb_{};
     std::array<float, 4> late_material_{};
