@@ -1,0 +1,25 @@
+{
+ "source_sha256": "6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74",
+ "source_ranges": {
+  "0x47fb90-0x47fc54": "4ad8cf110b5dd4a66aa873693778db9877ab9cb65766ad4bd31d300a8d3df51d"
+ },
+ "cases": 307,
+ "mismatches": [],
+ "mismatch_count": 0,
+ "values_match": true,
+ "seed": 4717456,
+ "original_sha256": "254ff707352c8a61a35cb3c01fda5805edd20504baa6bc05cf10a3836ee75fb9",
+ "native_sha256": "254ff707352c8a61a35cb3c01fda5805edd20504baa6bc05cf10a3836ee75fb9",
+ "limits": [
+  "Complete original body; the four callees are scripted at the call sites.",
+  "Compared words: return, task mode, E102WK laser mode, playerwk+0x124, call trace.",
+  "KillHimP, dsStop_id and dsPlay_oneshot side effects are not emulated; only their arguments and order are compared.",
+  "No floating-point operations, so no flag partials."
+ ],
+ "tracked_summary": {
+  "full_sha256": "84097b7d72a2858a1cc7ca1837a4ee27b0ac32cb9d0da3d6e411c3f3758f4ca6",
+  "full_bytes": 853,
+  "lists_cut_to": 10,
+  "cut_lists": {}
+ }
+}
