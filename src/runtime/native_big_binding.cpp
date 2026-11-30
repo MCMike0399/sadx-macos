@@ -1283,8 +1283,12 @@ void morph_vertices(Context &, unsigned, float) { missing("native_big_morph_vert
 struct BigEffectCalls final : character_initialization_effect::Calls {
     native::PlayerSystem &players;
     character_pack::SceneState *scene;
+    TaskScheduler &scheduler;
+    bootstrap::State &bootstrap;
+    native::Display &rendering;
     explicit BigEffectCalls(Context &context)
-        : players(context.players), scene(&context.scene), context(context) {}
+        : players(context.players), scene(&context.scene), scheduler(context.scheduler),
+          bootstrap(context.bootstrap), rendering(context.rendering) {}
     character_initialization_effect::Handle object_slot(unsigned index) override {
         const auto &objects = actor_assets().effect_objects;
         if (index < 26 || index > 28)
@@ -1307,7 +1311,7 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
         return index < registry.primary.size() && registry.primary[index] != nullptr;
     }
     void update_event_face(unsigned index) override {
-        auto &registry = context.players.registry;
+        auto &registry = players.registry;
         // The effect executor indexes playertwp and reads its +0x3c event work,
         // so borrow the player's primary task work, not the playerwk allocation.
         if (index >= registry.primary.size() || !registry.primary[index] ||
@@ -1316,7 +1320,7 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
         const auto &task = registry.tasks[index];
         if (!task->primary_work)
             missing("native_big_effect_event_arena");
-        const auto arena = context.scheduler.work_arena();
+        const auto arena = scheduler.work_arena();
         if (!arena)
             missing("native_big_effect_event_arena");
         const auto event = event_actions::event_work(*arena, task->primary_work);
@@ -1325,7 +1329,7 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
         event_face::Work work;
         if (!arena->read(event, kEventFaceOffset, &work, sizeof(work)))
             missing("native_big_effect_event_face");
-        event_face::PinnedServices services{&context.bootstrap.random_seed};
+        event_face::PinnedServices services{&bootstrap.random_seed};
         event_face::update(work, services);
         if (!arena->write(event, kEventFaceOffset, &work, sizeof(work)))
             missing("native_big_effect_event_face");
@@ -1391,7 +1395,6 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
         return *players.big_assets;
     }
     static constexpr std::uint32_t kEventFaceOffset = 0x5c;
-    Context &context;
 };
 // NOTSA: Big child B reads the player task presence, the player's vertical
 // speed, and the imported BIG_MODELS rows 0/1. The rod chain deformation
