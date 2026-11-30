@@ -1,4 +1,9 @@
 #include "player/big_selection_core.hpp"
+#include "math/ninja_math.hpp"
+#include "player/player_direction_reset.hpp"
+#include "player/player_heading.hpp"
+#include "player/sonic_player.hpp"
+#include <memory>
 
 namespace sadx::big_selection {
 namespace {
@@ -120,7 +125,7 @@ Player initialize(Context &context, const TaskHandle &object, Primary task,
         load_big_pvm_textures(context);
     else
         load_character_textures(context, kBig);
-    setup_for_player(context, motion, index);
+    setup_for_player(context, index);
     bind_weld_table(context, player);
     (void)create_child_task(context, 0, 3, index);
     (void)create_child_task(context, 1, 3, index);
@@ -281,7 +286,220 @@ void common_tail(Context &context, const TaskHandle &object, Primary task,
     underwater(context, task, motion, player);
     (void)primary_work;
 }
+
+// BigDirectAhead's sensor limits and adjustment steps (source literals).
+constexpr std::int32_t kSensorYawStep = 0x1000;
+constexpr std::int32_t kSensorOtherStep = 0x800;
+constexpr std::int32_t kSensorYawMax = 0x1800;
+constexpr std::int32_t kSensorYawMin = -0x1800;
+constexpr std::int32_t kSensorPitchMax = 0x400;
+constexpr std::int32_t kSensorPitchMin = -0x1800;
+constexpr std::int32_t kFirstOtherYawMax = 0x400;
+constexpr std::int32_t kFirstOtherYawMin = -0x400;
+constexpr std::int32_t kSecondOtherYawMax = 0x400;
+constexpr std::int32_t kSecondOtherYawMin = -0x400;
+constexpr std::int32_t kSharedOtherPitchMax = 0x400;
+constexpr std::int32_t kSharedOtherPitchMin = -0x400;
+constexpr std::int32_t kSpareMax = 0x400;
+constexpr std::int32_t kSpareMin = -0x400;
+constexpr std::int32_t kAngleMask = 0xffff;
+constexpr std::int32_t kAngleSignBit = 0x8000;
+constexpr std::int32_t kAngleSignExtension = 0xffff0000U;
+constexpr float kLinePlaneParallelCosine = 0.025f; // source threshold
+constexpr double kPlaneDistanceScale = 1.0;        // source projection distance scale
+// BigDirectAhead's two fixed plane normals.
+constexpr float kFirstNormalX = 0.8931319713592529f;
+constexpr float kFirstNormalY = -0.33921098709106445f;
+constexpr float kFirstNormalZ = 0.2953839898109436f;
+constexpr float kSecondNormalX = 0.8930420279502869f;
+constexpr float kSecondNormalZ = -0.2956559956073761f;
+// Source sign-extension of a stored low 16-bit angle, then its limit clamp.
+std::int32_t limited_angle(std::int32_t value, std::int32_t minimum, std::int32_t maximum) {
+    if (value > kAngleSignBit)
+        value |= kAngleSignExtension;
+    if (value > maximum)
+        return maximum;
+    if (value < minimum)
+        return minimum;
+    return value;
+}
+void adjust_first_sensor(DirectAheadState &state, DirectAheadCalls &calls,
+                         const std::array<character_pack::ResourceId, 3> &objects) {
+    auto &angles = calls.object_angles(objects[0]);
+    state.yaw = limited_angle(adjust_angle(state.yaw, state.target_yaw, kSensorYawStep),
+                              state.yaw_min, state.yaw_max) &
+                kAngleMask;
+    angles[1] = state.yaw;
+    state.pitch = limited_angle(adjust_angle(state.pitch, state.target_pitch, kSensorYawStep),
+                                state.pitch_min, state.pitch_max) &
+                  kAngleMask;
+    angles[2] = state.pitch;
+}
+void adjust_other_sensors(DirectAheadState &state, DirectAheadCalls &calls,
+                          const std::array<character_pack::ResourceId, 3> &objects) {
+    auto &first = calls.object_angles(objects[1]);
+    auto &second = calls.object_angles(objects[2]);
+    state.first_yaw = limited_angle(adjust_angle(state.first_yaw, state.second_target_yaw,
+                                                 kSensorOtherStep),
+                                    state.first_yaw_min, state.first_yaw_max) &
+                      kAngleMask;
+    first[1] = state.first_yaw;
+    state.second_yaw = limited_angle(adjust_angle(state.second_yaw, state.second_target_yaw,
+                                                  kSensorOtherStep),
+                                     state.second_yaw_min, state.second_yaw_max) &
+                       kAngleMask;
+    second[1] = state.second_yaw;
+    const auto shared = limited_angle(adjust_angle(state.first_pitch, state.second_target_pitch,
+                                                   kSensorOtherStep),
+                                      state.shared_pitch_min, state.shared_pitch_max) &
+                        kAngleMask;
+    state.first_pitch = shared;
+    state.second_pitch = shared;
+    first[2] = shared;
+    second[2] = shared;
+}
+void initialize_sensors(DirectAheadWork &work, DirectAheadCalls &calls) {
+    auto &state = work.state;
+    state.saved_angles[0] = calls.object_angles(work.objects[0]);
+    work.saved_positions[0] = calls.object_position(work.objects[1]);
+    work.saved_positions[1] = calls.object_position(work.objects[2]);
+    state.yaw_max = kSensorYawMax;
+    state.yaw_min = kSensorYawMin;
+    state.pitch_max = kSensorPitchMax;
+    state.pitch_min = kSensorPitchMin;
+    state.first_yaw_max = kFirstOtherYawMax;
+    state.first_yaw_min = kFirstOtherYawMin;
+    state.spare_max = kSpareMax;
+    state.spare_min = kSpareMin;
+    state.second_yaw_max = kSecondOtherYawMax;
+    state.second_yaw_min = kSecondOtherYawMin;
+    state.shared_pitch_max = kSharedOtherPitchMax;
+    state.shared_pitch_min = kSharedOtherPitchMin;
+}
+// NOTSA: the inlined direction/normal parallel test. The absolute cosine is
+// compared with the source threshold; an unordered comparison is parallel.
+// FUNCTION: SONIC 0x795770 LinePlaneParallel
+bool line_plane_parallel(const NinjaVector &direction, const NinjaVector &normal,
+                         fidelity::Context &arithmetic) {
+    using fidelity::ExactFloat;
+    const auto zz = ExactFloat(arithmetic, normal.z) * direction.z;
+    const auto yy = ExactFloat(arithmetic, normal.y) * direction.y;
+    const auto zy = zz + yy;
+    const auto xx = ExactFloat(arithmetic, direction.x) * normal.x;
+    const auto dot = zy + xx;
+    const auto normal_square = ExactFloat(arithmetic, normal.x) * normal.x +
+                               ExactFloat(arithmetic, normal.y) * normal.y +
+                               ExactFloat(arithmetic, normal.z) * normal.z;
+    const auto direction_square = ExactFloat(arithmetic, direction.x) * direction.x +
+                                  ExactFloat(arithmetic, direction.y) * direction.y +
+                                  ExactFloat(arithmetic, direction.z) * direction.z;
+    const auto direction_length = ExactFloat::retained(
+        arithmetic, signed_sqrt_extended(direction_square.rounded(), arithmetic));
+    const auto normal_length = ExactFloat::retained(
+        arithmetic, signed_sqrt_extended(normal_square.rounded(), arithmetic));
+    const auto ratio =
+        ExactFloat(arithmetic, dot.rounded()) / (direction_length * normal_length.rounded()).rounded();
+    const auto absolute = ratio.is_negative() ? -ratio : ratio;
+    const auto comparison = absolute.compare(kLinePlaneParallelCosine);
+    return comparison == X87Comparison::less || comparison == X87Comparison::unordered;
+}
+// NOTSA: the position half of BigDirectAhead's mode 1..3 tails. Each of the
+// two position objects is transformed by the updated first/second yaw and
+// pitch, normalized, then projected onto its fixed plane.
+// FUNCTION: SONIC 0x48ca50 BigDirectAheadPositions
+void apply_direct_ahead_positions(DirectAheadWork &work, DirectAheadCalls &calls) {
+    auto &arithmetic = calls.arithmetic();
+    auto &primitives = calls.matrix_primitives();
+    const auto solve = [&](std::int32_t z_angle, std::int32_t y_angle,
+                           const std::array<float, 3> &saved, const NinjaVector &normal,
+                           character_pack::ResourceId object) {
+        NinjaMatrix matrix = primitives.unit_matrix();
+        if (z_angle != 0)
+            primitives.rotate_z(matrix, z_angle, arithmetic);
+        if (y_angle != 0)
+            primitives.rotate_y(matrix, y_angle, arithmetic);
+        const NinjaVector input{saved[0], saved[1], saved[2]};
+        NinjaVector direction{};
+        if (!primitives.calculate_vector(matrix, input, direction, arithmetic))
+            throw sonic::Unavailable("native_big_direct_ahead_vector");
+        (void)normalize_vector_extended(direction, {0.0f, 1.0f}, arithmetic);
+        if (line_plane_parallel(direction, normal, arithmetic))
+            return;
+        NinjaVector projected{};
+        (void)project_point_onto_plane(NinjaVector{0.0f, 0.0f, 0.0f}, input, normal, &projected,
+                                       kPlaneDistanceScale, arithmetic);
+        auto &position = calls.object_position(object);
+        position[0] = projected.x;
+        position[1] = projected.y;
+        position[2] = projected.z;
+    };
+    solve(work.state.first_pitch, work.state.first_yaw, work.saved_positions[0],
+          NinjaVector{kFirstNormalX, kFirstNormalY, kFirstNormalZ}, work.objects[1]);
+    solve(work.state.second_pitch, work.state.second_yaw, work.saved_positions[1],
+          NinjaVector{kSecondNormalX, kFirstNormalY, kSecondNormalZ}, work.objects[2]);
+}
+DirectAheadWork &direct_ahead_work(const TaskHandle &task) {
+    const auto work =
+        task ? std::static_pointer_cast<DirectAheadWork>(task->auxiliary_native_work)
+             : nullptr;
+    if (!work || !work->calls)
+        throw sonic::Unavailable("native_big_direct_ahead_work");
+    return *work;
+}
 } // namespace
+
+void direct_ahead_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto &work = direct_ahead_work(task);
+    auto &calls = *work.calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    // The source keeps a nonzero mode only while the player task exists.
+    std::int8_t mode = static_cast<std::int8_t>(view.mode);
+    if (!player.present) {
+        mode = 4;
+        view.mode = 4;
+    } else if (mode != 0) {
+        mode = calls.event_flag(view.player_index) != 0 ? 3 : 1;
+        view.mode = static_cast<std::uint8_t>(mode);
+    }
+    switch (mode) {
+    case 0: {
+        view.mode = 1;
+        initialize_sensors(work, calls);
+        // The destructor restores the saved angle and position triples.
+        task->destructor = restore_direct_ahead_angles;
+        break;
+    }
+    case 1:
+        work.state.target_yaw = -sub_angle(player.facing_y, player.aim_y);
+        work.state.target_pitch = 0;
+        work.state.second_target_yaw = 0;
+        work.state.second_target_pitch = 0;
+        adjust_first_sensor(work.state, calls, work.objects);
+        adjust_other_sensors(work.state, calls, work.objects);
+        apply_direct_ahead_positions(work, calls);
+        break;
+    case 2:
+        // The camera-relative branch reads the player collision-info centre
+        // and the camera pose; the preview never has a player task.
+        throw sonic::Unavailable("native_big_direct_ahead_camera_branch");
+    case 3:
+        // The event-driven branch reads eventwk; the preview never has one.
+        throw sonic::Unavailable("native_big_direct_ahead_event_branch");
+    default:
+        // Source CheckThingButThenDeleteObject: defer deletion to the next tick.
+        (void)scheduler.free_task(task);
+        break;
+    }
+}
+
+void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &task) {
+    auto &work = direct_ahead_work(task);
+    auto &calls = *work.calls;
+    calls.object_angles(work.objects[0]) = work.state.saved_angles[0];
+    calls.object_position(work.objects[2]) = work.saved_positions[1];
+    calls.object_position(work.objects[1]) = work.saved_positions[0];
+}
 
 // NOTSA: the recovered BigDisplay body. The view check gates the whole draw;
 // the edit-mode and event branches stay named seams.

@@ -14,6 +14,7 @@
 #include "game/game_mode.hpp"
 #include "runtime/native_sonic_fields.hpp"
 #include <cstring>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -94,11 +95,7 @@ native::PlayerSystem::BigExtraWork &extra(Context &context, const Player &player
 }
 constexpr unsigned kMotionPlayerField = 0, kCollisionField = 56;
 constexpr unsigned kDirectMotionBytes = 0x88;
-constexpr unsigned kCopiedWordsOffset = 0x58;
 constexpr std::int32_t kHalfTurn = 0x8000;
-void unrecovered_big_direct(TaskScheduler &, const TaskHandle &) {
-    missing("native_big_direct_ahead");
-}
 void unrecovered_big_child_a(TaskScheduler &, const TaskHandle &) {
     missing("native_big_child_a");
 }
@@ -348,8 +345,59 @@ std::uint16_t &wait_timer(Context &context) {
 TaskHandle create_flag_task(Context &, const TaskHandle &) {
     missing("native_big_create_flag_task");
 }
-void setup_for_player(Context &context, const TaskWorkHandle &motion, std::uint8_t index) {
-    const auto created = context.scheduler.create_element(2, 2, unrecovered_big_direct);
+// NOTSA: live player, event and imported sensor owners for BigDirectAhead.
+struct BigDirectAheadCalls final : DirectAheadCalls {
+    native::PlayerSystem &players;
+    TaskScheduler &scheduler;
+    character_pack::SceneState &scene;
+    native::Display &rendering;
+    explicit BigDirectAheadCalls(Context &context)
+        : players(context.players), scheduler(context.scheduler), scene(context.scene),
+          rendering(context.rendering) {}
+    DirectAheadPlayer player(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.primary.size())
+            missing("native_big_direct_ahead_player_index");
+        const auto &primary = registry.primary[index];
+        if (!primary)
+            return {};
+        const auto &motion = registry.motion[index];
+        if (!motion)
+            missing("native_big_direct_ahead_player_motion");
+        return {true, primary->orientation.angles[1], motion->target_yaw};
+    }
+    std::uint8_t event_flag(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size())
+            missing("native_big_direct_ahead_player_index");
+        const auto &record = registry.players[index];
+        if (!record)
+            missing("native_big_direct_ahead_player_allocation");
+        const auto arena = scheduler.work_arena();
+        if (!arena)
+            missing("native_big_direct_ahead_task_arena");
+        const auto event = event_actions::event_work(*arena, record->allocation);
+        std::uint8_t flag = 0;
+        if (!arena->read(event, 4, &flag, sizeof(flag)))
+            missing("native_big_direct_ahead_event_flag");
+        return flag;
+    }
+    std::array<std::int32_t, 3> &
+    object_angles(character_pack::ResourceId id) override {
+        return scene.objects.object(id).rotation;
+    }
+    std::array<float, 3> &object_position(character_pack::ResourceId id) override {
+        return scene.objects.object(id).position;
+    }
+    NinjaMatrixPrimitives &matrix_primitives() override {
+        return rendering.matrix_primitives();
+    }
+    fidelity::Context &arithmetic() override { return rendering.arithmetic(); }
+};
+void setup_for_player(Context &context, std::uint8_t index) {
+    // BigSetupForPlayer copies the static BIG_OBJECTS sensor identities.
+    const auto objects = assets(context).direct_ahead_objects;
+    const auto created = context.scheduler.create_element(2, 2, direct_ahead_task);
     if (!created || !created.task)
         return;
     auto allocation = arena(context).allocate(kDirectMotionBytes);
@@ -357,26 +405,13 @@ void setup_for_player(Context &context, const TaskWorkHandle &motion, std::uint8
         (void)context.scheduler.destroy_task(created.task);
         return;
     }
+    auto work = std::make_shared<DirectAheadWork>();
+    work->allocation = allocation.work;
+    work->objects = objects;
+    work->calls = std::make_shared<BigDirectAheadCalls>(context);
     created.task->motion_work = allocation.work;
     store_child_index(context, created.task, index);
-    // The source copies the parent's first three motion words into the new
-    // motion work at +0x58: the player pointer word has no native identity
-    // yet, so the typed speed words are copied and the pointer word stays
-    // zero until the child callback that consumes it is recovered.
-    const auto parent_motion = player_initialization::bind_existing_motion(context.task);
-    const auto word_of = [](float value) {
-        std::uint32_t word = 0;
-        std::memcpy(&word, &value, sizeof(word));
-        return word;
-    };
-    const std::array<std::uint32_t, 3> words{0, word_of(parent_motion->motion.speed.x),
-                                             word_of(parent_motion->motion.speed.y)};
-    for (unsigned word = 0; word < words.size(); ++word) {
-        if (!arena(context).write(allocation.work, kCopiedWordsOffset + word * 4, &words[word],
-                                  sizeof(words[word])))
-            missing("native_big_setup_motion_copy");
-    }
-    (void)motion;
+    created.task->auxiliary_native_work = work;
 }
 void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
     missing("native_big_get_rotation");

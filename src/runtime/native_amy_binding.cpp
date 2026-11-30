@@ -15,6 +15,7 @@
 #include "runtime/native_underwater_binding.hpp"
 #include "runtime/object_draw_context.hpp"
 #include <cstring>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -401,49 +402,68 @@ bool stage_action(Context &context, Primary, const TaskWorkHandle &, const Playe
     missing("native_amy_stage_action");
 }
 bool analog_input(Context &, Primary) { missing("native_amy_analog_input"); }
-void unrecovered_amy_direct(TaskScheduler &, const TaskHandle &) {
-    missing("native_amy_direct_ahead");
-}
-void setup_for_player(Context &context, const TaskWorkHandle &motion, std::uint8_t index) {
-    const auto created = context.scheduler.create_element(2, 2, unrecovered_amy_direct);
+// NOTSA: live player, event and imported sensor owners for AmyDirectAhead.
+struct AmyDirectAheadCalls final : DirectAheadCalls {
+    native::PlayerSystem &players;
+    TaskScheduler &scheduler;
+    character_pack::SceneState &scene;
+    explicit AmyDirectAheadCalls(Context &context)
+        : players(context.players), scheduler(context.scheduler), scene(context.scene) {}
+    DirectAheadPlayer player(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.primary.size())
+            missing("native_amy_direct_ahead_player_index");
+        const auto &primary = registry.primary[index];
+        if (!primary)
+            return {};
+        const auto &motion = registry.motion[index];
+        if (!motion)
+            missing("native_amy_direct_ahead_player_motion");
+        return {true, primary->orientation.angles[1], motion->target_yaw};
+    }
+    std::uint8_t event_flag(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.players.size())
+            missing("native_amy_direct_ahead_player_index");
+        const auto &record = registry.players[index];
+        if (!record)
+            missing("native_amy_direct_ahead_player_allocation");
+        const auto arena = scheduler.work_arena();
+        if (!arena)
+            missing("native_amy_direct_ahead_task_arena");
+        const auto event = event_actions::event_work(*arena, record->allocation);
+        std::uint8_t flag = 0;
+        if (!arena->read(event, 4, &flag, sizeof(flag)))
+            missing("native_amy_direct_ahead_event_flag");
+        return flag;
+    }
+    std::array<std::int32_t, 3> &
+    object_angles(character_pack::ResourceId id) override {
+        return scene.objects.object(id).rotation;
+    }
+};
+void setup_for_player(Context &context, std::uint8_t index) {
+    // AmySetupForPlayer copies the static AMY_OBJECTS sensor identities; the
+    // first copy clears bit 1 of that object's evaluation flags.
+    const auto objects = assets(context).direct_ahead_objects;
+    const auto created = context.scheduler.create_element(2, 2, direct_ahead_task);
     if (!created || !created.task)
         return;
     constexpr unsigned kDirectMotionBytes = 0x88;
-    constexpr unsigned kCopiedWordsOffset = 0x58;
     auto allocation = arena(context).allocate(kDirectMotionBytes);
     if (!allocation) {
         (void)context.scheduler.destroy_task(created.task);
         return;
     }
+    auto work = std::make_shared<DirectAheadWork>();
+    work->allocation = allocation.work;
+    work->objects = objects;
+    work->calls = std::make_shared<AmyDirectAheadCalls>(context);
     created.task->motion_work = allocation.work;
     store_child_index(context, created.task, index);
-    // The source copies the parent's first three motion words, clearing bit 1
-    // of the player work word (through the motion work's player pointer)
-    // between the first and second copies.
-    const auto player = player_for_motion(context, motion);
-    if (!player)
-        missing("native_amy_setup_player");
-    std::uint32_t work_word = 0;
-    if (!arena(context).read(player->allocation, 0, &work_word, sizeof(work_word)))
-        missing("native_amy_setup_motion_word");
-    const auto parent_motion = player_initialization::bind_existing_motion(context.task);
-    const auto word_of = [](float value) {
-        std::uint32_t word = 0;
-        std::memcpy(&word, &value, sizeof(word));
-        return word;
-    };
-    const std::array<std::uint32_t, 3> words{work_word, word_of(parent_motion->motion.speed.x),
-                                             word_of(parent_motion->motion.speed.y)};
-    for (unsigned word = 0; word < words.size(); ++word) {
-        if (!arena(context).write(allocation.work, kCopiedWordsOffset + word * 4, &words[word],
-                                  sizeof(words[word])))
-            missing("native_amy_setup_motion_copy");
-        if (word == 0) {
-            const auto cleared = work_word & ~2u;
-            if (!arena(context).write(player->allocation, 0, &cleared, sizeof(cleared)))
-                missing("native_amy_setup_motion_word_store");
-        }
-    }
+    created.task->auxiliary_native_work = work;
+    auto &first = context.scene.objects.object(objects[0]);
+    first.evaluation_flags &= ~2u;
 }
 void initialize_auxiliary_a(Context &context) {
     // Amy-only event task creation: current character, global mode and the

@@ -33,6 +33,14 @@ PlayerHeadingResult turn_player_heading(PlayerOrientation& task,PlayerMotion& mo
     return {};
 }
 
+std::int32_t sub_angle(std::int32_t first,std::int32_t second) noexcept {
+    const auto raw=static_cast<std::uint16_t>(static_cast<std::uint16_t>(first)-
+                                              static_cast<std::uint16_t>(second));
+    std::int16_t value;
+    std::memcpy(&value,&raw,sizeof(value));
+    return value;
+}
+
 std::uint32_t angle_distance(std::int32_t first,std::int32_t second) noexcept {
     auto difference=static_cast<std::uint32_t>(second)-static_cast<std::uint32_t>(first);
     if((difference & 0x8000U)!=0) difference=0U-difference;

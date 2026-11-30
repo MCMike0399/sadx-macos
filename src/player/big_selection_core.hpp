@@ -2,6 +2,7 @@
 
 #include "cpu/fidelity_float.hpp"
 #include "engine/character_pack.hpp"
+#include "engine/ninja_matrix.hpp"
 #include "player/player_initialization.hpp"
 
 #include <cstdint>
@@ -110,8 +111,8 @@ float &slide_threshold(Context &, const Player &);
 std::uint16_t &wait_timer(Context &);
 // STUB: SONIC 0x470330 BigCreateFlagTask
 TaskHandle create_flag_task(Context &, const TaskHandle &);
-// STUB: SONIC 0x4909a0 BigSetupForPlayer
-void setup_for_player(Context &, const TaskWorkHandle &motion, std::uint8_t index);
+// FUNCTION: SONIC 0x4909a0 BigSetupForPlayer
+void setup_for_player(Context &, std::uint8_t index);
 // NOTSA: native/reference binding to the canonical PGetRotation owner.
 void get_rotation(Context &, Primary, const TaskWorkHandle &, const Player &);
 // NOTSA: native/reference binding to the canonical PGetAcceleration owner.
@@ -190,6 +191,65 @@ TaskHandle create_lure_task(Context &, const TaskHandle &);
 // NOTSA: the stage-19 texture branch loads texlist_big directly instead of
 // the regular character textures.
 void load_big_pvm_textures(Context &);
+
+// NOTSA: the source's zeroed 0x88-byte direct-ahead motion work. The first
+// 0x58 bytes are the sensor state; objects 0's angle triple and objects 1/2's
+// position triples are the separately imported owners.
+struct DirectAheadState {
+    std::int32_t target_yaw = 0;          // +0x00
+    std::int32_t target_pitch = 0;        // +0x04
+    std::int32_t yaw = 0;                 // +0x08
+    std::int32_t pitch = 0;               // +0x0c
+    std::int32_t second_target_yaw = 0;   // +0x10
+    std::int32_t second_target_pitch = 0; // +0x14
+    std::int32_t first_yaw = 0;           // +0x18
+    std::int32_t first_pitch = 0;         // +0x1c
+    std::int32_t second_yaw = 0;          // +0x20
+    std::int32_t second_pitch = 0;        // +0x24
+    std::int32_t yaw_max = 0;             // +0x28
+    std::int32_t yaw_min = 0;             // +0x2c
+    std::int32_t pitch_max = 0;           // +0x30
+    std::int32_t pitch_min = 0;           // +0x34
+    std::int32_t first_yaw_max = 0;       // +0x38
+    std::int32_t first_yaw_min = 0;       // +0x3c
+    std::int32_t spare_max = 0;           // +0x40
+    std::int32_t spare_min = 0;           // +0x44
+    std::int32_t second_yaw_max = 0;      // +0x48
+    std::int32_t second_yaw_min = 0;      // +0x4c
+    std::int32_t shared_pitch_max = 0;    // +0x50
+    std::int32_t shared_pitch_min = 0;    // +0x54
+    // +0x64, object 0's saved angle triple.
+    std::array<std::array<std::int32_t, 3>, 1> saved_angles{};
+};
+// NOTSA: live player facts the sensor callback reads; absent means the source
+// playertwp entry is null.
+struct DirectAheadPlayer {
+    bool present = false;
+    std::int32_t facing_y = 0; // taskwk +0x18
+    std::int32_t aim_y = 0;    // motionwk +0x20
+};
+struct DirectAheadCalls {
+    virtual ~DirectAheadCalls() = default;
+    virtual DirectAheadPlayer player(std::uint8_t index) = 0;
+    virtual std::uint8_t event_flag(std::uint8_t index) = 0;
+    virtual std::array<std::int32_t, 3> &object_angles(character_pack::ResourceId) = 0;
+    virtual std::array<float, 3> &object_position(character_pack::ResourceId) = 0;
+    virtual NinjaMatrixPrimitives &matrix_primitives() = 0;
+    virtual fidelity::Context &arithmetic() = 0;
+};
+struct DirectAheadWork {
+    TaskWorkHandle allocation;
+    std::array<character_pack::ResourceId, 3> objects{};
+    DirectAheadState state{};
+    // Objects 1 and 2 are position-controlled; their saved triples are the
+    // source work words at +0x70 and +0x7c.
+    std::array<std::array<float, 3>, 2> saved_positions{};
+    std::shared_ptr<DirectAheadCalls> calls;
+};
+// FUNCTION: SONIC 0x48e2e0 BigDirectAhead
+void direct_ahead_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x48c9f0 RestoreBigDirectAheadAngles
+void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
 
 // STUB: SONIC 0x490a00 BigTheCat mode 0, mode 1 and common tail recovered; other modes unresolved
 void run(Context &, const TaskHandle &);

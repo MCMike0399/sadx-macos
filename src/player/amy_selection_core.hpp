@@ -121,8 +121,8 @@ bool stage_action(Context &, Primary, const TaskWorkHandle &motion, const Player
 bool analog_input(Context &, Primary);
 // NOTSA: horizontal source motion speed consumed by the stand-to-walk gate.
 float horizontal_speed(Context &, const TaskWorkHandle &motion);
-// STUB: SONIC 0x488820 AmySetupForPlayer
-void setup_for_player(Context &, const TaskWorkHandle &motion, std::uint8_t index);
+// FUNCTION: SONIC 0x488820 AmySetupForPlayer
+void setup_for_player(Context &, std::uint8_t index);
 // STUB: SONIC 0x4c6820 FUN_004c6820
 void initialize_auxiliary_a(Context &);
 // STUB: SONIC 0x4b3d90 FUN_004b3d90
@@ -186,6 +186,58 @@ void destroy(Context &, const TaskHandle &);
 // seams until those callbacks are recovered. The binding stores the player
 // index byte into each created child's primary work, as the source does.
 TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::uint8_t index);
+
+// NOTSA: the source's zeroed 0x88-byte direct-ahead motion work. The first
+// 0x58 bytes are the sensor state; the object identities and saved angle
+// triples are the separately imported owners.
+struct DirectAheadState {
+    std::int32_t target_yaw = 0;          // +0x00
+    std::int32_t target_pitch = 0;        // +0x04
+    std::int32_t yaw = 0;                 // +0x08
+    std::int32_t pitch = 0;               // +0x0c
+    std::int32_t second_target_yaw = 0;   // +0x10
+    std::int32_t second_target_pitch = 0; // +0x14
+    std::int32_t first_yaw = 0;           // +0x18
+    std::int32_t first_pitch = 0;         // +0x1c
+    std::int32_t second_yaw = 0;          // +0x20
+    std::int32_t second_pitch = 0;        // +0x24
+    std::int32_t yaw_max = 0;             // +0x28
+    std::int32_t yaw_min = 0;             // +0x2c
+    std::int32_t pitch_max = 0;           // +0x30
+    std::int32_t pitch_min = 0;           // +0x34
+    std::int32_t first_yaw_max = 0;       // +0x38
+    std::int32_t first_yaw_min = 0;       // +0x3c
+    std::int32_t spare_max = 0;           // +0x40
+    std::int32_t spare_min = 0;           // +0x44
+    std::int32_t second_yaw_max = 0;      // +0x48
+    std::int32_t second_yaw_min = 0;      // +0x4c
+    std::int32_t shared_pitch_max = 0;    // +0x50
+    std::int32_t shared_pitch_min = 0;    // +0x54
+    std::array<std::array<std::int32_t, 3>, 3> saved_angles{}; // +0x64, +0x70, +0x7c
+};
+// NOTSA: live player facts the sensor callback reads; absent means the source
+// playertwp entry is null.
+struct DirectAheadPlayer {
+    bool present = false;
+    std::int32_t facing_y = 0; // taskwk +0x18
+    std::int32_t aim_y = 0;    // motionwk +0x20
+};
+struct DirectAheadCalls {
+    virtual ~DirectAheadCalls() = default;
+    virtual DirectAheadPlayer player(std::uint8_t index) = 0;
+    virtual std::uint8_t event_flag(std::uint8_t index) = 0;
+    virtual std::array<std::int32_t, 3> &object_angles(character_pack::ResourceId) = 0;
+};
+struct DirectAheadWork {
+    TaskWorkHandle allocation;
+    std::array<character_pack::ResourceId, 3> objects{};
+    DirectAheadState state{};
+    std::shared_ptr<DirectAheadCalls> calls;
+};
+// FUNCTION: SONIC 0x486410 AmyDirectAhead
+void direct_ahead_task(TaskScheduler &, const TaskHandle &);
+// NOTSA: same source function as sonic_model::restore_direct_ahead_angles.
+void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
 
 // STUB: SONIC 0x48abf0 AmyRose mode 0, mode 1 and common tail recovered; other modes unresolved
 void run(Context &, const TaskHandle &);
