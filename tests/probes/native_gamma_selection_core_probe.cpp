@@ -198,7 +198,7 @@ std::int32_t event_cancel(Context &c) { c.receipt(1); return c.w[6]; }
 std::uint8_t is_time_zero(Context &c) { c.receipt(2); return c.w[7]; }
 void update_laser_mode(Context &c, const TaskWorkHandle &w, std::uint8_t i, bool b) { c.receipt(3,c.work_id(w),i,b); }
 std::int32_t check_edit_mode(Context &c) { c.receipt(4); return c.w[8]; }
-void process_action(Context &c, const TaskHandle &, const TaskWorkHandle &, const Player &p) { c.receipt(5,c.player_id(p)); }
+void process_action(Context &c, Primary, const TaskWorkHandle &, const Player &p) { c.receipt(5,c.player_id(p)); }
 void update_action_state(Context &c, Primary, const Player &p) { c.receipt(6,c.player_id(p)); }
 void initialize_player(Context &c, std::int32_t index, const TaskHandle &) {
     c.receipt(7,index);
