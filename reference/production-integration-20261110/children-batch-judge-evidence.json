@@ -1,0 +1,28 @@
+{
+  "purpose": "Register judge inputs changed by the actor-children batch since display-batch gate 3a221a10: CharBubble unification under its oracle, Sonic/Miles/Knuckles/Amy/Big children, effect slots, jiggle quill, Miles fade/morph, face morph chain, Gamma laser/action-state/process-action.",
+  "base_gate_commit": "3a221a10",
+  "verified_by_orchestrator": {
+    "frontier": "frame 1332 native_player_auxiliary_initializer -> frame 1333 native_gamma_analog_input; frame 1332 completes exec+display (title->CharacterSelect crossfade screenshot e1a19967), semantic_state_passed true throughout",
+    "oracle_reruns_in_main_checkout": {
+      "player_auxiliary_effect": "partial, 12x43, 0 state/boundary/callback/control mismatches, 5 FP flags per profile (identical to pre-unification baseline)",
+      "morph_core": "pass, 286 dev + 162 holdout, 0 mismatches",
+      "gamma_laser_mode": "pass, 532 cases, 0 mismatches",
+      "gamma_action_state": "pass, 307 dev cases, 0 mismatches (worker holdout 1075)",
+      "big_morph_vertices": "partial, values match, 638 FP-flag mismatches",
+      "miles_jiggle": "partial, values match, 766 FP-flag mismatches",
+      "sonic_jiggle": "partial, values match, 887 FP-flag mismatches"
+    },
+    "amy_threshold": "exe table 0x9275a0 group4 variant2 = 0.30000001 (0x3e99999a), groups 0-3 = 0.4; read by root via pe_image",
+    "pack_digests": "canonical sonic-selection.actions 56d2018d -> 4f418b21 (effect slots) -> 67144379 (quill pair); 2949-record prefix 58541b2d preserved per worker proof; canonical regen in main checkout reproduced 4f418b21 and 67144379 exactly"
+  },
+  "independent_review": "reference/production-integration-20261110/children-batch-review.md: P1 CharBubble duplicate owner (fixed by unification, oracle equivalence above), P2 Amy threshold (fixed, table-driven), P2 PlayerFacts optionals (fixed), P2 angle/line-plane duplications (open, next batch), P3s (open)",
+  "judge_input_changes": {
+    "new_oracles": ["sonic_jiggle (partial 887)", "miles_jiggle (partial 766)", "morph_core (pass)", "big_morph_vertices (partial 638)", "gamma_laser_mode (pass)", "gamma_action_state (pass)"],
+    "oracle_script_renames_only": "verify_original_{collision_component,game_scene_logic,player_startup,task_delete,task_display,task_lifecycle,task_work}.py: source-hash name lists updated player_auxiliary_effect.hpp -> char_bubble.hpp (2-line diffs verified by root)",
+    "deleted": "tests/unit/player_auxiliary_effect.cpp (module deleted in unification; oracle probe re-pointed to char_bubble with identical fixtures/outcomes)",
+    "asset_counts": "Sonic pack 3460/772476 -> 3534/932376 (effect slots 45-47) -> 3545/947128 (quill model 9); canonical 3486/778420 -> 3560/938320 -> 3571/953072; gamma appended ids shifted accordingly; Miles/Knuckles appends are metadata-only or append-pack records with canonical prefix unchanged",
+    "new_units": ["char-bubble (table arg)", "event-face", "knuckles-heat-attack", "knuckles-initialization-effect", "knuckles-child-b", "gamma-laser-mode", "gamma-action-state"],
+    "emitted_tables": "char_bubble_table (emit_char_bubble_table.py) and face_table FACETBL (emit_face_table.py) are typed_content constexpr reviews; game tier never reads the exe"
+  },
+  "no_tolerance_loosened": true
+}

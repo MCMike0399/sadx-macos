@@ -1701,3 +1701,11 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Limits: the analog/speed walk gate at 0x481601 and GammaUpdateActionState 0x47fb90 sit behind native_gamma_analog_input. Modes other than one and 0x3c stay dispatch seams; the Chao setup, the damage transition bodies and each checker body remain named seams.
 * Next: recover GetAnalog 0x43bdc0 composition for the Gamma context, then the analog/speed walk gate and 0x47fb90.
 * Evidence: reference/production-integration-20261110/dossiers/gamma-process-action-checkers.disasm.txt; build/gamma-process-action-frontier.json.
+
+### 2026-11-30 — Actor children batch gate green; frame 1332 completes (I+J)
+
+* Outcome: frame 1332 now completes the whole exec and display schedule for every preview actor and child task. The presented image is the title to CharacterSelect crossfade with the character labels ghosting in. The run advances to frame 1333 and stops at native_gamma_analog_input. The settled CharacterSelect screen is not presented yet.
+* Changed: CharBubble is one table-driven owner judged by its original oracle; every actor's effect, jiggle, direct-ahead and auxiliary children run; Miles fade morph and the shared face morph chain submit through one morph owner each; Gamma laser history, pause/cancel and process-action prefix recovered.
+* Oracles: morph-core and gamma-laser-mode and gamma-action-state pass. Sonic and Miles jiggle, BigMorphVertices and CharBubble are partial with values matching and only x87 precision flags differing (887, 766, 638 and 5 per profile). An independent review found the CharBubble duplicate owner and Amy threshold defects before the gate; both are fixed and the retirement is recorded in the source-lineage ledger.
+* Gate: make -j10 gate exit 0, 359 native programs, 659 Python tests, recorded at reference/production-integration-20261110/children-batch-gate.json. Judge inputs registered with reference/production-integration-20261110/children-batch-judge-evidence.json.
+* Next: compose GetAnalog for the actor contexts, then Gamma mode-One body and each actor's repeated update toward the settled CharacterSelect frame.
