@@ -1457,13 +1457,18 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
     }
     void update_event_face(unsigned index) override {
         auto &registry = context.players.registry;
-        if (index >= registry.players.size() || !registry.players[index])
+        // The effect executor indexes playertwp and reads its +0x3c event work,
+        // so borrow the player's primary task work, not the playerwk allocation.
+        if (index >= registry.primary.size() || !registry.primary[index] ||
+            index >= registry.tasks.size() || !registry.tasks[index])
             missing("native_amy_effect_player");
-        auto &player = registry.players[index];
-        const auto arena = context.scheduler.work_arena();
-        if (!arena || !player->allocation)
+        const auto &task = registry.tasks[index];
+        if (!task->primary_work)
             missing("native_amy_effect_event_arena");
-        const auto event = event_actions::event_work(*arena, player->allocation);
+        const auto arena = context.scheduler.work_arena();
+        if (!arena)
+            missing("native_amy_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, task->primary_work);
         if (!event)
             missing("native_amy_effect_event_work");
         event_face::Work work;
@@ -1486,13 +1491,17 @@ struct AmyEffectCalls final : character_initialization_effect::Calls {
     }
     character_initialization_effect::EventFace event_face(unsigned index) override {
         auto &registry = context.players.registry;
-        if (index >= registry.players.size() || !registry.players[index])
+        // The executor's event face is playertwp[index]->ewp (taskwk +0x3c).
+        if (index >= registry.primary.size() || !registry.primary[index] ||
+            index >= registry.tasks.size() || !registry.tasks[index])
             missing("native_amy_effect_player");
-        auto &player = registry.players[index];
-        const auto arena = context.scheduler.work_arena();
-        if (!arena || !player->allocation)
+        const auto &task = registry.tasks[index];
+        if (!task->primary_work)
             missing("native_amy_effect_event_arena");
-        const auto event = event_actions::event_work(*arena, player->allocation);
+        const auto arena = context.scheduler.work_arena();
+        if (!arena)
+            missing("native_amy_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, task->primary_work);
         if (!event)
             missing("native_amy_effect_event_work");
         event_face::Work work;

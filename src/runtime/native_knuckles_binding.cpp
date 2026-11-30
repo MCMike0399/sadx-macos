@@ -847,13 +847,18 @@ struct KnucklesEffectCalls final : character_initialization_effect::Calls {
     }
     void update_event_face(unsigned index) override {
         auto &registry = players.registry;
-        if (index >= registry.players.size() || !registry.players[index])
+        // The effect executor indexes playertwp and reads its +0x3c event work,
+        // so borrow the player's primary task work, not the playerwk allocation.
+        if (index >= registry.primary.size() || !registry.primary[index] ||
+            index >= registry.tasks.size() || !registry.tasks[index])
             missing("knuckles_initialization_effect_player");
-        auto &player = registry.players[index];
-        const auto arena = scheduler.work_arena();
-        if (!arena || !player->allocation)
+        const auto &task = registry.tasks[index];
+        if (!task->primary_work)
             missing("knuckles_initialization_effect_event_arena");
-        const auto event = event_actions::event_work(*arena, player->allocation);
+        const auto arena = scheduler.work_arena();
+        if (!arena)
+            missing("knuckles_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, task->primary_work);
         if (!event)
             missing("knuckles_initialization_effect_event_work");
         event_face::Work work;
@@ -876,13 +881,17 @@ struct KnucklesEffectCalls final : character_initialization_effect::Calls {
     }
     character_initialization_effect::EventFace event_face(unsigned index) override {
         auto &registry = players.registry;
-        if (index >= registry.players.size() || !registry.players[index])
+        // The executor's event face is playertwp[index]->ewp (taskwk +0x3c).
+        if (index >= registry.primary.size() || !registry.primary[index] ||
+            index >= registry.tasks.size() || !registry.tasks[index])
             missing("knuckles_initialization_effect_player");
-        auto &player = registry.players[index];
-        const auto arena = scheduler.work_arena();
-        if (!arena || !player->allocation)
+        const auto &task = registry.tasks[index];
+        if (!task->primary_work)
             missing("knuckles_initialization_effect_event_arena");
-        const auto event = event_actions::event_work(*arena, player->allocation);
+        const auto arena = scheduler.work_arena();
+        if (!arena)
+            missing("knuckles_initialization_effect_event_arena");
+        const auto event = event_actions::event_work(*arena, task->primary_work);
         if (!event)
             missing("knuckles_initialization_effect_event_work");
         std::array<std::uint8_t, 6> bytes{};
