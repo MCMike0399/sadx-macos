@@ -898,7 +898,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 328,
-          "sha256": "09f43c63ebd27b04bba98633e5121c80923ffadcfaac190323482709ac2e9e2e"
+          "sha256": "6430f212abf1f6741b93fb9ea9211508af1f05d34e84ff52a790ba60dadac1f3"
         }
       ],
       "verification": [
@@ -914,7 +914,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 333,
-          "sha256": "09f43c63ebd27b04bba98633e5121c80923ffadcfaac190323482709ac2e9e2e"
+          "sha256": "6430f212abf1f6741b93fb9ea9211508af1f05d34e84ff52a790ba60dadac1f3"
         }
       ],
       "verification": [
@@ -930,7 +930,7 @@
         {
           "path": "src/runtime/native_miles_binding.cpp",
           "line": 338,
-          "sha256": "09f43c63ebd27b04bba98633e5121c80923ffadcfaac190323482709ac2e9e2e"
+          "sha256": "6430f212abf1f6741b93fb9ea9211508af1f05d34e84ff52a790ba60dadac1f3"
         }
       ],
       "verification": [
@@ -961,8 +961,8 @@
       "evidence": [
         {
           "path": "src/player/miles_selection_core.cpp",
-          "line": 57,
-          "sha256": "e57cc8ef770be912228943a8271bfcba1b8d52f9864d90bbeef74e90f5cf00e0"
+          "line": 66,
+          "sha256": "03744e2411b806dd82f1adbbd76f61a3576151da0906eb6b5846d1b4d87ef6c8"
         }
       ],
       "verification": [
@@ -1102,6 +1102,22 @@
         "reference/production-integration-20261110/dossiers/knuckles-position-reference-death-zone.disasm.txt"
       ],
       "verification_limit": "The CharacterSelect frontier stage zero exercises the null entry only. A matching nonzero mask reports the unrecovered TestObjectIntersect boundary; no oracle covers non-null stages."
+    },
+    "src/runtime/native_miles_binding.cpp::kInterpolationObjectRows": {
+      "sha256": "3fef01fb52b5662364b34104844e9dd5f00f9237066c654291a8fc3287b4fe01",
+      "classification": "numeric_encoding",
+      "purpose": "Miles MILES_OBJECTS rows 14/15 whose object angles the display tails interpolation adjusts, in source table order.",
+      "evidence": [
+        {
+          "path": "src/runtime/native_miles_binding.cpp",
+          "line": 343,
+          "sha256": "6430f212abf1f6741b93fb9ea9211508af1f05d34e84ff52a790ba60dadac1f3"
+        }
+      ],
+      "verification": [
+        "tests/unit/native_miles_assets.mm"
+      ],
+      "verification_limit": "The asset closure test binds the imported identities; the interpolation reach is observed only in the real display callback."
     }
   },
   "retired": {

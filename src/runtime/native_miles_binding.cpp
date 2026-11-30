@@ -339,6 +339,25 @@ character_pack::ResourceId tail_model(Context &context, unsigned table_index) {
     const auto index = row_index(kTailModelRows, table_index, "native_miles_tail_model_row");
     return assets(context).tail_models[index];
 }
+character_pack::ObjectResource &interpolation_object(Context &context, unsigned table_index) {
+    constexpr std::array<unsigned, 2> kInterpolationObjectRows = {14, 15};
+    const auto index =
+        row_index(kInterpolationObjectRows, table_index, "native_miles_interpolation_object_row");
+    return context.scene.objects.object(assets(context).interpolation_objects[index]);
+}
+std::uint32_t constant_attribute_mask(Context &context) {
+    auto view = DisplayContext{context}.render_state();
+    return view.mask;
+}
+std::uint32_t constant_attributes(Context &context) {
+    auto view = DisplayContext{context}.render_state();
+    return view.attributes;
+}
+void set_constant_attributes(Context &context, std::uint32_t and_mask, std::uint32_t or_mask) {
+    auto view = DisplayContext{context}.render_state();
+    view.mask = and_mask;
+    view.attributes = or_mask;
+}
 character_pack::ObjectResource &scene_object(Context &context, character_pack::ResourceId id) {
     return context.scene.objects.object(id);
 }

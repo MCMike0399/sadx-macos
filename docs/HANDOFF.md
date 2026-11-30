@@ -1453,3 +1453,12 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: oracle-character-shadow 118 cases and oracle-player-underwater 117 cases both pass unchanged. Provenance, readability, layers and profile patches are 0.
 * Verified: the boundary run passes with exit 1, frame 1332, stop sonic_direct_ahead_exec and title hash c7d02f64.
 * Next: the SonicDirectAhead collision task execution at 0x493c70.
+
+### 2026-11-29 — Miles display tails interpolation (J, no gate)
+
+* Outcome: the Miles display now runs the source tails interpolation over the imported MILES_OBJECTS rows 14/15 and submits the two extra tail-action draws. The native unit reports 102 draws and 10557 vertices, three times the earlier 34/3519, and stops at the fade seam native_miles_display_tail.
+* Changed: append_miles imports the interpolation object rows after the tail models, and the updated actor metadata exposes them. MilesDisplay now applies the source offset, clamps its interpolation word, adjusts both object angles for two draws with the constant-attribute bit set, restores them and pins their Z angle.
+* Verified: `make -j10 build/sadx-native` exits 0. native-miles-assets, native-big-assets, native-amy-assets, native-gamma-display and native-big-display exit 0 against the regenerated private pack (pack sha256 53e6b51a, canonical prefix c414e173 unchanged).
+* Verified: the frontier stays at exit 1, frame 1332, stop sonic_character_shadow, title c7d02f64 with semantic state passing. Provenance, readability, layers, profile patches and constexpr tables exit 0.
+* Limits: the fade-driven object rows 16/17 are not imported, so that branch and the 0x45d9d0 fade tail stay named seams. No oracle covers MilesDisplay; the asset unit observes the draws.
+* Next: the Miles fade tail and its MILES_MODELS morph rows, then the remaining display branches in source order.

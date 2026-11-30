@@ -40,6 +40,15 @@ constexpr float kScaleX = 0.7f, kScaleY = 1.1f, kScaleZ = 0.8f;
 constexpr std::uint32_t kHalfTurn = 0x8000;
 constexpr std::uint16_t kTimerAnimationGate = 0x100;
 constexpr std::uint16_t kTailTimerFlag = 0x0400;
+// MilesDisplay's tails interpolation literals, in source order.
+constexpr std::uint16_t kTailFadeFirstAnimation = 0x25;
+constexpr std::uint16_t kTailFadeLastAnimation = 0x29;
+constexpr float kTailFrameScale = 8192.0f;
+constexpr float kTailStep = 0.33333334f;
+constexpr std::int32_t kTailIdleOffset = 0x280;
+constexpr std::int32_t kTailPinnedAngle = 0xf800;
+constexpr std::uint32_t kTailConstantAttribute = 0x00100000;
+constexpr int kTailDraws = 2;
 enum class Mode : std::uint8_t { // MD_MILES, SADXEnumsNew.h names
     Initialize = 0,  // MD_MILES_INIT
     Stand = 1,       // MD_MILES_STND
@@ -293,11 +302,64 @@ void display(Context &context, const TaskHandle &object) {
             missing_display_timer_animation(context, task);
         draw_action(context, player, animation, animation_frame(context, player));
     }
-    // The source tails interpolation (MILES_OBJECTS rows 14/15) and the
-    // following fade tail are not imported or recovered yet.
     if (!display_tail_skipped(context))
-        missing_display_tails(context);
+        display_tails(context, player);
     missing_display_tail(context);
+}
+
+// NOTSA: the idle tail pair's per-frame offset. The source compares the
+// display target against binary32 zero and otherwise truncates the scaled
+// target through _ftol.
+std::int32_t tail_offset(Context &context, const Player &player) {
+    const auto target = extra(context, player).display_target;
+    if (exact(context, target).compare(0.0f) == X87Comparison::equal)
+        return kTailIdleOffset;
+    return static_cast<std::int32_t>(
+        (exact(context, target) * kTailFrameScale).truncated_integer());
+}
+
+void display_tails(Context &context, const Player &player) {
+    const auto requested = requested_animation(context, player);
+    const bool fade_pair =
+        (requested >= kTailFadeFirstAnimation && requested <= kTailFadeLastAnimation) ||
+        (task_timer_flags(context) & kTailTimerFlag) != 0;
+    // The fade-driven pair is MILES_OBJECTS rows 16/17; their payload is not
+    // imported, so that branch stays the named tails seam.
+    if (fade_pair)
+        missing_display_tails(context);
+    auto &first = interpolation_object(context, 14);
+    auto &second = interpolation_object(context, 15);
+    const auto offset = tail_offset(context, player);
+    const auto saved_first_angle = first.rotation[0];
+    const auto saved_second_angle = second.rotation[0];
+    const auto angle_difference = saved_second_angle - saved_first_angle;
+    const auto saved_mask = constant_attribute_mask(context);
+    const auto saved_attributes = constant_attributes(context);
+    set_constant_attributes(context, saved_mask, saved_attributes | kTailConstantAttribute);
+    auto running_angle = saved_first_angle;
+    float interpolation = -kTailStep;
+    int remaining = kTailDraws;
+    do {
+        if (exact(context, interpolation).compare(1.0f) == X87Comparison::greater)
+            interpolation = 1.0f;
+        else if (exact(context, interpolation).compare(0.0f) == X87Comparison::less)
+            interpolation = 0.0f;
+        if (!paused(context))
+            running_angle -= offset;
+        first.rotation[0] = running_angle;
+        second.rotation[0] = running_angle + angle_difference;
+        if (animation_mode(context, player) == 2)
+            draw_generated_action(context, player, animation_frame(context, player));
+        else
+            draw_action(context, player, requested, animation_frame(context, player));
+        interpolation -= kTailStep;
+    } while (--remaining != 0);
+    set_constant_attributes(context, constant_attribute_mask(context),
+                            constant_attributes(context) & ~kTailConstantAttribute);
+    first.rotation[0] = saved_first_angle;
+    second.rotation[0] = saved_second_angle;
+    first.rotation[2] = kTailPinnedAngle;
+    second.rotation[2] = kTailPinnedAngle;
 }
 
 // The reached prefix of Tails_Act1: the Chao branch, the damage gate and

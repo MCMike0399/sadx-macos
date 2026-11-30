@@ -18,6 +18,8 @@ enum class Axis { X, Y, Z };
 struct ExtraView {
     float &display_target, &display_current;
 };
+// NOTSA: the tails interpolation reads the display fade pair it shares with Amy.
+ExtraView extra(Context &, const Player &);
 
 struct State {
     // GLOBAL: SONIC 0x3c49c58 MILES_OBJECTS_31_Sibling size=4
@@ -81,6 +83,12 @@ void character_shadow(Context &, Primary, const Player &);
 character_pack::ObjectResource &tail_object(Context &, unsigned table_index);
 character_pack::ResourceId sibling_object(Context &, unsigned table_index);
 character_pack::ResourceId tail_model(Context &, unsigned table_index);
+// NOTSA: the tails interpolation rotates MILES_OBJECTS rows 14/15 in place.
+character_pack::ObjectResource &interpolation_object(Context &, unsigned table_index);
+// NOTSA: the source sets and clears one constant-attribute bit around the draws.
+std::uint32_t constant_attribute_mask(Context &);
+std::uint32_t constant_attributes(Context &);
+void set_constant_attributes(Context &, std::uint32_t and_mask, std::uint32_t or_mask);
 character_pack::ObjectResource &scene_object(Context &, character_pack::ResourceId);
 PlayerJoinTable &weld_table(Context &);
 // NOTSA: native/reference binding to the canonical PGetRotation owner.
@@ -127,9 +135,12 @@ bool has_event_action(Context &, const TaskWorkHandle &);
 [[noreturn]] void draw_event_model(Context &);
 [[noreturn]] void draw_generated_action(Context &, const Player &, float frame);
 void draw_action(Context &, const Player &, std::uint16_t animation, float frame);
-// NOTSA: the submitted table action is followed by the source tails/fade tail.
-// MILES_OBJECTS rows 14/15 and the fade owner are not imported yet.
+// NOTSA: the source tails interpolation over the imported MILES_OBJECTS rows
+// 14/15; the fade-driven rows 16/17 and the fade owner stay named seams.
+void display_tails(Context &, const Player &);
 [[noreturn]] void missing_display_tails(Context &);
+// NOTSA: the source fade tail; MILES_MODELS and morph points are not on the
+// supported path.
 [[noreturn]] void missing_display_tail(Context &);
 // NOTSA: the timer-driven animation override body is not on the preview path.
 [[noreturn]] void missing_display_timer_animation(Context &, Primary);
