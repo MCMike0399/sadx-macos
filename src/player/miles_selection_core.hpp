@@ -230,7 +230,7 @@ struct AuxiliarySavedObjects {
     std::array<float, 3> second_position{};               // +0x7c object two
 };
 struct AuxiliaryCalls;
-// FUNCTION: SONIC 0x48c9f0 RestoreDirectAheadObjects
+// NOTSA: Miles work-type instance of the shared 0x48c9f0 restore (annotation owner: big_selection_core.hpp).
 void restore_auxiliary_objects(TaskScheduler &, const TaskHandle &);
 
 // NOTSA: MilesAuxiliaryTaskA's sensor work, source offsets +0x00..+0x54.
