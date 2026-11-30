@@ -18,7 +18,6 @@ class TaskScheduler;
 class Task;
 struct PlayerTaskState;
 struct PlayerMotionState;
-struct PlayerAuxiliaryEffectTaskWork;
 struct TaskCallbackContext {
     virtual ~TaskCallbackContext() = default;
 };
@@ -40,7 +39,6 @@ class Task {
     // When attached, this is the authoritative live primary-work gameplay
     // view. Arena bytes then retain allocation/provenance, not another pose.
     std::shared_ptr<PlayerTaskState> primary_state;
-    std::shared_ptr<PlayerAuxiliaryEffectTaskWork> auxiliary_effect_work;
     TaskWorkHandle motion_work;
     TaskWorkHandle force_work;
     TaskWorkHandle auxiliary_work;
@@ -205,7 +203,6 @@ struct TaskGraphNode {
     std::shared_ptr<void> cooperative_thread;
     TaskWorkHandle primary, motion, force, auxiliary;
     std::shared_ptr<PlayerTaskState> primary_state;
-    std::shared_ptr<PlayerAuxiliaryEffectTaskWork> auxiliary_effect_work;
     std::shared_ptr<void> auxiliary_native_work{};
     // NOTSA: structural interchange preserves the canonical native motion owner.
     std::shared_ptr<PlayerMotionState> motion_state{};

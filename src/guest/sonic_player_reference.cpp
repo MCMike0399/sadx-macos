@@ -77,7 +77,7 @@ SonicPlayerFrameBinding bind_sonic_player_frame(const TaskHandle &object,
         return stop(SonicPlayerFailure::unknown_field, 0x49a9d0);
     if (!object->primary_work)
         return stop(SonicPlayerFailure::null_required_resource, 0x49a9d0);
-    if (object->auxiliary_effect_work)
+    if (object->auxiliary_native_work)
         return stop(SonicPlayerFailure::conflicting_live_binding, 0x49a9d0);
     binding.frame = SonicPlayerFrame{object, object->primary_state, std::move(world),
                                      std::move(player), collision};

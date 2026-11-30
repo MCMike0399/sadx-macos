@@ -513,7 +513,6 @@ TaskGraphState TaskScheduler::source_graph() const {
             node.auxiliary = t->auxiliary_work;
             node.control = t->object_control;
             node.primary_state = t->primary_state;
-            node.auxiliary_effect_work = t->auxiliary_effect_work;
             node.auxiliary_native_work = t->auxiliary_native_work;
             node.motion_state = t->motion_state;
             out.nodes.push_back(std::move(node));
@@ -656,7 +655,6 @@ void TaskScheduler::publish_graph(const TaskGraphState &state, const GraphRestor
         t->auxiliary_work = n.auxiliary;
         t->object_control = n.control;
         t->primary_state = n.primary_state;
-        t->auxiliary_effect_work = n.auxiliary_effect_work;
         t->auxiliary_native_work = n.auxiliary_native_work;
         t->motion_state = n.motion_state;
         if (!n.linked)

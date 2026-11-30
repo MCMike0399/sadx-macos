@@ -23,7 +23,7 @@ TaskWorkResult read_bytes(const std::shared_ptr<TaskWorkArena>& arena,
 TaskWorkResult bind_player_task_primary(TaskScheduler& scheduler,const TaskHandle& task) {
     if(!task)return {TaskWorkFailure::ForeignWork,{}};
     if(!task->primary_work)return {TaskWorkFailure::ForeignWork,{}};
-    if(task->auxiliary_effect_work)return {TaskWorkFailure::ConflictingLiveView,task->primary_work};
+    if(task->auxiliary_native_work)return {TaskWorkFailure::ConflictingLiveView,task->primary_work};
     if(task->primary_state)return {TaskWorkFailure::None,task->primary_work};
     const auto arena=scheduler.work_arena();
     std::array<std::uint8_t,12> bytes{};

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/task.hpp"
-#include "player/player_auxiliary_effect.hpp"
 
 namespace sadx::task_reference {
 
@@ -130,12 +129,6 @@ inline std::uint32_t source_boundary(TaskStep step) {
 }
 
 inline std::uint32_t source_boundary(const TaskResult &result) {
-    if (result.step == TaskStep::CallbackDependency) {
-        if (const auto diagnostic =
-                std::dynamic_pointer_cast<const PlayerAuxiliaryEffectDiagnostic>(
-                    result.callback_diagnostic))
-            return diagnostic->result.source_boundary;
-    }
     return source_boundary(result.step);
 }
 

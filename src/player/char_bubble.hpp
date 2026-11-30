@@ -1,6 +1,8 @@
 #pragma once
 
 #include "engine/task.hpp"
+#include "math/ninja_math.hpp"
+#include "player/char_bubble_table.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -8,28 +10,29 @@
 #include <stdexcept>
 
 namespace sadx::char_bubble {
-// The source task work of a CharBubble task is its own taskwk union. Scale.y
-// holds the float player index that PInitialize stores after creating the task,
-// the counter pointer holds the selected character variant row, the value
-// pointer starts the bubble list, and three timer bytes are the state, variant
-// and wait counter. These typed fields are authoritative; the arena keeps the
-// source allocation and PInitialize's index store.
-struct Work {
-    std::uint8_t state = 0;            // taskwk +0x01
-    std::uint8_t variant = 0;          // taskwk +0x03
-    std::uint16_t wait = 0;            // taskwk +0x06
-    std::optional<std::uint8_t> group; // taskwk +0x08; null is no character row
-    bool has_bubbles = false;          // taskwk +0x10; a node list starts empty
-    float player_index = 0;            // taskwk +0x34
+// A borrowed entry of the live player registry. The value is the source
+// task-work identity, never a guest address.
+struct Player {
+    std::uint8_t index = 0;
 };
 
-// NOTSA: the player facts the recovered update consumes, borrowed by the
-// binding. A missing optional fact stops at its source instruction.
-struct PlayerFacts {
-    std::uint8_t character_id = 0;                            // taskwk +0x09
-    std::optional<std::uint8_t> secondary_mode;               // taskwk +0x01
-    std::optional<float> animation_frame;                     // playerwk +0x130
-    std::optional<std::uint32_t> shadow_prior_attributes_top; // playerwk +0x1f4
+// The selected group row stored at taskwk +0x08. A null table is the source
+// null row pointer after no table character matched.
+struct Selection {
+    const Table *table = nullptr;
+    std::uint8_t group = 0;
+};
+
+// The typed auxiliary work PInitialize attaches after creating the task. These
+// fields are the authoritative state the update writes; the arena keeps the
+// source allocation identity.
+struct Work {
+    std::uint8_t state = 0;             // taskwk +0x01
+    std::uint8_t variant = 0;           // taskwk +0x03
+    std::uint16_t wait = 0;             // taskwk +0x06
+    // taskwk +0x08. Empty is the source header before initialize stores it;
+    // a present null row is the explicit no-selection value.
+    std::optional<Selection> selection;
 };
 
 // The three object callbacks the source init stores on the task.
@@ -39,31 +42,57 @@ struct Callbacks {
     TaskCallback destructor = nullptr;
 };
 
-// NOTSA: borrowed source owners and product services. A missing player entry is
-// the source null playertwp entry, never an unknown fixture fact.
+// One sprite packet for the display walk. The two source asset identities are
+// supplied by the adapter, not the game tier.
+struct Sprite {
+    NinjaVector position{};
+    float scale_x = 0;
+    float scale_y = 0;
+    std::int32_t angle = 0;
+};
+
+// Borrowed source owners and product services. Each unavailable fact is a
+// boundary in the adapter, never a game-tier optional.
 struct Services {
     virtual ~Services() = default;
-    virtual std::optional<PlayerFacts> player(std::uint8_t index) = 0;
-    virtual std::uint16_t current_character() = 0; // GetCharacterID fallback
-    virtual std::uint32_t random() = 0;            // CRT rand
-    virtual std::int32_t pending_logic_ticks() = 0; // MissedFrames
-    virtual void set_blend(std::uint32_t target, std::uint32_t mode) = 0; // njColorBlendingMode
+    virtual std::uint16_t character_id() = 0;                    // GetCharacterID(0)
+    virtual std::optional<Player> player(std::int32_t index) = 0; // live player registry entry
+    virtual std::uint8_t secondary_mode(Player player) = 0;      // taskwk +0x01
+    virtual std::uint32_t shadow_attributes_top(Player player) = 0; // playerwk +0x1f4
+    virtual float animation_frame(Player player) = 0;            // playerwk +0x130
+    virtual std::uint32_t random() = 0;                          // source random draw
+    virtual std::int32_t pending_logic_ticks() = 0;              // MissedFrames
+    // The source converts the float player index through _ftol2; the
+    // adapter owns the arithmetic context and returns its low word.
+    virtual std::uint32_t truncate_index(float encoded) = 0;
+    virtual void set_blend(std::uint32_t target, std::uint32_t mode) = 0;
+    virtual void draw_sprite(const Sprite &sprite, unsigned option,
+                             std::uint32_t flags) = 0;
 };
 
 enum class Boundary {
     Task,
     Callbacks,
-    Work,
+    PrimaryWork,
     Arena,
     PlayerIndex,
-    PlayerSecondaryMode,
-    PlayerAnimationFrame,
-    PlayerShadowAttributes,
-    CharacterRow,
-    BubbleSpawn,
-    BubbleChain,
-    BubbleSprite,
-    BubbleCleanup,
+    Registry,
+    Selection,
+    NullRow,
+    SecondaryMode,
+    CharacterTable,
+    RandomPrimed,
+    RandomIdle,
+    Spawn,
+    AnimationFrame,
+    Work,
+    ListHead,
+    NodePrevious,
+    NodeNext,
+    NodeRelease,
+    Chain,
+    Sprite,
+    Blend,
 };
 
 class Error : public std::runtime_error {
@@ -74,7 +103,8 @@ class Error : public std::runtime_error {
 };
 
 // FUNCTION: SONIC 0x4a2b60 CharBubble_Init
-void initialize(TaskScheduler &, const TaskHandle &, Services &, const Callbacks &);
+void initialize(TaskScheduler &, const TaskHandle &, const Table *, Services &,
+                const Callbacks &);
 // FUNCTION: SONIC 0x4a2570 CharBubble_Main
 void update(TaskScheduler &, const TaskHandle &, Services &);
 // FUNCTION: SONIC 0x4a0760 CharBubble_Display

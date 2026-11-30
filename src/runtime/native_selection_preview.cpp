@@ -608,30 +608,55 @@ void TitleScene::destroy_selection_gamma(TaskScheduler &, const TaskHandle &) {
     throw flow::UnrecoveredGameFlowCall("native_gamma_E102Destruct");
 }
 // NOTSA: adapts the recovered CharBubble task to the live player registry, the
-// shared CRT seed owner, the frame timing owner and the display blend state.
+// shared CRT seed owner, the frame timing owner, the display blend state and
+// the renderer callbacks. Missing fixture facts stop at their source owner.
 struct TitleScene::PlayerAuxiliaryServices final : char_bubble::Services {
     explicit PlayerAuxiliaryServices(TitleScene &owner) : scene(owner) {}
     TitleScene &scene;
-    std::optional<char_bubble::PlayerFacts> player(std::uint8_t index) override {
+
+    std::uint16_t character_id() override {
         auto &registry = scene.session_.players_.registry;
-        if (static_cast<std::size_t>(index) >= registry.primary.size())
-            return std::nullopt;
-        const auto &task = registry.primary[index];
-        if (!task)
-            return std::nullopt;
-        char_bubble::PlayerFacts facts{};
-        facts.character_id = task->character_id;
-        facts.secondary_mode = player_initialization::secondary_mode(*task);
-        const auto &player_record = registry.players[index];
-        if (player_record && player_record->physics) {
-            const auto &physics = *player_record->physics;
-            facts.animation_frame = animation_frame(physics);
-            facts.shadow_prior_attributes_top = physics.shadow_prior_attributes_top;
-        }
-        return facts;
-    }
-    std::uint16_t current_character() override {
+        if (!registry.primary.empty() && registry.primary[0])
+            return registry.primary[0]->character_id;
         return scene.session_.bootstrap_.player_number;
+    }
+    std::optional<char_bubble::Player> player(std::int32_t index) override {
+        auto &registry = scene.session_.players_.registry;
+        if (index < 0 || static_cast<std::size_t>(index) >= registry.primary.size())
+            return std::nullopt;
+        if (!registry.primary[static_cast<std::size_t>(index)])
+            return std::nullopt;
+        char_bubble::Player player;
+        player.index = static_cast<std::uint8_t>(index);
+        return player;
+    }
+    std::uint8_t secondary_mode(char_bubble::Player player) override {
+        auto &registry = scene.session_.players_.registry;
+        const auto &task = registry.primary[player.index];
+        if (!task)
+            throw char_bubble::Error(char_bubble::Boundary::SecondaryMode);
+        const auto mode = player_initialization::secondary_mode(*task);
+        if (!mode)
+            throw char_bubble::Error(char_bubble::Boundary::SecondaryMode);
+        return *mode;
+    }
+    std::uint32_t shadow_attributes_top(char_bubble::Player player) override {
+        auto &registry = scene.session_.players_.registry;
+        const auto &record = registry.players[player.index];
+        if (!record || !record->physics ||
+            !record->physics->shadow_prior_attributes_top)
+            throw char_bubble::Error(char_bubble::Boundary::Spawn);
+        return *record->physics->shadow_prior_attributes_top;
+    }
+    float animation_frame(char_bubble::Player player) override {
+        auto &registry = scene.session_.players_.registry;
+        const auto &record = registry.players[player.index];
+        if (!record || !record->physics)
+            throw char_bubble::Error(char_bubble::Boundary::AnimationFrame);
+        const auto frame = sadx::animation_frame(*record->physics);
+        if (!frame)
+            throw char_bubble::Error(char_bubble::Boundary::AnimationFrame);
+        return *frame;
     }
     std::uint32_t random() override {
         return crt_rand_seed_6443bf(scene.session_.bootstrap_.random_seed);
@@ -639,8 +664,16 @@ struct TitleScene::PlayerAuxiliaryServices final : char_bubble::Services {
     std::int32_t pending_logic_ticks() override {
         return scene.session_.timing_.pending_logic_ticks;
     }
+    std::uint32_t truncate_index(float encoded) override {
+        auto &arithmetic = scene.display_.arithmetic();
+        return crt_ftol_low32(arithmetic.from_float(encoded), arithmetic);
+    }
     void set_blend(std::uint32_t target, std::uint32_t mode) override {
         scene.set_blend(target, mode);
+    }
+    void draw_sprite(const char_bubble::Sprite &, unsigned,
+                     std::uint32_t) override {
+        throw char_bubble::Error(char_bubble::Boundary::Sprite);
     }
 };
 namespace {
@@ -650,28 +683,42 @@ const char *char_bubble_message(char_bubble::Boundary boundary) {
         return "native_char_bubble_task";
     case char_bubble::Boundary::Callbacks:
         return "native_char_bubble_callbacks";
-    case char_bubble::Boundary::Work:
-        return "native_char_bubble_work";
+    case char_bubble::Boundary::PrimaryWork:
+        return "native_char_bubble_primary_work";
     case char_bubble::Boundary::Arena:
         return "native_char_bubble_arena";
     case char_bubble::Boundary::PlayerIndex:
         return "native_char_bubble_player_index";
-    case char_bubble::Boundary::PlayerSecondaryMode:
+    case char_bubble::Boundary::Registry:
+        return "native_char_bubble_registry";
+    case char_bubble::Boundary::Selection:
+        return "native_char_bubble_selection";
+    case char_bubble::Boundary::NullRow:
+        return "native_char_bubble_null_row";
+    case char_bubble::Boundary::SecondaryMode:
         return "native_char_bubble_secondary_mode";
-    case char_bubble::Boundary::PlayerAnimationFrame:
-        return "native_char_bubble_animation_frame";
-    case char_bubble::Boundary::PlayerShadowAttributes:
-        return "native_char_bubble_shadow_attributes";
-    case char_bubble::Boundary::CharacterRow:
-        return "native_char_bubble_character_row";
-    case char_bubble::Boundary::BubbleSpawn:
+    case char_bubble::Boundary::CharacterTable:
+        return "native_char_bubble_character_table";
+    case char_bubble::Boundary::RandomPrimed:
+    case char_bubble::Boundary::RandomIdle:
+        return "native_char_bubble_random";
+    case char_bubble::Boundary::Spawn:
         return "native_char_bubble_spawn";
-    case char_bubble::Boundary::BubbleChain:
+    case char_bubble::Boundary::AnimationFrame:
+        return "native_char_bubble_animation_frame";
+    case char_bubble::Boundary::Work:
+        return "native_char_bubble_work";
+    case char_bubble::Boundary::ListHead:
+    case char_bubble::Boundary::NodePrevious:
+    case char_bubble::Boundary::NodeNext:
+    case char_bubble::Boundary::NodeRelease:
+        return "native_char_bubble_list";
+    case char_bubble::Boundary::Chain:
         return "native_char_bubble_chain_update";
-    case char_bubble::Boundary::BubbleSprite:
+    case char_bubble::Boundary::Sprite:
         return "native_char_bubble_sprite";
-    case char_bubble::Boundary::BubbleCleanup:
-        return "native_char_bubble_cleanup";
+    case char_bubble::Boundary::Blend:
+        return "native_char_bubble_blend";
     }
     return "native_char_bubble_unknown";
 }
@@ -683,7 +730,8 @@ void TitleScene::initialize_player_auxiliary(TaskScheduler &scheduler, const Tas
     scene.register_callback(destroy_player_auxiliary);
     PlayerAuxiliaryServices services(scene);
     try {
-        char_bubble::initialize(scheduler, task, services,
+        char_bubble::initialize(scheduler, task, &char_bubble::character_bubble_table(),
+                                services,
                                 {exec_player_auxiliary, display_player_auxiliary,
                                  destroy_player_auxiliary});
     } catch (const char_bubble::Error &error) {

@@ -385,7 +385,7 @@ void establish_zeroed_primary(TaskScheduler &scheduler, const TaskHandle &task) 
         throw Error(Boundary::Task);
     if (!task->primary_work)
         throw Error(Boundary::Primary);
-    if (task->auxiliary_effect_work)
+    if (task->auxiliary_native_work)
         throw Error(Boundary::PrimaryConflict);
     if (task->primary_state)
         return;

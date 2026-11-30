@@ -50,7 +50,6 @@ player-mesh-registry-contacts	build/assets/ninja-trig.f32 build/assets/ninja-uni
 player-startup	build/assets/player-parameters.bin
 player-contact-attributes	build/assets/player-parameters.bin build/assets/player-contact-attribute-constants.bin
 player-contact-response	build/assets/player-contact-response-constants.bin build/assets/ninja-trig.f32
-player-auxiliary-effect	build/assets/player-auxiliary-effect-table.bin build/assets/player-parameters.bin
 sonic-player	build/assets/sonic-player-constants.bin build/assets/sonic-action-dispatch.bin build/assets/ninja-trig.f32 build/assets/ninja-unit.f32
 sonic-actions	build/assets/sonic-player-constants.bin
 ninja-texture	"$(GAME_DIR)/system/EFF_REGULAR.PVM" "$(GAME_DIR)/system/BEACH01.PVM" "$(GAME_DIR)/system/BEACH02.PVM" "$(GAME_DIR)/system/BEACH03.PVM" "$(GAME_DIR)/system/OBJ_BEACH.PVM" "$(GAME_DIR)/system/BEACH_SEA.PVM" "$(GAME_DIR)/system/BG_BEACH.PVM" "$(GAME_DIR)/system/EC_CLOUDS.PVM"
@@ -365,7 +364,7 @@ character-shadow
 native-amy-assets	build/cs-private-assets
 native-miles-assets	build/cs-private-assets
 native-knuckles-assets	build/cs-private-assets
-char-bubble
+char-bubble	build/assets/player-auxiliary-effect-table.bin
 knuckles-heat-attack
 knuckles-initialization-effect
 knuckles-child-b
