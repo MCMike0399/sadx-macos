@@ -6,8 +6,10 @@
 #include "apps/native_lighting_assets.hpp"
 #include "apps/native_regular_texture_assets.hpp"
 #include "engine/collision_component.hpp"
+#include "player/event_actions.hpp"
 #include "player/player_initialization.hpp"
 #include "runtime/model_draw_environment.hpp"
+#include "runtime/native_event_actions_context.hpp"
 #include "runtime/native_display.hpp"
 #include "runtime/native_player_system.hpp"
 #include "runtime/native_regular_resources.hpp"
@@ -124,6 +126,27 @@ int main(int argc, char **argv) {
     assert(draws > 0 && vertices > 0);
     const auto player = players.registry.players[5];
     assert(player && player->stage == player_initialization::Stage::Complete);
-    std::cout << "Big display submit reached the imported Stand action\n";
+
+    // The frame-1334 preview enters MD_BIG_PLON from the fall update. The source
+    // BigTheCat jump table entry 0x49143c[14] is the shared common tail at
+    // 0x491256, so mode 14 must run the common tail with no ground-sequence
+    // body of its own. Initialise a real event allocation so the mode-14
+    // action update's next-action check can run.
+    event_actions::State event_state;
+    const auto event_fields = native::event_primary_fields();
+    native::EventActionsContext events(*arena, event_state, players.registry, pack, event_fields);
+    event_actions::initialize(events.core, task->primary_work);
+    pose.mode = 14;
+    big_selection::run(context, task);
+    assert(palettes.size() == 4 && palettes[2] == 2 && palettes[3] == 0);
+    std::size_t plon_draws = 0, plon_vertices = 0;
+    for (const auto &command : display.output().frame().commands) {
+        if (const auto *draw = std::get_if<graphics::Draw>(&command)) {
+            ++plon_draws;
+            plon_vertices += draw->vertices.size();
+        }
+    }
+    assert(plon_draws > draws && plon_vertices > vertices);
+    std::cout << "Big PLON dispatch ran the shared common tail\n";
     return 0;
 }

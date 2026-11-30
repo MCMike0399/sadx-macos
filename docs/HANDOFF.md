@@ -1893,3 +1893,14 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: make -j10 build/sadx-native exits 0. native-gamma-display exits 0 at 106 draws and 3060 vertices for the stand path, with 108 PLON event draws and the event timer advancing 0 to 1. gamma-common-tail-binding exits 0. Readability, layers and profile patches exit 0; provenance reports only the inherited amy-rose inventory gap and the guest 0x3b22dc0/1 overlap.
 * Limits: no full gate, push or judge-manifest edit. EPJoinVertexes welding and the late_ActionEx queued DrawModelEx entry are not recovered; the event pose uses the immediate shared animated-model renderer. The blend helper, follow-up node and one-shot completion stay named stops.
 * Next: recover Big MD_BIG_PLON 14, the new frame-1334 stop.
+
+### 2026-11-30 — Big MD_BIG_PLON body and mode-14 action update (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_big_unrecovered_mode to native_amy_check_next_action_submode, still exit 1 at frame 1334 with semantic state passing and screenshot c86ac042; Big's frame-1334 exec now completes and no CharacterSelect frame is presented.
+* Mapping: BigTheCat 0x490a00 dispatches at 0x490b30 by indexing the signed mode through the jump table at 0x49143c and capping at 0x3a; entry 14 is 0x491256, the shared common tail (PSetMotion 0x44a800 first), so MD_BIG_PLON has no ground-sequence body. BigUpdateActionState 0x48e640 dispatches mode minus one at 0x48e732 through 0x4908b4; mode 14 is 0x48f094, which tests task status 0x800 and either takes the holding transition 0x48d7c0 or falls to 0x48f67a (BigCheckNextAction only).
+* Changed: Mode gains Plon, run() routes mode 14 through the common tail, and the action update runs the reached next-action check with the holding branch a named stop.
+* Import: none; request zero reuses the imported Stand action.
+* Verified: make -j10 build/sadx-native rc 0. native-big-assets, native-big-display (55 draws, 2947 vertices; new mode-14 common-tail pass), big-child-b-chain, player-underwater and character-shadow rc 0. Readability, layers and profile patches rc 0; provenance rc 1 with only the inherited amy-rose inventory gap and guest 0x3b22dc0/1 overlap.
+* Frontier: build/big-plon-frontier/result.json is exit 1, frame 1334, stop native_amy_check_next_action_submode, screenshot c86ac042, semantic state passed.
+* Limits: no full gate, push or judge edit. The held-PLON transition and every other Big mode stay named seams. Amy's sub-mode stop is the next frame boundary.
+* Next: recover AmyCheckNextAction's sub-mode body.

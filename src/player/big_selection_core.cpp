@@ -17,6 +17,7 @@ enum class Mode : std::uint8_t { // MD_BIG, New.h names
     Initialize = 0, // MD_BIG_INIT
     Stand = 1, // MD_BIG_STND
     Fall = 8, // MD_BIG_FALL
+    Plon = 14, // MD_BIG_PLON
     PetLoop = 52, // MD_BIG_CNADE_LOOP
     Cart = 55, // MD_BIG_CART
     SwimWait = 47, // MD_BIG_W_WAIT
@@ -45,6 +46,8 @@ constexpr std::uint16_t kItemLowBitsClear = 0xfffc;
 constexpr std::uint16_t kSwimAnimation = 0x30;
 constexpr std::uint16_t kRodEquipped = 0x1000;
 constexpr std::uint16_t kHolderEquipped = 0x800;
+// taskwk status bit 0x800 selects the held-object branches.
+constexpr std::uint16_t kHeldObject = 0x800;
 
 // NOTSA: named entry step; captured primary/motion/player are source locals.
 void enter(Context &context, Primary task, const TaskWorkHandle &primary_work,
@@ -213,6 +216,13 @@ void update_action_state(Context &context, Primary task, const TaskWorkHandle &m
         if ((task.status & 3) == 0)
             return;
         unrecovered_mode(context, task.mode);
+    } else if (static_cast<Mode>(task.mode) == Mode::Plon) {
+        // Source mode 14 tests the held-object bit first: set takes the
+        // unrecovered holding transition, clear runs only the next-action
+        // check before returning.
+        if ((task.status & kHeldObject) != 0)
+            throw sonic::Unavailable("native_big_plon_holding");
+        (void)check_next_action(context, task, motion, player);
     }
 }
 
@@ -566,6 +576,10 @@ void run(Context &context, const TaskHandle &object) {
         break;
     case Mode::Fall:
         fall_mode(context, task, motion, player);
+        break;
+    case Mode::Plon:
+        // The source mode dispatch sends MD_BIG_PLON straight to the shared
+        // common tail, so it has no ground-sequence body of its own.
         break;
     default:
         unrecovered_mode(context, task.mode);

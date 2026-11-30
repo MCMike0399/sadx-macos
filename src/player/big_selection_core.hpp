@@ -362,6 +362,6 @@ void direct_ahead_task(TaskScheduler &, const TaskHandle &);
 // FUNCTION: SONIC 0x48c9f0 RestoreDirectAheadObjects
 void restore_direct_ahead_angles(TaskScheduler &, const TaskHandle &);
 
-// STUB: SONIC 0x490a00 BigTheCat mode 0, mode 1 and common tail recovered; other modes unresolved
+// STUB: SONIC 0x490a00 BigTheCat modes 0, 1, 8 and 14 and the common tail recovered; other modes unresolved
 void run(Context &, const TaskHandle &);
 } // namespace sadx::big_selection
