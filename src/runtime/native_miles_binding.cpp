@@ -1681,12 +1681,12 @@ void get_acceleration_air(Context &context, Primary, const TaskWorkHandle &,
 }
 // NOTSA: live owners for Tails_Jiggle_Main. They are copied from the creation
 // callback so later frames keep working; the stack Context is never captured.
-// The tail vertex deformation remains a named seam.
+// The tail deformation borrows the scene geometry and the engine matrix owner.
 class JiggleServices final : public miles_selection::JiggleCalls {
   public:
     JiggleServices(native::PlayerSystem &players, character_pack::SceneState *scene,
-                   const NinjaMatrixPrimitives *primitives, fidelity::Context &arithmetic)
-        : players_(players), scene_(scene), arithmetic_(arithmetic) {
+                   NinjaMatrixPrimitives *primitives, fidelity::Context &arithmetic)
+        : players_(players), scene_(scene), matrices_(primitives), arithmetic_(arithmetic) {
         if (primitives)
             math_ = std::make_unique<NinjaMath>(primitives->source_math(arithmetic));
     }
@@ -1706,8 +1706,31 @@ class JiggleServices final : public miles_selection::JiggleCalls {
         result.source = tail_source(index);
         return result;
     }
-    void deform(miles_selection::JiggleSource, std::int32_t) override {
-        missing("native_miles_jiggle_deformation");
+    // The source reads model 2 or 3 according to the requested action's object
+    // and writes the deformed model 4. The imported model 4 already starts as a
+    // copy of model 2; the two source models differ only inside the overwritten
+    // mid region, so skipped vertices stay equal for either source.
+    void deform(miles_selection::JiggleSource source, std::int32_t angle) override {
+        if (source == miles_selection::JiggleSource::none)
+            return;
+        if (!matrices_)
+            missing("native_miles_jiggle_matrix_owner");
+        auto &assets = miles_assets();
+        auto &scene_state = scene();
+        const unsigned source_row = source == miles_selection::JiggleSource::first ? 0U : 1U;
+        const auto source_model = scene_state.geometry.model(assets.jiggle_models[source_row]);
+        const auto destination_model = scene_state.geometry.model(assets.jiggle_models[2]);
+        auto &source_points = scene_state.geometry.vector_words(source_model.points);
+        auto &destination_points = scene_state.geometry.vector_words(destination_model.points);
+        const miles_selection::JiggleTailGeometry geometry{
+            source_points.data(), source_model.vertex_count, destination_points.data(),
+            destination_model.vertex_count};
+        const auto result = miles_selection::deform_tail_vertices(geometry, angle, *matrices_,
+                                                                  arithmetic_);
+        if (result.failure == miles_selection::JiggleTailFailure::geometry)
+            missing("native_miles_jiggle_deformation_geometry");
+        if (result.failure == miles_selection::JiggleTailFailure::transform)
+            missing("native_miles_jiggle_deformation_transform");
     }
     void set_tail_models_deformed() override {
         auto &assets = miles_assets();
@@ -1775,6 +1798,7 @@ class JiggleServices final : public miles_selection::JiggleCalls {
     };
     native::PlayerSystem &players_;
     character_pack::SceneState *scene_ = nullptr;
+    NinjaMatrixPrimitives *matrices_ = nullptr;
     fidelity::Context &arithmetic_;
     std::unique_ptr<NinjaMath> math_;
     Trig trig_{math_};

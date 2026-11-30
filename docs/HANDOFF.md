@@ -1840,3 +1840,14 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Limits: no full gate, push or judge-manifest edit. The non-null wind branch and the wind callee itself are not recovered because the preview has no wind task. The harness still pins the older outgoing title c7d02f64, so only the stop, frame, exit and semantic state are observed facts.
 * Judge inputs: src/player/sonic_model.{hpp,cpp}, src/runtime/native_sonic_binding.cpp, tests/unit/sonic_jiggle_branches.cpp, tests/unit/manifest.tsv.
 * Next: recover the initialization effect executor's event-work chain that now stops the frame.
+
+### 2026-11-30 — Miles jiggle tail deformation (J/S, no gate)
+
+* Outcome: Tails_Jiggle_Main's inline tail deformation now runs and the binding seam native_miles_jiggle_deformation is gone. With this worktree's private asset tree the CharacterSelect session still stops earlier at native_amy_child_c_mode (exit 1, frame 1333, title e1a19967, semantic pass), so the observed frontier is unchanged and the Miles seam is downstream of that stop.
+* Mapping: after the angle store at 0x45b9df the source calls njUnitMatrix 0x7875f0 and njRotateZ 0x784fb0 on two globals (0x3c49cf8, 0x3c49c60) by the full and half tail angle. One point loop selects each vertex: Y below -2.9 uses the full matrix; Y above -1.65 with |Z| above 1.15 uses the half matrix; Y below -2.1 with X above 1.3 uses the half matrix. njCalcVector 0x784d60 transforms the offset input and the loop subtracts the same offset. Only points move; there is no normal pass or cursor continuation.
+* Changed: deform_tail_vertices composes the shared scene GeometryState Arrays and NinjaMatrixPrimitives; the binding borrows the engine matrices and scene, picks model 2 or 3 from the action object and writes model 4 (the imported copy of model 2).
+* Verified: make -j10 build/sadx-native rc 0. New miles-jiggle-deformation unit rc 0: source unchanged, far/mid/near changed, skipped vertices and restore exact, short destination refused. sonic-jiggle-branches and native-miles-assets (102 draws, 10557 vertices) rc 0.
+* Verified: oracle-miles-jiggle partial identical at 766 flag mismatches, values match (verdict.py); readability, layers, profile patches, provenance and global owners rc 0.
+* Frontier: build/frontier-miles-after/result.json is exit 1, frame 1333, stop native_amy_child_c_mode, screenshot e1a19967, semantic state passed. The harness still pins the older title c7d02f64.
+* Limits: no full gate, push or judge edit. check_constexpr_tables already exits 1 on pre-existing stale evidence in the Miles/Amy/Knuckles bindings and was not touched. The stated base stop native_miles_jiggle_deformation was not reproducible here because the session stops at the earlier Amy child.
+* Next: recover Amy's child_c_mode stop so the frontier can reach the Miles jiggle deformation.

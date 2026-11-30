@@ -1,11 +1,14 @@
 #include "player/miles_selection_core.hpp"
 
+#include "engine/ninja_matrix.hpp"
 #include "engine/sprite_registry.hpp"
 #include "player/animation/animation_engine.hpp"
 #include "player/player_heading.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstring>
 
 namespace sadx::miles_selection {
 namespace {
@@ -909,6 +912,45 @@ constexpr float kJiggleAngleScaleFactor = 0.2f;
 constexpr float kJiggleAngleUnits = 4096.0f;
 constexpr std::int32_t kJigglePhaseBias = 0x800;
 constexpr std::int32_t kJigglePhaseLimit = 0xc00;
+// Tails_Jiggle_Main's inline deformation region limits and rotation offsets, in
+// source order. The far region keeps the full Z rotation; the mid and near
+// regions use the half rotation, each with its own pivot offset.
+constexpr float kTailFarLimitY = -2.9f;
+constexpr float kTailMidLimitY = -1.65f;
+constexpr float kTailMidLimitZ = 1.15f;
+constexpr float kTailNearLimitY = -2.1f;
+constexpr float kTailNearLimitX = 1.3f;
+constexpr float kTailFarOffsetX = 0.5f;
+constexpr float kTailFarOffsetY = 1.5f;
+constexpr float kTailMidOffsetX = 1.5f;
+constexpr float kTailNearOffsetX = 0.25f;
+
+float tail_word_float(const std::uint32_t *words, std::size_t index) {
+    float value;
+    std::memcpy(&value, &words[index], sizeof(value));
+    return value;
+}
+void tail_store_float(std::uint32_t *words, std::size_t index, float value) {
+    std::memcpy(&words[index], &value, sizeof(value));
+}
+// One region transform. The source adds the pivot offset to the source point,
+// transforms it through the region matrix, then subtracts the offset in the
+// destination frame.
+bool tail_transform(NinjaMatrixPrimitives &matrices, const NinjaMatrix &matrix,
+                    std::uint32_t *destination, std::size_t at, const NinjaVector &input,
+                    float offset_x, bool shift_y, float offset_y,
+                    fidelity::Context &arithmetic) {
+    NinjaVector output{};
+    if (!matrices.calculate_vector(matrix, input, output, arithmetic))
+        return false;
+    tail_store_float(destination, at,
+                     (fidelity::ExactFloat(arithmetic, output.x) - offset_x).rounded());
+    tail_store_float(destination, at + 1,
+                     shift_y ? (fidelity::ExactFloat(arithmetic, output.y) - offset_y).rounded()
+                             : output.y);
+    tail_store_float(destination, at + 2, output.z);
+    return true;
+}
 // MilesInitializationEffectMain selects the alternate pair when taskwk flag bit
 // 5 is set and EV_CheckCansel reports the cutscene task is live.
 constexpr std::uint16_t kEffectPairSwitchFlag = 0x20;
@@ -988,6 +1030,55 @@ JiggleCoreResult advance_jiggle(JiggleWorkState &state, const JiggleSpeed &speed
     result.vertical_speed = state.vertical_speed;
     result.phase = state.phase;
     return result;
+}
+
+// NOTSA: the inline tail deformation Tails_Jiggle_Main runs after the angle
+// store; the shared FUNCTION annotation lives on jiggle_main's declaration.
+JiggleTailResult deform_tail_vertices(const JiggleTailGeometry &geometry, std::int32_t angle,
+                                      NinjaMatrixPrimitives &matrices,
+                                      fidelity::Context &arithmetic) {
+    const std::size_t count = geometry.source_count;
+    // The source trusts the imported layouts; the native boundary refuses a
+    // missing array or a destination that cannot hold every source vertex.
+    if (!geometry.source_points || !geometry.destination_points ||
+        geometry.destination_count < count)
+        return {JiggleTailFailure::geometry};
+    // Two independent source matrices: the unit matrix rotated about Z by the
+    // full tail angle and by half of it. They are rebuilt every tick, so they
+    // carry no cross-frame state.
+    NinjaMatrix full = matrices.unit_matrix();
+    NinjaMatrix half = matrices.unit_matrix();
+    matrices.rotate_z(full, angle, arithmetic);
+    matrices.rotate_z(half, angle >> 1, arithmetic);
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::size_t at = index * 3;
+        const float x = tail_word_float(geometry.source_points, at);
+        const float y = tail_word_float(geometry.source_points, at + 1);
+        const float z = tail_word_float(geometry.source_points, at + 2);
+        // The three regions are tested in source order. NaNs compare false in
+        // every test, matching the source's unordered branches, which skip.
+        if (y < kTailFarLimitY) {
+            const NinjaVector input{
+                (fidelity::ExactFloat(arithmetic, x) + kTailFarOffsetX).rounded(),
+                (fidelity::ExactFloat(arithmetic, y) + kTailFarOffsetY).rounded(), z};
+            if (!tail_transform(matrices, full, geometry.destination_points, at, input,
+                                kTailFarOffsetX, true, kTailFarOffsetY, arithmetic))
+                return {JiggleTailFailure::transform};
+        } else if (y > kTailMidLimitY && std::fabs(z) > kTailMidLimitZ) {
+            const NinjaVector input{
+                (fidelity::ExactFloat(arithmetic, x) + kTailMidOffsetX).rounded(), y, z};
+            if (!tail_transform(matrices, half, geometry.destination_points, at, input,
+                                kTailMidOffsetX, false, 0.0f, arithmetic))
+                return {JiggleTailFailure::transform};
+        } else if (y < kTailNearLimitY && x > kTailNearLimitX) {
+            const NinjaVector input{
+                (fidelity::ExactFloat(arithmetic, x) + kTailNearOffsetX).rounded(), y, z};
+            if (!tail_transform(matrices, half, geometry.destination_points, at, input,
+                                kTailNearOffsetX, false, 0.0f, arithmetic))
+                return {JiggleTailFailure::transform};
+        }
+    }
+    return {};
 }
 
 void jiggle_main(TaskScheduler &scheduler, const TaskHandle &task) {

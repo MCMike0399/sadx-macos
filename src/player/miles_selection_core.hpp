@@ -10,6 +10,10 @@
 #include <cstdint>
 #include <memory>
 
+namespace sadx {
+class NinjaMatrixPrimitives;
+}
+
 namespace sadx::miles_selection {
 struct Context;
 using Player = player_initialization::PlayerHandle;
@@ -393,8 +397,27 @@ struct JigglePlayer {
     JiggleSpeed speed{};
     JiggleSource source = JiggleSource::none;
 };
+// NOTSA: one imported tail model's mutable point words, three binary32 words
+// each. Tails_Jiggle_Main walks the source points once and writes only the
+// vertices its three regions select; unlike Sonic's quill block there is no
+// normal pass and no point-to-normal cursor continuation.
+struct JiggleTailGeometry {
+    std::uint32_t *source_points = nullptr;
+    std::size_t source_count = 0;
+    std::uint32_t *destination_points = nullptr;
+    std::size_t destination_count = 0;
+};
+enum class JiggleTailFailure { none, transform, geometry };
+struct JiggleTailResult {
+    JiggleTailFailure failure = JiggleTailFailure::none;
+};
+// NOTSA: Tails_Jiggle_Main's inline tail deformation. Two unit matrices are
+// rotated about Z by the full and half tail angle; each vertex is transformed
+// by the matrix its Y/Z/X region selects and shifted back by the same offset.
+JiggleTailResult deform_tail_vertices(const JiggleTailGeometry &, std::int32_t angle,
+                                      NinjaMatrixPrimitives &, fidelity::Context &);
 // NOTSA: callees and unrecovered steps of Tails_Jiggle_Main. The model swap is
-// the objects-4/5 epilogue; the tail vertex deformation stays a named seam.
+// the objects-4/5 epilogue; the deformation helper above is its inline loop.
 struct JiggleCalls {
     virtual ~JiggleCalls() = default;
     virtual JigglePlayer player(std::uint8_t index) = 0;
