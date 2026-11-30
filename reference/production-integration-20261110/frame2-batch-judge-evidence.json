@@ -1,0 +1,24 @@
+{
+  "purpose": "Register judge inputs for the frame-2 batch since children-batch gate 249e880a: SubAngle sign fix, Gamma analog/mode-1/ground/position, Big/Amy/Knuckles/Miles/Sonic frame-two recoveries and fall action imports.",
+  "base_gate_commit": "249e880a",
+  "verified_by_orchestrator": {
+    "frontier": "frame 1333 native_gamma_analog_input -> native_gamma_process_action -> native_gamma_ground_rotation -> native_gamma_ground_position -> native_big_check_damage -> native_big_fall_body -> native_big_set_motion_failed -> native_amy_check_damage -> native_knuckles_check_next_action -> native_miles_check_next_action -> sonic_controls -> sonic_direct_ahead_event_flag; semantic_state_passed true at every step (own frontier runs)",
+    "oracle_reruns_in_main_checkout": {
+      "gamma_laser_mode": "pass 532/0",
+      "gamma_action_state": "pass 307 dev (worker holdout 1075)",
+      "gamma_selection_core": "partial identical 1422 cases, 498 FP flags, after ground_mode probe stub",
+      "sonic_model": "partial identical values match, 34 FP partials",
+      "player_heading": "partial identical values match, 14532 FP flags",
+      "player_auxiliary_effect": "partial identical 5 flags/profile"
+    },
+    "subangle_sign": "root capstone: 0x4383a0 mov eax,[esp+8]; sub eax,[esp+4]; movsx = int16(second-first); Sonic site 0x493d77 pushes aim then facing, neg after call => facing-aim with 32-bit neg; five sites fixed through the true owner; direct-ahead-sign unit proves -32768 -> +32768 boundary and fails on pre-fix expressions (worker proof)",
+    "packs": "canonical sonic-selection.actions 67144379 unchanged through all actor appends (root regen reproduced); private append grew by Big fall (31 records), Amy fall, Knuckles fall, Miles fall closures"
+  },
+  "judge_input_changes": {
+    "Makefile": "new unit test rules (gamma-laser-mode, gamma-action-state, gamma-ground-tail, player-contact-constants, player-reset-angle, player-scene-position-composition, direct-ahead-sign, sonic-frame2-native, event-face, knuckles tests)",
+    "tests/probes/native_gamma_selection_core_probe.cpp": "ground_mode stub preserves the judged 0x4835ca boundary; oracle outcome partial-identical and 7/7 mutants re-verified by worker, oracle rerun partial-identical by root",
+    "new_units": ["direct_ahead_sign.cpp", "gamma_ground_tail.cpp", "player_contact_constants.cpp", "player_reset_angle.cpp", "player_scene_position_composition.cpp", "sonic_frame2_native.mm"],
+    "reference/constexpr-table-review.json": "13 new ground/physics aggregate reviews (numeric_encoding/named_structure from pinned asset bins) + stale whole-file evidence refreshes after verifying table values unchanged"
+  },
+  "no_tolerance_or_fixture_semantics_changed": true
+}
