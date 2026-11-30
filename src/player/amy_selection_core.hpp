@@ -180,8 +180,8 @@ void store_collision_center(Context &, const TaskWorkHandle &, const NinjaVector
 void draw_action(Context &, const Player &, std::uint16_t animation, float frame);
 // NOTSA: generated-action display path awaiting a native owner.
 void draw_generated_action(Context &, const Player &, float frame);
-// STUB: SONIC 0x4187d0 DrawEventModel awaiting recovery
-[[noreturn]] void draw_event_model(Context &);
+// NOTSA: native binding to the shared recovered event_model owner.
+void draw_event_model(Context &);
 // STUB: SONIC 0x486cd0 AmyDrawSpecialBody special modes awaiting recovery
 bool special_body(Context &, std::uint8_t mode);
 bool paused(Context &);

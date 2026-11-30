@@ -143,6 +143,9 @@ class Display {
     void disable_fog();
     void reset_material();
     std::int32_t pending_logic_ticks() const { return frame_mode_.pending_logic_ticks; }
+    // NOTSA: the session logic increment is the maintained per-tick advance the
+    // event model's gu32loop_count multiplier borrows until that cell is owned.
+    std::int32_t logic_increment() const { return frame_mode_.logic_increment; }
     void set_alpha_test_enabled(bool enabled);
     menu_caption::DeferredRelease &message_texture_releases() { return message_texture_releases_; }
     const menu_caption::DeferredRelease &message_texture_releases() const {

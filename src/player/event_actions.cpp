@@ -77,6 +77,16 @@ std::uint8_t look_mode(TaskWorkArena &arena, const TaskWorkHandle &primary) {
     require(arena.read(event, kLookMode, &mode, sizeof(mode)), Boundary::EventMode);
     return mode;
 }
+float action_timer(TaskWorkArena &arena, const TaskWorkHandle &primary) {
+    const auto event = event_work(arena, primary);
+    float value = 0;
+    require(arena.read(event, kActionTimer, &value, sizeof(value)), Boundary::ActionTimer);
+    return value;
+}
+void store_action_timer(TaskWorkArena &arena, const TaskWorkHandle &primary, float value) {
+    const auto event = event_work(arena, primary);
+    require(arena.write(event, kActionTimer, &value, sizeof(value)), Boundary::ActionTimer);
+}
 void set_move_mode(TaskWorkArena &arena, const TaskWorkHandle &primary, std::uint8_t mode) {
     const auto event = event_work(arena, primary);
     require(arena.write(event, kMoveMode, &mode, sizeof(mode)), Boundary::EventMode);

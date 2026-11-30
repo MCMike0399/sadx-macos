@@ -14,6 +14,7 @@
 #include "player/face_table.hpp"
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
+#include "player/event_model.hpp"
 #include "player/player_vertex_weld.hpp"
 #include "player/selection_player_queries.hpp"
 #include "player/player_input.hpp"
@@ -961,7 +962,56 @@ void draw_generated_action(Context &context, const Player &player, float frame) 
     GeneratedMotion motion(action, arena(context));
     submit(context, root, &motion, frame);
 }
-[[noreturn]] void draw_event_model(Context &) { missing("native_amy_display_event_model"); }
+namespace {
+// NOTSA: binds the shared event-model body to Amy's display owners. The event
+// node carries imported identity pairs, so the reached pose uses the same
+// animated-model renderer as the installed table action.
+class EventModelCalls final : public event_model::Services {
+  public:
+    explicit EventModelCalls(Context &context) : context_(context) {}
+    void select_textures(texture_lifetime::List &list) override {
+        context_.rendering.output().select_texture_list(list);
+    }
+    void select_light(std::int32_t light) override { select_palette(context_, light); }
+    std::uint32_t motion_frame_count(character_pack::ResourceId motion) override {
+        return find_motion(motion).frame_count;
+    }
+    void draw_pose(character_pack::ResourceId object, character_pack::ResourceId motion,
+                   float frame, std::uint32_t flags) override {
+        // late_Action and late_ActionMesh carry other queue flags; the reached
+        // single PLON pose is the flag-zero late_ActionEx shape.
+        if (flags != 0)
+            missing("native_amy_display_event_flags");
+        ImportedMotionView view(find_motion(motion), motion_resources());
+        submit(context_, object, &view, frame);
+    }
+    [[noreturn]] void unrecovered(const char *reason) override { missing(reason); }
+
+  private:
+    const animation::Motion &find_motion(character_pack::ResourceId motion) {
+        const auto &resources = motion_resources();
+        const auto found = resources.motions.find(static_cast<std::size_t>(motion));
+        if (found == resources.motions.end())
+            missing("native_amy_display_event_motion");
+        return found->second;
+    }
+    const animation::Resources &motion_resources() {
+        if (!context_.players.amy_motion_assets)
+            missing("native_amy_display_event_assets");
+        return context_.players.amy_motion_assets->resources();
+    }
+    Context &context_;
+};
+} // namespace
+void draw_event_model(Context &context) {
+    if (!context.task || !context.task->primary_work)
+        missing("native_amy_display_event_primary");
+    event_model::Inputs inputs;
+    inputs.missed_frames = context.rendering.pending_logic_ticks() != 0;
+    inputs.loop_count = context.rendering.logic_increment();
+    EventModelCalls calls{context};
+    event_model::draw_event_model(arena(context), context.task->primary_work, calls, inputs);
+}
 bool special_body(Context &context, std::uint8_t mode) {
     // The source draws AMY_ACTIONS[75] for modes 17/18 and AMY_ACTIONS[74] for
     // the free-byte-1 pose. Both declaration rows are unavailable in the

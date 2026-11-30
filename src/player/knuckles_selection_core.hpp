@@ -396,7 +396,8 @@ bool paused(Context &);
 // The source submits the imported action through ds_ActionClipNoScale. Rows
 // without a loaded payload keep their explicit unavailable boundary.
 void draw_table_action(Context &, const Player &, std::uint16_t animation, float frame);
-// Source seam owned by the Amy core's identical DrawEventModel declaration.
+// NOTSA: Knuckles' display keeps its own event-model seam; the recovered body
+// is event_model::draw_event_model, not yet wired to this actor.
 [[noreturn]] void draw_event_model(Context &);
 // NOTSA: KnucklesDisplay's generated mtnmode-2 action remains unrecovered.
 [[noreturn]] void draw_generated_action(Context &, const Player &, float frame);

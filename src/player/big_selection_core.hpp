@@ -170,8 +170,8 @@ void reset_material(Context &);
 std::uint16_t animation_mode(Context &, const Player &);
 float animation_frame(Context &, const Player &);
 bool has_event_action(Context &, const TaskWorkHandle &);
-// NOTSA: Big's call to the shared, unrecovered DrawEventModel; Amy's declaration
-// owns that source entry.
+// NOTSA: Big's display keeps its own event-model seam; the recovered body is
+// event_model::draw_event_model, not yet wired to this actor.
 [[noreturn]] void draw_event_model(Context &);
 // NOTSA: Big's MD_BIG_EDIT branch, which the source also gates on a controller
 // support word, draws the action object without animation. Unrecovered.
