@@ -3,8 +3,13 @@
 #include "engine/character_pack.hpp"
 #include "engine/task.hpp"
 #include "player/player_join_vertices.hpp"
+#include "player/player_motion.hpp"
 #include <array>
 #include <cstddef>
+
+namespace sadx {
+class NinjaMatrixPrimitives;
+}
 
 namespace sadx::sonic_model {
 using ObjectId = character_pack::ResourceId;
@@ -186,9 +191,54 @@ struct JiggleSwing {
     std::int32_t pitch_phase = 0; // work +0x28
     std::int32_t yaw_phase = 0;   // work +0x2c
 };
-// NOTSA: callees and unrecovered inline steps of Sonic_Jiggle_Main. The
-// camera-relative swing and vertex deformation are scripted; the quill model
-// swap is the SONIC_OBJECTS slot 49 epilogue.
+// NOTSA: the live player facts Sonic_Jiggle_Main's swing block reads. The wind
+// task is a separate global object; outside the stages that create it the source
+// leaves the offset zero and continues with the player-relative swing.
+struct JiggleSwingFacts {
+    PlayerOrientation orientation{};             // playertwp rotation
+    NinjaVector motion_speed{};                  // playermwp spd
+    bool wind_present = false;
+    NinjaVector wind_offset{};                   // zero when the wind object is absent
+    const NinjaVector *contact_normal = nullptr; // playerwk cstsp->tnorm
+};
+// NOTSA: the swing's transform, CRT random draw and arithmetic owner. The
+// reference adapter keeps the source boundary; the game tier owns no addresses.
+struct JiggleSwingServices {
+    virtual ~JiggleSwingServices() = default;
+    // PConvertVector_P2G through the player coordinate owner.
+    virtual bool to_global(const PlayerOrientation &, NinjaVector &) = 0;
+    virtual std::uint32_t random() = 0; // the source CRT rand
+    virtual fidelity::Context &arithmetic() = 0;
+};
+enum class JiggleSwingFailure { none, transform, vector_angle };
+struct JiggleSwingResult {
+    JiggleSwingFailure failure = JiggleSwingFailure::none;
+    JiggleSwing swing{};
+};
+// NOTSA: Sonic_Jiggle_Main's swing block. The oracle scripts this block; the
+// native composition produces the same three words.
+JiggleSwingResult compute_swing(const JiggleSwingFacts &, JiggleSwingServices &);
+// NOTSA: one imported quill model's mutable point and vertex-normal words, three
+// binary32 words each, as the source's contiguous point/normal block.
+struct JiggleGeometry {
+    std::uint32_t *points = nullptr;
+    std::size_t point_count = 0;
+    std::uint32_t *normals = nullptr;
+    std::size_t normal_count = 0;
+};
+enum class JiggleDeformFailure { none, transform };
+struct JiggleDeformResult {
+    JiggleDeformFailure failure = JiggleDeformFailure::none;
+};
+// NOTSA: Sonic_Jiggle_Main's inline three-pass quill deformation. The compiled
+// pass-three cursors continue past the point arrays without reloading; in the
+// source point/normal block that continuation is the vertex-normal array.
+JiggleDeformResult deform_quill_vertices(const JiggleRotation &, const JiggleGeometry &source,
+                                         const JiggleGeometry &destination,
+                                         NinjaMatrixPrimitives &, fidelity::Context &);
+// NOTSA: callees of Sonic_Jiggle_Main. The oracle scripts the wind sway and
+// deformation; the native binding composes them from the owners above. The
+// quill model swap is the SONIC_OBJECTS slot 49 epilogue.
 struct JiggleCalls {
     virtual ~JiggleCalls() = default;
     virtual JigglePlayer player(std::uint8_t index) = 0;

@@ -1828,3 +1828,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: the frontier run keeps exit 1, frame 1333, semantic state passed and screenshot hash e1a19967. Readability, layers, profile patches and global owners exit 0; provenance reports only the inherited amy-rose inventory gap and the guest 0x3b22dc0 and 0x3b22dc1 overlap.
 * Limits: no full gate, push or judge-manifest edit. check_judge reports tests/unit/char_bubble.cpp changed, as expected, plus the worktree's missing oracle-report inputs; root must record the new unit hash. The other actors' empty bubbles share this code and run in list order before the list-2 stop.
 * Next: recover the non-empty node body or the Miles auxiliary event flag.
+
+### 2026-11-30 — Sonic jiggle swing and quill deformation (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from sonic_jiggle_camera_swing to character_initialization_effect_event_work, still exit 1 at frame 1333 with semantic state passing and title hash e1a19967; no CharacterSelect frame is presented.
+* Naming correction: the called 0x4c69f0 is a wind sway, not a camera; windtp is the Windy Valley quill wind object and is absent in the preview, so its early return leaves the source's zero offset.
+* Changed: compute_swing recovers the reached swing block (world-rotated forward with Y cleared, njUnitVector length test, wind and speed lengths, the CRT random amplitude, VectorAngle against playerwk cstsp->tnorm, and the 65536 pitch phase), over the canonical PConvertVector, njScalor, VectorAngle, axis/projection constants and CRT rand owners.
+* Changed: deform_quill_vertices recovers the three matrix-stack passes, thresholds -2.0, -1.2 and -0.6, the two-unit Y shift and the full/half/quarter rotations. The source's point and normal blocks are contiguous (verified in CHRMODELS), so the unreloaded third-pass cursors are the vertex normals; pass one and two both write the original model's points.
+* Verified: make -j10 build/sadx-native exits 0. sonic-frame2-native, sonic-model-native, sonic-initialization-native, direct-ahead-sign and the new sonic-jiggle-branches unit exit 0; the unit proves model 8 stays unchanged, model 9 points and normals change, and the restore is exact.
+* Verified: oracle-sonic-jiggle is partial-identical at 887 flag mismatches, values matching; oracle-sonic-model is partial-identical at 34 partials and zero failures. Readability, layers and profile patches exit 0; provenance keeps the inherited amy-rose gap and guest 0x3b22dc0/1 overlap.
+* Limits: no full gate, push or judge-manifest edit. The non-null wind branch and the wind callee itself are not recovered because the preview has no wind task. The harness still pins the older outgoing title c7d02f64, so only the stop, frame, exit and semantic state are observed facts.
+* Judge inputs: src/player/sonic_model.{hpp,cpp}, src/runtime/native_sonic_binding.cpp, tests/unit/sonic_jiggle_branches.cpp, tests/unit/manifest.tsv.
+* Next: recover the initialization effect executor's event-work chain that now stops the frame.

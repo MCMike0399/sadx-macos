@@ -1,3 +1,4 @@
+#include "cpu/crt_rand.hpp"
 #include "engine/animated_model.hpp"
 #include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
@@ -10,6 +11,7 @@
 #include "player/face_table.hpp"
 #include "player/ground_acceleration.hpp"
 #include "player/player_ground_physics.hpp"
+#include "player/player_physics.hpp"
 #include "player/player_physics_constants.hpp"
 #include "player/player_reset_angle.hpp"
 #include "player/player_scene_position_composition.hpp"
@@ -158,14 +160,21 @@ void submit_body(Context &context, sonic_model::ObjectId root, animated_model::M
 }
 // NOTSA: live owners for the jiggle child. They are copied from the creation
 // callback so the task keeps working on later frames; the stack Context is never
-// captured. The camera swing and vertex deformation remain named seams.
+// captured. The swing and deformation borrow the same owners the display uses.
 class JiggleServices final : public sonic_model::JiggleCalls {
   public:
     JiggleServices(native::PlayerSystem &players, native::SonicModelAssets *model,
-                   const NinjaMatrixPrimitives *primitives, fidelity::Context &arithmetic)
-        : players_(players), model_(model), arithmetic_(arithmetic) {
-        if (primitives)
-            math_ = std::make_unique<NinjaMath>(primitives->source_math(arithmetic));
+                   character_pack::SceneState *scene, NinjaMatrixPrimitives *matrices,
+                   fidelity::Context &arithmetic, std::uint32_t *random_seed,
+                   std::uint8_t player_index,
+                   std::function<bool(const PlayerOrientation &, NinjaVector &)> to_global,
+                   std::function<bool()> missed_frames)
+        : players_(players), model_(model), scene_(scene), matrices_(matrices),
+          arithmetic_(arithmetic), random_seed_(random_seed), player_index_(player_index),
+          to_global_(std::move(to_global)), missed_frames_(std::move(missed_frames)),
+          swing_services_(*this) {
+        if (matrices_)
+            math_ = std::make_unique<NinjaMath>(matrices_->source_math(arithmetic_));
     }
     sonic_model::JigglePlayer player(std::uint8_t index) override {
         auto &registry = players_.registry;
@@ -181,11 +190,55 @@ class JiggleServices final : public sonic_model::JiggleCalls {
             missing("sonic_jiggle_player_position");
         return {true, motion->motion.speed.y, *primary->position};
     }
-    sonic_model::JiggleSwing camera_swing(const NinjaVector &) override {
-        missing("sonic_jiggle_camera_swing");
+    sonic_model::JiggleSwing camera_swing(const NinjaVector &position) override {
+        auto &registry = players_.registry;
+        if (player_index_ >= registry.primary.size() || !registry.primary[player_index_])
+            missing("sonic_jiggle_swing_primary");
+        if (!registry.motion[player_index_])
+            missing("sonic_jiggle_swing_motion");
+        sonic_model::JiggleSwingFacts facts;
+        facts.orientation = registry.primary[player_index_]->orientation;
+        facts.motion_speed = registry.motion[player_index_]->motion.speed;
+        // The wind task is a global object created only by the stages that use
+        // it; the preview has no wind owner, so the source sees a null windtp.
+        facts.wind_present = false;
+        if (player_index_ < registry.players.size() && registry.players[player_index_] &&
+            registry.players[player_index_]->physics)
+            facts.contact_normal =
+                player_contact_direction(*registry.players[player_index_]->physics);
+        (void)position; // consumed by the wind callee only when a wind task exists
+        const auto result = sonic_model::compute_swing(facts, swing_services_);
+        if (result.failure == sonic_model::JiggleSwingFailure::transform)
+            missing("sonic_jiggle_swing_transform");
+        if (result.failure == sonic_model::JiggleSwingFailure::vector_angle)
+            missing("sonic_jiggle_swing_vector_angle");
+        return result.swing;
     }
-    void deform(const sonic_model::JiggleRotation &) override {
-        missing("sonic_jiggle_deformation");
+    void deform(const sonic_model::JiggleRotation &rotation) override {
+        // The source runs the deformation only when no logic frame was missed.
+        if (missed_frames_ && missed_frames_())
+            return;
+        if (!model_ || !scene_ || !matrices_)
+            missing("sonic_jiggle_deformation");
+        auto &geometry = scene_->geometry;
+        const auto original = geometry.model(model_->quill_original_model());
+        const auto deformed = geometry.model(model_->quill_deformed_model());
+        auto &source_points = geometry.vector_words(original.points);
+        auto &destination_points = geometry.vector_words(deformed.points);
+        sonic_model::JiggleGeometry source{source_points.data(), original.vertex_count, nullptr,
+                                           0};
+        sonic_model::JiggleGeometry destination{destination_points.data(), deformed.vertex_count,
+                                                nullptr, 0};
+        if (original.normals && deformed.normals) {
+            source.normals = geometry.vector_words(original.normals).data();
+            source.normal_count = original.vertex_count;
+            destination.normals = geometry.vector_words(deformed.normals).data();
+            destination.normal_count = deformed.vertex_count;
+        }
+        const auto result = sonic_model::deform_quill_vertices(rotation, source, destination,
+                                                               *matrices_, arithmetic_);
+        if (result.failure != sonic_model::JiggleDeformFailure::none)
+            missing("sonic_jiggle_deformation_transform");
     }
     // The Sonic_Jiggle_Main epilogue and Sonic_Jiggle_Delete write the model
     // word of SONIC_OBJECTS row 49. In the native scene that row is the
@@ -197,6 +250,21 @@ class JiggleServices final : public sonic_model::JiggleCalls {
     fidelity::Context &arithmetic() override { return arithmetic_; }
 
   private:
+    struct SwingServices final : sonic_model::JiggleSwingServices {
+        explicit SwingServices(JiggleServices &owner) : owner(owner) {}
+        bool to_global(const PlayerOrientation &orientation, NinjaVector &vector) override {
+            if (!owner.to_global_)
+                missing("sonic_jiggle_swing_transform");
+            return owner.to_global_(orientation, vector);
+        }
+        std::uint32_t random() override {
+            if (!owner.random_seed_)
+                missing("sonic_jiggle_swing_random");
+            return crt_rand_seed_6443bf(*owner.random_seed_);
+        }
+        fidelity::Context &arithmetic() override { return owner.arithmetic_; }
+        JiggleServices &owner;
+    };
     void set_quill_model(bool deformed) {
         if (!model_)
             missing(deformed ? "sonic_jiggle_quill_model" : "sonic_jiggle_quill_model_restore");
@@ -218,9 +286,16 @@ class JiggleServices final : public sonic_model::JiggleCalls {
     };
     native::PlayerSystem &players_;
     native::SonicModelAssets *model_;
+    character_pack::SceneState *scene_;
+    NinjaMatrixPrimitives *matrices_;
     fidelity::Context &arithmetic_;
+    std::uint32_t *random_seed_;
+    std::uint8_t player_index_;
+    std::function<bool(const PlayerOrientation &, NinjaVector &)> to_global_;
+    std::function<bool()> missed_frames_;
     std::unique_ptr<NinjaMath> math_;
     Trig trig_{math_};
+    SwingServices swing_services_;
 };
 // NOTSA: the imported face-work declarations and the live player/scene owners for
 // the shared CharacterInitializationEffect callbacks.
@@ -1057,8 +1132,13 @@ struct Binding {
                 auto work = std::make_shared<sonic_model::JiggleTaskWork>();
                 work->allocation = task->motion_work;
                 work->calls = std::make_shared<JiggleServices>(
-                    binding.context.players, binding.context.model,
-                    binding.context.matrix_primitives, binding.context.arithmetic);
+                    binding.context.players, binding.context.model, binding.context.scene,
+                    binding.context.matrix_primitives, binding.context.arithmetic,
+                    binding.context.random_seed, binding.index(),
+                    binding.context.convert_to_global,
+                    [rendering = binding.context.rendering] {
+                        return rendering && rendering->pending_logic_ticks() != 0;
+                    });
                 task->auxiliary_native_work = std::move(work);
             }
         }

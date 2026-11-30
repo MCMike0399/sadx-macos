@@ -1,10 +1,15 @@
 #include "player/sonic_model.hpp"
+#include "engine/ninja_matrix.hpp"
 #include "engine/sprite_registry.hpp"
-#include "player/character_initialization_effect.hpp"
+#include "math/ninja_length.hpp"
 #include "player/animation/animation_engine.hpp"
+#include "player/character_initialization_effect.hpp"
 #include "player/player_heading.hpp"
 #include "player/player_initialization.hpp"
+#include "player/player_physics_constants.hpp"
+#include "player/player_projection.hpp"
 #include "player/sonic_player.hpp"
+#include <cstring>
 #include <stdexcept>
 
 namespace sadx::sonic_model {
@@ -374,6 +379,18 @@ constexpr std::int32_t kPhaseMask = 0xfe00;
 constexpr float kRollAngleScale = 4096.0f;
 constexpr float kYawAngleScale = 8192.0f;
 constexpr float kPitchAngleScale = 2048.0f;
+// The swing block's own literals, in source order. The speed-length threshold is
+// a third 0.2 role, distinct from the dead zone and the amplitude scale.
+constexpr float kJiggleSwingSpeedThreshold = 0.2f;
+constexpr float kJiggleRandomScale = 3.0517578125e-05f;
+constexpr float kJiggleRandomAmplitudeScale = 0.25f;
+constexpr float kJiggleSwingPitchAmplitude = 0.1f;
+constexpr float kJiggleSwingPitchUnits = 65536.0f;
+// The three quill passes' source thresholds and the two-unit Y offset.
+constexpr float kJiggleFirstPassLimit = -2.0f;
+constexpr float kJiggleSecondPassLimit = -1.2f;
+constexpr float kJiggleThirdPassLimit = -0.6f;
+constexpr float kJigglePassOffset = 2.0f;
 
 float damp_spring(float value, fidelity::Context &arithmetic) {
     // The source reloads the word for the second compare and for the damping
@@ -398,6 +415,48 @@ std::int32_t scale_angle(float motion, float trig, float scale, fidelity::Contex
     value = value * fidelity::ExactFloat(arithmetic, trig);
     value = value * scale;
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(value.truncated_integer()));
+}
+
+float word_float(const std::uint32_t *words, std::size_t index) {
+    float value;
+    std::memcpy(&value, &words[index], sizeof(value));
+    return value;
+}
+void store_float(std::uint32_t *words, std::size_t index, float value) {
+    std::memcpy(&words[index], &value, sizeof(value));
+}
+
+// One quill deformation pass over three-word vectors. The source pushes the
+// unit matrix, rotates Y then Z, transforms only vectors whose first word is
+// below the pass limit, and shifts the transformed Y by two units.
+bool deform_pass(NinjaMatrixPrimitives &matrices, std::int32_t yaw, std::int32_t roll,
+                 std::uint32_t *source, std::uint32_t *destination, std::size_t count,
+                 float limit, fidelity::Context &arithmetic) {
+    if (!matrices.push_unit_frame())
+        return false;
+    auto &matrix = matrices.current_matrix();
+    if (yaw != 0)
+        matrices.rotate_y(matrix, yaw, arithmetic);
+    if (roll != 0)
+        matrices.rotate_z(matrix, roll, arithmetic);
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::size_t at = index * 3;
+        if (!(word_float(source, at) < limit))
+            continue;
+        const NinjaVector input{
+            word_float(source, at),
+            (fidelity::ExactFloat(arithmetic, word_float(source, at + 1)) + kJigglePassOffset)
+                .rounded(),
+            word_float(source, at + 2)};
+        NinjaVector output{};
+        if (!matrices.calculate_vector(matrix, input, output, arithmetic))
+            return false;
+        store_float(destination, at, output.x);
+        store_float(destination, at + 1,
+                    (fidelity::ExactFloat(arithmetic, output.y) - kJigglePassOffset).rounded());
+        store_float(destination, at + 2, output.z);
+    }
+    return true;
 }
 
 std::shared_ptr<JiggleTaskWork> jiggle_work(const TaskHandle &task) {
@@ -440,6 +499,96 @@ JiggleCoreResult advance_jiggle(JiggleWorkState &state, float vertical_speed, Ji
         scale_angle(state.swing_motion, trig.sine(state.swing_pitch_phase), kPitchAngleScale,
                     arithmetic);
     return result;
+}
+
+JiggleSwingResult compute_swing(const JiggleSwingFacts &facts, JiggleSwingServices &services) {
+    auto &arithmetic = services.arithmetic();
+    // The wind callee leaves the offset at the caller's zeroed vector when the
+    // wind task is absent, then the block continues with that zero vector.
+    NinjaVector offset = facts.wind_present ? facts.wind_offset : NinjaVector{0.0f, 0.0f, 0.0f};
+    NinjaVector forward{1.0f, 0.0f, 0.0f};
+    if (!services.to_global(facts.orientation, forward))
+        return {JiggleSwingFailure::transform, {}};
+    // The source clears the converted forward's Y before normalizing it.
+    forward.y = 0.0f;
+    // The source tests the value njUnitVector leaves in ST0, which is the vector
+    // length; only an exact zero skips the stores. Unordered continues.
+    const auto length = normalize_vector_extended(forward, {0.0f, 1.0f}, arithmetic);
+    if (fidelity::ExactFloat::retained(arithmetic, length).compare(0.0f) ==
+        X87Comparison::equal)
+        return {};
+    JiggleSwing swing;
+    swing.applied = true;
+    // The first store is the wind offset length; a moving player replaces it.
+    swing.motion = vector_length(offset, arithmetic).rounded();
+    const auto speed = vector_length(facts.motion_speed, arithmetic);
+    if (speed.compare(kJiggleSwingSpeedThreshold) == X87Comparison::greater) {
+        // The source stores the length to binary32 before the multiply chain and
+        // compares the retained extended value with 0.2.
+        const auto drawn = fidelity::ExactFloat::integer(
+            arithmetic, static_cast<std::int64_t>(services.random()));
+        swing.motion = ((drawn * kJiggleRandomScale + 1.0f) *
+                        fidelity::ExactFloat(arithmetic, speed.rounded()) *
+                        kJiggleRandomAmplitudeScale)
+                           .rounded();
+    }
+    // The normalized offset is the second VectorAngle input; its length is unused.
+    (void)normalize_vector_extended(offset, {0.0f, 1.0f}, arithmetic);
+    const auto angle = projection_vector_angle(
+        forward, offset, facts.contact_normal, player_coordinate_axis_constants(),
+        player_projection_angle_constants(), player_inverse_math(), arithmetic);
+    if (!angle)
+        return {JiggleSwingFailure::vector_angle, {}};
+    swing.yaw_phase = *angle.angle;
+    swing.pitch_phase = static_cast<std::int32_t>(static_cast<std::uint32_t>(
+        ((fidelity::ExactFloat(arithmetic, swing.motion) * kJiggleSwingPitchAmplitude) *
+         kJiggleSwingPitchUnits)
+            .truncated_integer()));
+    return {JiggleSwingFailure::none, swing};
+}
+
+JiggleDeformResult deform_quill_vertices(const JiggleRotation &rotation,
+                                         const JiggleGeometry &source,
+                                         const JiggleGeometry &destination,
+                                         NinjaMatrixPrimitives &matrices,
+                                         fidelity::Context &arithmetic) {
+    if (!source.points || !destination.points || source.point_count != destination.point_count)
+        return {JiggleDeformFailure::transform};
+    const std::int32_t roll = static_cast<std::int32_t>(
+        static_cast<std::uint32_t>(rotation.z) + static_cast<std::uint32_t>(rotation.x));
+    const std::size_t count = source.point_count;
+    std::size_t pushed = 0;
+    const auto pass = [&](std::int32_t yaw, std::int32_t angle, std::uint32_t *from,
+                          std::uint32_t *to, float limit) {
+        const bool ok =
+            deform_pass(matrices, yaw, angle, from, to, count, limit, arithmetic);
+        if (ok)
+            ++pushed;
+        return ok;
+    };
+    const auto unwind = [&] {
+        while (pushed != 0) {
+            matrices.end_ex_frame();
+            --pushed;
+        }
+        return JiggleDeformResult{JiggleDeformFailure::transform};
+    };
+    // The first two passes deform the positions; the compiled third-pass cursors
+    // are not reloaded, so they continue into the contiguous vertex normals.
+    if (!pass(rotation.y, roll, source.points, destination.points, kJiggleFirstPassLimit))
+        return unwind();
+    if (!pass(rotation.y >> 1, roll >> 1, source.points, destination.points,
+              kJiggleSecondPassLimit))
+        return unwind();
+    if (!source.normals || !destination.normals || source.normal_count < count ||
+        destination.normal_count < count)
+        return unwind();
+    if (!pass(rotation.y >> 2, roll >> 2, source.normals, destination.normals,
+              kJiggleThirdPassLimit))
+        return unwind();
+    for (std::size_t index = 0; index < pushed; ++index)
+        matrices.end_ex_frame();
+    return {};
 }
 
 void initialize_jiggle(TaskScheduler &scheduler, const TaskHandle &task) {
