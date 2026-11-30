@@ -1688,3 +1688,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Limits: KillHimP, dsStop_id and dsPlay_oneshot are not recovered, so a reached routine would stop at native_gamma_action_state_kill_player; the frontier stops earlier at process_action.
 * Judge inputs for Root: the two new source files, the probe, the unit and its manifest row, the verifier and mutant scripts, the Makefile rule, native-sources, the overrides reason, and the gamma_selection_core and native_gamma_binding changes.
 * Next: recover GammaProcessAction 0x481460 and the mode-one checker chain, then the general timer arena owner and the three callees.
+
+### 2026-11-30 — GammaProcessAction entry prefix and mode-one stand chain (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier stays at exit 1 frame 1333, but the stop moves from native_gamma_process_action to native_gamma_analog_input; title hash e1a19967 and semantic state are unchanged. No CharacterSelect frame is presented.
+* Changed: GammaProcessAction 0x481460 now runs the recovered entry/damage prefix and mode dispatch in the Gamma core: the Chao branch, the item high bit, the wait timer, GammaCheckDamage with its cart guard, the 0x800 hurt reaction and the ring scatter, then a per-mode switch with the mode-one stand chain in source order.
+* Checkers: GammaCheckNextAction, CheckFall, CheckJump and CheckGrab each return zero through a source-proven preview guard (idle event work, low status bits, JumpAllowed lock/button, GrabButtons 0x402), and the Chao pickup/action pair returns zero outside the four garden stages. GetAnalog stays the first named seam.
+* Guards cited from capstone: 0x4146b0 stage set, 0x47f0a0 player/hurt/attr/cart, 0x480870 ewp mode/path and kNextAction, 0x480e70 status bits, 0x480730 JumpAllowed, 0x47f130 GrabButtons, 0x442680/0x442570 IsLevelChaoGarden. The dossier is gamma-process-action-checkers.disasm.txt and the overrides rows use gamma-process-action-capstone.
+* Verified: make -j10 build/sadx-native exits 0. native-gamma-binding, native-gamma-effects, native-gamma-display, gamma-laser-mode, gamma-effects, gamma-target-effects and gamma-gun-effects units exit 0; display stays 106 draws and 3060 vertices with one shadow draw of 6.
+* Verified: oracle-gamma-laser-mode 532 cases and zero mismatches; gamma-target-effects 83 of 83 and gamma-gun-effects 76 plus 64 holdout cases with zero mismatches. Provenance, readability, layers, profile patches and global owners exit 0.
+* Limits: the analog/speed walk gate at 0x481601 and GammaUpdateActionState 0x47fb90 sit behind native_gamma_analog_input. Modes other than one and 0x3c stay dispatch seams; the Chao setup, the damage transition bodies and each checker body remain named seams.
+* Next: recover GetAnalog 0x43bdc0 composition for the Gamma context, then the analog/speed walk gate and 0x47fb90.
+* Evidence: reference/production-integration-20261110/dossiers/gamma-process-action-checkers.disasm.txt; build/gamma-process-action-frontier.json.

@@ -119,11 +119,45 @@ std::uint8_t is_time_zero(Context &);
 void update_laser_mode(Context &, const TaskWorkHandle &, std::uint8_t index, bool mode_three);
 // NOTSA: CheckEditMode binding borrows the native owners or calls the reference.
 std::int32_t check_edit_mode(Context &);
-// STUB: SONIC 0x481460 GammaProcessAction
-void process_action(Context &, const TaskHandle &, const TaskWorkHandle &, const Player &);
+// The reached entry/damage prefix, the per-mode dispatch and the mode-one stand
+// checker chain are recovered in the core; mode bodies and checker transitions
+// stay named seams until their bodies land.
+// FUNCTION: SONIC 0x481460 GammaProcessAction
+void process_action(Context &, Primary, const TaskWorkHandle &motion, const Player &);
 // NOTSA: binds the recovered gamma_action_state time-over core to the task,
 // E102WK and player request fields.
 void update_action_state(Context &, Primary, const Player &);
+// The raw byte body compares the stage word against the four Chao garden stages.
+// FUNCTION: SONIC 0x4146b0 IsLevelChaoGarden
+bool is_level_chao_garden(Context &);
+// The Chao-garden entry branch: its result feeds the per-player garden store.
+// STUB: SONIC 0x47ee30 GammaChaoSetup
+void chao_setup(Context &, const TaskWorkHandle &motion, const Player &, std::uint8_t index);
+// STUB: SONIC 0x47f0a0 GammaCheckDamage
+bool check_damage(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+// STUB: SONIC 0x47f520 GammaHurtReaction
+void hurt_reaction(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+// Source seam owned by the Big core's identical DamegeRingScatter declaration.
+void scatter_rings(Context &, std::uint8_t index);
+// The mode-one chain stops at the first nonzero transition. Only checkers whose
+// preview-zero branch an existing owner proves return zero; transition bodies
+// stay missing() seams.
+// STUB: SONIC 0x480870 GammaCheckNextAction
+bool check_next_action(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+// STUB: SONIC 0x480e70 GammaCheckFall
+bool check_fall(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+// STUB: SONIC 0x480730 GammaCheckJump
+bool check_jump(Context &, Primary, const Player &);
+// STUB: SONIC 0x47f130 GammaCheckGrab
+bool check_grab(Context &, Primary, const Player &);
+// NOTSA: native/reference bindings to the canonical stage pickup/action owners.
+bool stage_pickup(Context &, Primary, const TaskWorkHandle &motion, const Player &);
+bool stage_action(Context &, Primary, const TaskWorkHandle &motion, const Player &,
+                  std::uint32_t argument);
+// NOTSA: native/reference binding to the canonical GetAnalog input gate.
+bool analog_input(Context &, Primary);
+// NOTSA: the source task wait timer at taskwk+6.
+std::uint16_t &wait_timer(Context &);
 // NOTSA: native binding to canonical collision_component::initialize.
 void initialize_collision(Context &, const TaskHandle &, unsigned records, std::uint8_t id);
 // NOTSA: native binding to canonical regular_textures::load_character.

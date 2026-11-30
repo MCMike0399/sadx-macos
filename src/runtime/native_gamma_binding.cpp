@@ -12,6 +12,7 @@
 #include "player/gamma_target_effects.hpp"
 #include "player/gamma_gun_effects.hpp"
 #include "player/gamma_shadow.hpp"
+#include "player/event_actions.hpp"
 #include "game/game_mode.hpp"
 #include <cstring>
 #include <stdexcept>
@@ -255,10 +256,124 @@ std::int32_t check_edit_mode(Context &context) {
         missing("native_gamma_check_edit_mode");
     return editor::check_mode(*context.editor_state);
 }
-// NOTSA: native boundary for GammaProcessAction; source seam declared in the Gamma core.
-void process_action(Context &, const TaskHandle &, const TaskWorkHandle &, const Player &) {
-    missing("native_gamma_process_action");
+// NOTSA: the source task wait timer at taskwk+6.
+std::uint16_t &wait_timer(Context &context) {
+    try {
+        return player_initialization::bind_wait_timer(context.task);
+    } catch (const player_initialization::Error &) {
+        missing("native_gamma_wait_timer");
+    }
 }
+// NOTSA: the Chao-garden entry branch and its per-player garden store. It is
+// only reached inside the four garden stages in the idle preview.
+void chao_setup(Context &, const TaskWorkHandle &, const Player &, std::uint8_t) {
+    missing("native_gamma_chao_setup");
+}
+// NOTSA: GammaCheckDamage. Returns zero when the player is absent, the
+// task hurt bit and the player attribute 0x10000 are both clear, or the mode is
+// MD_E102_CART; otherwise the damage transition body is unrecovered.
+bool check_damage(Context &, Primary task, const TaskWorkHandle &, const Player &player) {
+    constexpr std::uint16_t kHurt = 4;
+    constexpr std::uint32_t kDamageAttribute = 0x10000;
+    constexpr std::uint8_t kCartMode = 0x35; // MD_E102_CART
+    if (!player)
+        return false;
+    if ((task.status & kHurt) == 0 && (physics(player).attributes & kDamageAttribute) == 0)
+        return false;
+    if (task.mode == kCartMode)
+        return false;
+    missing("native_gamma_check_damage");
+}
+// NOTSA: GammaHurtReaction. The visible guard repeats the caller's
+// 0x800 hurt-reaction test; the snap and pending-object body is unrecovered.
+void hurt_reaction(Context &, Primary task, const TaskWorkHandle &, const Player &) {
+    constexpr std::uint16_t kHurtReactionStatus = 0x800;
+    if ((task.status & kHurtReactionStatus) == 0)
+        return;
+    missing("native_gamma_hurt_reaction");
+}
+// Source seam owned by the Big core's identical DamegeRingScatter declaration.
+void scatter_rings(Context &, std::uint8_t) { missing("native_gamma_scatter_rings"); }
+// NOTSA: GammaCheckNextAction. The recovered shared event-action shape
+// guards on the idle move mode, an active path link and the kNextAction flag.
+// The preview has an idle event work, so its first reached branch returns zero.
+bool check_next_action(Context &context, Primary task, const TaskWorkHandle &,
+                       const Player &) {
+    constexpr std::uint16_t kNextAction = 0x1000;
+    constexpr std::uint16_t kEventRetainedFlags = 0xdbff; // byte taskwk+5 & 0xdb
+    constexpr std::uint8_t kEventMode = 0x3b;             // MD_E102_EVENT
+    auto &memory = arena(context);
+    const auto primary_work = context.task->primary_work;
+    std::uint8_t move = 0;
+    try {
+        move = event_actions::move_mode(memory, primary_work);
+    } catch (...) {
+        missing("native_gamma_check_next_action_event_mode");
+    }
+    if (move != 0)
+        missing("native_gamma_check_next_action_event_move");
+    bool path = false;
+    try {
+        path = event_actions::has_path(memory, primary_work);
+    } catch (...) {
+        missing("native_gamma_check_next_action_event_path");
+    }
+    if (path) {
+        task.status = static_cast<std::uint16_t>(task.status & kEventRetainedFlags);
+        task.mode = kEventMode;
+        return true;
+    }
+    if ((task.status & kNextAction) == 0)
+        return false;
+    missing("native_gamma_check_next_action_submode");
+}
+// NOTSA: GammaCheckFall. The first guard returns zero when either low
+// status bit is set; the preview leaves the grounded bit set.
+bool check_fall(Context &, Primary task, const TaskWorkHandle &, const Player &) {
+    if ((task.status & 3) != 0)
+        return false;
+    missing("native_gamma_check_fall");
+}
+// NOTSA: GammaCheckJump. JumpAllowed returns zero under the control-lock
+// bit or when the player's held word has no JumpButtons bit; the preview holds
+// no button and never sets the lock.
+bool check_jump(Context &context, Primary task, const Player &) {
+    constexpr std::uint16_t kDisableControl = 0x4000;
+    constexpr std::uint32_t kJumpButtons = 0x4; // JumpButtons global
+    if ((task.status & kDisableControl) != 0)
+        return false;
+    if (!context.controller)
+        missing("native_gamma_check_jump_controller");
+    if ((context.controller(task.player_index).held & kJumpButtons) == 0)
+        return false;
+    missing("native_gamma_check_jump");
+}
+// NOTSA: GammaCheckGrab. The first guard tests the per-player controller
+// word against GrabButtons (0x402); the preview holds no grab button.
+bool check_grab(Context &context, Primary task, const Player &) {
+    constexpr std::uint32_t kGrabButtons = 0x402; // GrabButtons global
+    if (!context.controller)
+        missing("native_gamma_check_grab_controller");
+    if ((context.controller(task.player_index).held & kGrabButtons) == 0)
+        return false;
+    missing("native_gamma_check_grab");
+}
+// NOTSA: the Chao-stage pickup/action pair returns zero outside
+// the four garden stages before any other test; the body is unrecovered.
+bool stage_pickup(Context &context, Primary, const TaskWorkHandle &, const Player &) {
+    if (!is_level_chao_garden(context))
+        return false;
+    missing("native_gamma_stage_pickup");
+}
+bool stage_action(Context &context, Primary, const TaskWorkHandle &, const Player &,
+                  std::uint32_t) {
+    if (!is_level_chao_garden(context))
+        return false;
+    missing("native_gamma_stage_action");
+}
+// NOTSA: GetAnalog needs the composed normalized-input and event-work facts this
+// context does not own yet; the chain stops here in the idle preview.
+bool analog_input(Context &, Primary) { missing("native_gamma_analog_input"); }
 // NOTSA: native boundary for GammaUpdateActionState; source seam declared in the Gamma core.
 void update_action_state(Context &context, Primary task, const Player &player) {
     if (!player || !player->physics)
