@@ -193,7 +193,6 @@ inline MilesActorAssets load_miles_actor_assets(const std::filesystem::path &dir
         (void)pack.model(model);
         result.morph_models[index] = model;
     }
-    const auto load_direct_ahead = [&](NSArray *rows, auto &target, const char *label) {
     const auto load_objects = [&](NSArray *rows, auto &target, const char *label) {
         for (std::size_t index = 0; index < target.size(); ++index) {
             const auto object = static_cast<character_pack::ResourceId>(
