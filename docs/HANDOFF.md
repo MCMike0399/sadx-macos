@@ -1443,3 +1443,13 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: make native-character-select-display stays at frame 1332, stop sonic_display, title c7d02f64 and semantic state passed.
 * Not run: full gate. The changed unit body is a judge input and the manifest was not refreshed under the no-judge-edit constraint; check_judge also reports missing ignored corpora in this worktree.
 * Next: the next named CharacterSelect display seam, then the KILL, CART, dig and generated display branches in source order.
+### 2026-11-29 — Sonic CharacterShadow tail recovered (J, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier still exits 1 at frame 1332 on the title hash c7d02f64 with semantic state passing, but the stop moved from sonic_character_shadow to sonic_direct_ahead_exec. No CharacterSelect frame is presented.
+* Changed: the Sonic common tail now runs CharacterShadow through the shared owner, then clears the collision hit state or enters the collision list and stores the source range, then runs the shared RunUnderwaterStuff owner. DrawCharacterShadow is shared by the shadow service and the paused display branch.
+* Fields: playerwk +0x1dc is the embedded shadowwk, +0x126 is the current action word and +0x38 is the speed vector. The empty land table is explicit; loaded land and the polygon, splash and ripple callees stay named seams.
+* Asm correction: the tail compares the current action word against the super-stand action and one unidentified word, and the task mode against the six ice modes, before the collision step. The stored Ghidra view did not carry this branch.
+* Verified: make -j10 build/sadx-native exits 0. sonic-model-native, sonic-initialization-native, sonic-animation-integration, native-editor-binding, character-shadow, player-underwater and view-check exit 0.
+* Verified: oracle-character-shadow 118 cases and oracle-player-underwater 117 cases both pass unchanged. Provenance, readability, layers and profile patches are 0.
+* Verified: the boundary run passes with exit 1, frame 1332, stop sonic_direct_ahead_exec and title hash c7d02f64.
+* Next: the SonicDirectAhead collision task execution at 0x493c70.

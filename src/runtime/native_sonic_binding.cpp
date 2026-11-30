@@ -2,6 +2,7 @@
 #include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
 #include "player/animation/animation_native_access.hpp"
+#include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
 #include "player/ground_acceleration.hpp"
 #include "player/player_vertex_weld.hpp"
@@ -10,6 +11,7 @@
 #include "runtime/model_draw_environment.hpp"
 #include "runtime/native_sonic_context.hpp"
 #include "runtime/native_sonic_fields.hpp"
+#include "runtime/native_underwater_binding.hpp"
 #include "runtime/object_draw_context.hpp"
 
 namespace sadx::sonic {
@@ -42,6 +44,23 @@ template <class T> std::shared_ptr<T> lock_link(const std::weak_ptr<T> &link, co
         missing(name);
     return value;
 }
+namespace shadow = sadx::character_shadow;
+// DrawCharacterShadow's source literals, shared by CharacterShadow's service
+// and the paused SonicDisplay branch.
+constexpr float kShadowDepthCull = 20000.0f;
+constexpr float kShadowFalloffPerUnit = 0.03f;
+constexpr float kShadowGroundLift = 0.3f;
+constexpr float kShadowVerticalSquash = 0.8f;
+constexpr std::uint8_t kLateShadowFlags = 6;
+constexpr float kShadowSortBias = -27952.0f;
+// CharacterShadow's action compare: two action words whose frames clear the
+// collision hit state instead of entering the collision list. The first is the
+// super-stand action the hold-brake branch requests; the second's meaning is
+// not established.
+constexpr std::uint16_t kSuperStandAction = 0x4b;
+constexpr std::uint16_t kUnidentifiedSkipAction = 0x8f;
+// The source clear keeps collision flag bits five through seven.
+constexpr std::uint16_t kCollisionFlagKeep = 0xffe0;
 // NOTSA: imported-action adapter for the body draw; the generated branch keeps
 // its own allocation-backed view. Both carry the same key layout.
 class SonicMotionView final : public animated_model::Motion {
@@ -1068,10 +1087,198 @@ struct Binding {
                     missing("sonic_display_game_mode");
                 return *binding.context.game_mode == 16 || *binding.context.game_mode == 25;
             }
-            void draw_shadow() override { missing("sonic_display_shadow"); }
+            // The paused display branch is the same DrawCharacterShadow body.
+            void draw_shadow() override { binding.draw_character_shadow(player); }
         };
         Calls calls(*this, p, display_player);
         sonic_model::display(calls, display_task, display_player, primary.position);
+    }
+    // NOTSA: bind the source playerwk shadow fields at their consumption
+    // boundary; the returned record borrows the canonical native owner.
+    shadow::ShadowWork shadow_work(PlayerPhysicsState &state) {
+        const auto field = [](auto &value, const char *boundary) -> auto & {
+            if (!value)
+                missing(boundary);
+            return *value;
+        };
+        return {field(state.shadow_angle_x, "sonic_shadow_angle_x"),
+                field(state.shadow_angle_z, "sonic_shadow_angle_z"),
+                state.shadow_attributes_top,
+                field(state.shadow_attributes_bottom, "sonic_shadow_attributes_bottom"),
+                field(state.shadow_top_y, "sonic_shadow_top_y"),
+                field(state.shadow_bottom_y, "sonic_shadow_bottom_y"),
+                field(state.shadow_prior_attributes_top, "sonic_shadow_prior_attributes_top"),
+                field(state.shadow_prior_attributes_bottom,
+                      "sonic_shadow_prior_attributes_bottom"),
+                field(state.shadow_scale, "sonic_shadow_scale")};
+    }
+    // NOTSA: the common shadow object submission through the existing late
+    // queue; the source draws it after the matrix stack unwinds.
+    void draw_shadow_late() {
+        if (!context.rendering)
+            missing("sonic_shadow_rendering");
+        auto &rendering = *context.rendering;
+        if (rendering.late_texture_list_not_ready())
+            return;
+        if (!context.players.gamma_assets)
+            missing("sonic_shadow_asset_owner");
+        const auto shadow_object = context.players.gamma_assets->shadow_object;
+        if (!shadow_object)
+            missing("sonic_shadow_object");
+        if (!context.model_environment)
+            missing("sonic_shadow_environment");
+        if (!context.scene)
+            missing("sonic_shadow_scene");
+        const auto model = context.scene->objects.object(*shadow_object).model;
+        const auto environment = *context.model_environment;
+        const auto *list = context.texture_state ? context.texture_state->common : nullptr;
+        auto draw_mesh = [&rendering, environment, model, list] {
+            if (list)
+                rendering.output().select_texture_list(*list);
+            object_draw::Context draw{rendering, environment};
+            object_draw::draw_model(draw, model);
+        };
+        const auto queued = rendering.queue_late_model(model, kLateShadowFlags, kShadowSortBias,
+                                                       std::move(draw_mesh));
+        if (!queued)
+            missing("sonic_shadow_model_queue");
+        if (queued.route != LateModelRoute::queued)
+            missing("sonic_late_model_immediate");
+    }
+    // NOTSA: DrawCharacterShadow's body, shared by CharacterShadow's service
+    // and SonicDisplay's paused branch.
+    void draw_shadow_blob(const shadow::Body &body, shadow::ShadowWork &work) {
+        if (!context.rendering)
+            missing("sonic_shadow_rendering");
+        auto &rendering = *context.rendering;
+        if (rendering.pending_logic_ticks() != 0)
+            return;
+        auto &arithmetic = fp();
+        const auto vertical = fidelity::ExactFloat(arithmetic, body.y) - kShadowDepthCull;
+        if (vertical.compare(work.bottom_y) != X87Comparison::less)
+            return;
+        const auto difference = fidelity::ExactFloat(arithmetic, body.y) - work.bottom_y;
+        auto gap = difference + 1.0f;
+        // FABS clears the sign without quieting a signaling NaN.
+        if (gap.is_negative())
+            gap = -gap;
+        const auto denominator = gap * kShadowFalloffPerUnit + 1.0f;
+        const auto scale =
+            (fidelity::ExactFloat(arithmetic, work.scale) / denominator).rounded();
+        // SetRegularTexture selects the common list. An unloaded list is an
+        // absent selection, as in the recovered Big shadow binding.
+        if (context.texture_state && context.texture_state->common)
+            rendering.output().select_texture_list(*context.texture_state->common);
+        if (!rendering.push_current_matrix())
+            missing("sonic_shadow_matrix_capacity");
+        const auto lifted =
+            (fidelity::ExactFloat(arithmetic, work.bottom_y) + kShadowGroundLift).rounded();
+        rendering.translate_current_matrix(body.x, lifted, body.z);
+        if (work.angle_z != 0)
+            rendering.rotate_current_z(static_cast<std::uint16_t>(work.angle_z));
+        if (work.angle_x != 0)
+            rendering.rotate_current_x(static_cast<std::uint16_t>(work.angle_x));
+        if (body.yaw != 0) {
+            // The source tests the full word, then negates the low 16 bits.
+            const auto angle = static_cast<std::uint16_t>(-static_cast<std::uint16_t>(body.yaw));
+            rendering.rotate_current_y(angle);
+        }
+        const auto flattened =
+            (fidelity::ExactFloat(arithmetic, scale) * kShadowVerticalSquash).rounded();
+        rendering.scale_current_matrix(scale, scale, flattened);
+        draw_shadow_late();
+        rendering.pop_current_matrix();
+    }
+    void draw_character_shadow(const Player &p) {
+        auto &state = physics(p);
+        auto work = shadow_work(state);
+        const auto view = player_initialization::bind_primary_view(object);
+        const shadow::Body body{view.position.x, view.position.y, view.position.z,
+                                view.rotation[1], view.player_index};
+        draw_shadow_blob(body, work);
+    }
+    // NOTSA: native boundary for CharacterShadow; the source seam is the shared
+    // owner's Services. The selection path has no loaded land table.
+    void apply_character_shadow(const Player &p) {
+        auto &state = physics(p);
+        auto work = shadow_work(state);
+        const auto view = player_initialization::bind_primary_view(object);
+        const shadow::Body body{view.position.x, view.position.y, view.position.z,
+                                view.rotation[1], view.player_index};
+        struct Product final : shadow::Services {
+            Binding &binding;
+            const shadow::Body &body;
+            shadow::ShadowWork &work;
+            Product(Binding &binding, const shadow::Body &body, shadow::ShadowWork &work)
+                : binding(binding), body(body), work(work) {}
+            // A loaded land table takes the unrecovered walk instead of
+            // inventing ground on the selection path.
+            shadow::LandCandidates list_land(const NinjaVector &, float) override {
+                if (binding.context.land_candidate_count > 0)
+                    missing("sonic_shadow_land_list");
+                return {};
+            }
+            fidelity::ExactFloat horizontal_distance(const NinjaVector &) override {
+                missing("sonic_shadow_distance");
+            }
+            shadow::ShadowHit get_zx_shadow(const NinjaVector &,
+                                            const shadow::LandCandidate &) override {
+                missing("sonic_shadow_water_polygon");
+            }
+            shadow::ShadowHit polygon_test(const NinjaVector &,
+                                           const shadow::LandCandidate &) override {
+                missing("sonic_shadow_polygon");
+            }
+            void splash() override { missing("sonic_shadow_splash"); }
+            void ripple(std::uint8_t, const NinjaVector &,
+                        const std::array<std::int32_t, 3> &) override {
+                missing("sonic_shadow_ripple");
+            }
+            void draw_shadow() override { binding.draw_shadow_blob(body, work); }
+        } services(*this, body, work);
+        shadow::update(body, work, services, fp());
+    }
+    // Source inline after CharacterShadow: clear hit_num, hit_cwp and the low
+    // collision flag bits for the frames that skip the collision list.
+    void clear_collision_hits() {
+        auto work = collision(Site::CommonTail);
+        work->other_number = -1;
+        work->other.reset();
+        work->flags &= kCollisionFlagKeep;
+    }
+    void enter_collision_list() {
+        if (!context.collision_entries)
+            missing("sonic_collision_entries");
+        const auto view = player_initialization::bind_primary_view(object);
+        auto work = collision(Site::CommonTail);
+        (void)collision_component::enter_list(
+            *context.collision_entries, work, view.status,
+            static_cast<std::int16_t>(stage(Site::CommonTail)));
+    }
+    // SET_COLLI_RANGE stores njScalor(playerwk spd) + player_parameter.height.
+    void set_collision_range(const Player &p) {
+        auto work = collision(Site::CommonTail);
+        auto &arithmetic = fp();
+        const auto &velocity = speed(p);
+        const auto length = fidelity::ExactFloat::retained(
+            arithmetic, fidelity::ExactFloat::vector_length_return(
+                            arithmetic, velocity.x, velocity.y, velocity.z));
+        const auto range =
+            (length + fidelity::ExactFloat(arithmetic,
+                                           parameters(p, Site::CommonTail).height))
+                .rounded();
+        work->range = range;
+    }
+    // NOTSA: native boundary for RunUnderwaterStuff; the shared product owner
+    // is native::run_underwater.
+    void run_underwater_tail(const Player &p) {
+        if (!captured)
+            missing("sonic_underwater_player");
+        if (!context.rendering)
+            missing("sonic_underwater_rendering");
+        const auto view = player_initialization::bind_primary_view(object);
+        native::run_underwater(context.players, *context.rendering, object, view,
+                               physics(p), captured);
     }
     void initialize_model(Site site) {
         if (!context.model)
@@ -1110,7 +1317,22 @@ struct Binding {
             missing("sonic_held_task");
         auto &free_byte = state.free_work_shift_byte;
         free_byte = static_cast<std::uint8_t>(free_byte << 1);
-        missing("sonic_character_shadow");
+        apply_character_shadow(p);
+        // The super-stand and one unidentified action word, plus the six ice
+        // modes, clear the hit state instead of entering the list.
+        const auto action = word(p, Word::CurrentAnimation, Site::CommonTail);
+        const auto current_mode = mode(Site::CommonTail);
+        const bool skip_collision =
+            action == kSuperStandAction || action == kUnidentifiedSkipAction ||
+            (current_mode >= static_cast<std::uint8_t>(Mode::IceWait) &&
+             current_mode <= static_cast<std::uint8_t>(Mode::IceClimb));
+        if (skip_collision) {
+            clear_collision_hits();
+        } else {
+            enter_collision_list();
+            set_collision_range(p);
+        }
+        run_underwater_tail(p);
     }
     void character_id(std::uint8_t value) { task().character_id = value; }
     void initialize(Site) {

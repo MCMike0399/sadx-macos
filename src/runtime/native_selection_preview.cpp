@@ -194,6 +194,7 @@ void TitleScene::exec_selection_sonic(TaskScheduler &scheduler, const TaskHandle
     context.game_mode = &scene.session_.bootstrap_.game_mode;
     context.display = display_selection_sonic;
     context.stage = &scene.session_.stage_;
+    context.collision_entries = &scene.session_.collision_entries_;
     sonic::bind_editor_state(context,
         {scene.session_.editor_status_, scene.session_.mission_editor_status_});
     context.alternate_model = &scene.session_.soft_reset_.metal_sonic;

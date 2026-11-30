@@ -56,6 +56,11 @@ struct Context {
     const TaskHandle &task;
     fidelity::Context &arithmetic;
     const std::int16_t *stage = nullptr;
+    // NOTSA: borrowed session collision-entry owner; never a per-callback copy.
+    collision_component::EntryState *collision_entries = nullptr;
+    // Source land-candidate count. Zero is the empty table; a positive count
+    // still takes the unrecovered shadow land walk.
+    std::int16_t land_candidate_count = 0;
     const std::uint8_t *alternate_model = nullptr;
     const player_initialization::ParameterTable *parameters = nullptr;
     const PlayerEventFlags *events = nullptr;
