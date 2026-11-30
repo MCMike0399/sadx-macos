@@ -197,7 +197,16 @@ void update(TaskScheduler &scheduler, const TaskHandle &task, Services &services
     // final wait increment follows it in the source.
     if (services.pending_logic_ticks() != 0)
         return;
-    throw Error(Boundary::Chain);
+    auto head = arena->reference(task->primary_work, kListOffset);
+    if (!head)
+        throw Error(Boundary::ListHead);
+    // The empty-list walk reaches the source wait increment. A non-empty list
+    // enters the inline node body, which scales the node velocity by an
+    // uninitialised caller stack slot (no store to that slot exists in the
+    // main callback) after the anchor transform; both remain a named stop.
+    if (head.work)
+        throw Error(Boundary::Chain);
+    work->wait = static_cast<std::uint16_t>(work->wait + 1);
 }
 
 void display(TaskScheduler &scheduler, const TaskHandle &task, Services &services) {

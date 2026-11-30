@@ -167,23 +167,20 @@ void groups_and_callbacks() {
     require(stopped, "unknown registration stops");
 }
 
-void first_update_sets_state_and_stops_at_chain() {
+void first_update_stores_state_and_walks_the_empty_chain() {
     Fixture fixture;
     fixture.initialize();
-    bool stopped = false;
-    try {
-        fixture.update();
-    } catch (const char_bubble::Error &error) {
-        require(error.boundary == char_bubble::Boundary::Chain, "chain boundary");
-        stopped = true;
-    }
-    require(stopped, "chain stop");
+    fixture.update();
     const auto work = fixture.work();
-    require(work->state == 1 && work->wait == 40 && work->variant == 0, "first update stores");
+    require(work->state == 1 && work->variant == 0, "first update stores");
+    // The start trigger stores 40, then the completed empty-list chain reaches
+    // the source wait increment at 0x4a29e3.
+    require(work->wait == 41, "first update wait after chain increment");
     require(fixture.services.random_calls == 0, "no roll before the spawn state");
     require(fixture.services.blends.size() == 2, "blend count");
     require(fixture.services.blends[0] == std::make_pair(0U, 8U), "blend 0/8");
     require(fixture.services.blends[1] == std::make_pair(1U, 10U), "blend 1/10");
+    require(fixture.services.sprites.empty(), "empty chain draws nothing");
 }
 
 void missed_ticks_returns_after_display() {
@@ -206,15 +203,10 @@ void wait_counts_before_the_chain_update() {
     require(work->wait == 4, "wait decrement");
     work->wait = 0;
     fixture.services.ticks = 0;
-    bool stopped = false;
-    try {
-        fixture.update();
-    } catch (const char_bubble::Error &error) {
-        require(error.boundary == char_bubble::Boundary::Chain, "zero wait chain");
-        stopped = true;
-    }
-    require(stopped, "zero wait stop");
-    require(work->state == 0 && work->wait == 0xffff, "zero wait wraps before the increment");
+    fixture.update();
+    // The zero wait decrements to 0xffff, clears the state, then the chain
+    // walk reaches the source increment and wraps back to zero.
+    require(work->state == 0 && work->wait == 0, "zero wait wraps before the increment");
 }
 
 void absent_player_frees_the_task() {
@@ -256,22 +248,22 @@ void rolling_spawn_paths_and_the_water_gate() {
     // Variant zero rolls at 0.1: random 3276 is below, 3277 is above.
     require(std::get<0>(run(0, 0, 3276, spawn_gate, 1)) == char_bubble::Boundary::Spawn,
             "variant zero roll below threshold");
-    require(std::get<0>(run(0, 0, 3277, spawn_gate, 1)) == char_bubble::Boundary::Chain,
+    require(!std::get<0>(run(0, 0, 3277, spawn_gate, 1)),
             "variant zero roll above threshold");
-    require(std::get<0>(run(0, 0, 3276, 0, 1)) == char_bubble::Boundary::Chain,
+    require(!std::get<0>(run(0, 0, 3276, 0, 1)),
             "dry player rejects the bubble node");
     // Variant two rolls at 0.4 for Sonic: 13107 is below, 13108 is above.
     require(std::get<0>(run(0, 39, 13107, spawn_gate, 0)) == char_bubble::Boundary::Spawn,
             "variant two roll below threshold");
-    require(std::get<0>(run(0, 39, 13108, spawn_gate, 0)) == char_bubble::Boundary::Chain,
+    require(!std::get<0>(run(0, 39, 13108, spawn_gate, 0)),
             "variant two roll above threshold");
     // Amy's group four row is the source 0.3 variant: 9830 is below, 9831 above.
     require(std::get<0>(run(5, 39, 9830, spawn_gate, 0)) == char_bubble::Boundary::Spawn,
             "Amy variant two roll below 0.3");
-    require(std::get<0>(run(5, 39, 9831, spawn_gate, 0)) == char_bubble::Boundary::Chain,
+    require(!std::get<0>(run(5, 39, 9831, spawn_gate, 0)),
             "Amy variant two roll above 0.3");
     // 12000 is above Amy's 0.3 but below Sonic's 0.4.
-    require(std::get<0>(run(5, 39, 12000, spawn_gate, 0)) == char_bubble::Boundary::Chain,
+    require(!std::get<0>(run(5, 39, 12000, spawn_gate, 0)),
             "Amy does not roll at 0.4");
     require(std::get<0>(run(0, 39, 12000, spawn_gate, 0)) == char_bubble::Boundary::Spawn,
             "Sonic still rolls at 0.4");
@@ -280,6 +272,25 @@ void rolling_spawn_paths_and_the_water_gate() {
     require(std::get<0>(run(0, 39, 0, spawn_gate, 1)) == char_bubble::Boundary::Spawn,
             "variant one unconditional spawn");
     require(std::get<2>(run(0, 39, 0, spawn_gate, 1)) == 1, "variant one stores");
+}
+
+void nonempty_chain_stops_at_the_node_body() {
+    Fixture fixture;
+    fixture.initialize();
+    fixture.add_node(0.5F, 2.0F, -123);
+    fixture.link_nodes();
+    fixture.work()->state = 1;
+    fixture.work()->wait = 5;
+    bool stopped = false;
+    try {
+        fixture.update();
+    } catch (const char_bubble::Error &error) {
+        require(error.boundary == char_bubble::Boundary::Chain, "node body boundary");
+        stopped = true;
+    }
+    require(stopped, "nonempty chain node body is an explicit boundary");
+    require(fixture.services.sprites.size() == 1, "display still walks the node");
+    require(fixture.work()->wait == 4, "node body stops before the chain increment");
 }
 
 void display_and_cleanup_boundaries() {
@@ -348,12 +359,13 @@ int main(int argc, char **argv) {
                 "table asset size");
         imported_table_matches_source(bytes);
         groups_and_callbacks();
-        first_update_sets_state_and_stops_at_chain();
+        first_update_stores_state_and_walks_the_empty_chain();
         missed_ticks_returns_after_display();
         wait_counts_before_the_chain_update();
         absent_player_frees_the_task();
         absent_group_frees_before_the_secondary_mode_read();
         rolling_spawn_paths_and_the_water_gate();
+        nonempty_chain_stops_at_the_node_body();
         display_and_cleanup_boundaries();
         thin_arithmetic_boundaries();
     } catch (const char_bubble::Error &error) {
