@@ -1,12 +1,15 @@
 {
-  "accounted_open_entries": 1842,
-  "accounted_scope": 4620,
+  "accounted_open_entries": 2057,
+  "accounted_scope": 4984,
   "base_commit": "f6c4e538af463a2eaf4c1fe961f04e8443d51878",
   "baseline_removed_paths": [
     "src/player/player_animation_decode.cpp",
-    "src/player/sonic_animation_operations.hpp"
+    "src/player/player_auxiliary_effect.cpp",
+    "src/player/player_auxiliary_effect.hpp",
+    "src/player/sonic_animation_operations.hpp",
+    "tests/unit/player_auxiliary_effect.cpp"
   ],
-  "boundary_entries": 2674,
+  "boundary_entries": 2823,
   "checks_not_run": [
     "builds",
     "gate",
@@ -16,90 +19,90 @@
     "providers"
   ],
   "coverage": "exact tracked path equality; no semantic completeness or behavior verdict",
-  "current_open_entries": 1840,
-  "current_tracked_denominator": 4618,
+  "current_open_entries": 2052,
+  "current_tracked_denominator": 4979,
   "dispositions": {
     "already_conforming": 104,
     "needs_migration": 22,
-    "open_review": 1811,
+    "open_review": 2023,
     "reference_infrastructure": 7
   },
-  "historical_baseline_members": 2,
-  "historical_open_debt": 2,
-  "historical_retained_scope": 2,
+  "historical_baseline_members": 5,
+  "historical_open_debt": 5,
+  "historical_retained_scope": 5,
   "lineage_receipt": {
-    "freeze_commit": "38b531e556ed9191e23aecf193a75e0a049bfb9b",
+    "freeze_commit": "8d964470b658f1620a63e15aef5abf8add5a387a",
     "path": "docs/refactor-inventory/source-lineage-receipt.json",
     "policy": {
       "path": "docs/refactor-inventory/source-lineage-ledger.json",
-      "sha256": "7e3fdf30c953ef21356c71c279e2fad0311883f287db888ece1475fb735f176f"
+      "sha256": "0272580361325ef59f40db72b3fbfea16df86c1b2336469e5a7b8cb2fc761399"
     },
-    "sha256": "f936f8d2f107023cc4db47cdc97c9a434cdb8a1fbf31053415c62974c4de6663"
+    "sha256": "0d7eed5752e2804d907878f4eaec7e2973db9b2452c9f2affc17d2554faf4daf"
   },
   "lineage_shards": [
     {
       "path": "lineage-001.jsonl",
-      "records": 2,
-      "sha256": "7b0d95acd547b356a3f7e0becc7aa0d39400c6eb0dd4083c8d6d4bc6646572ef"
+      "records": 5,
+      "sha256": "5672002256b918e49bf290cee4f908762cebf6138db4a83c5d19f765013f5288"
     }
   ],
-  "maintained_and_script_entries": 1944,
+  "maintained_and_script_entries": 2156,
   "module_dispositions": {
     "already_conforming": 60,
     "needs_migration": 6,
-    "open_review": 1191
+    "open_review": 1327
   },
   "module_shards": [
     {
       "path": "modules.jsonl",
-      "records": 631,
-      "sha256": "f6ece1ea2a6d907a0bdfc27769421ed813e8194eaff73d2cb5898382b3cd7673"
+      "records": 589,
+      "sha256": "8de70b5a09aab5ce3f30b0a34d0298773d8a7d647c1000ca6f597b09f60dbfff"
     },
     {
       "path": "modules-002.jsonl",
-      "records": 626,
-      "sha256": "6708c687709da8a163e4acd2f58bf747fed2cd3b10dc46885d6d5848794f8dbd"
+      "records": 804,
+      "sha256": "ca4f82b9a268bd2767607f464545fe59013ccba0dc4265954f47371ec9320d2d"
     }
   ],
-  "modules": 1257,
-  "native_translation_units_listed": 164,
-  "native_translation_units_not_listed": 179,
-  "other_stub_mentions": 11,
+  "modules": 1393,
+  "native_translation_units_listed": 208,
+  "native_translation_units_not_listed": 184,
+  "other_stub_mentions": 12,
   "production_recipe_membership": {
     "native_platform_object": 10,
-    "native_source_list": 164,
-    "native_source_wildcard": 32,
-    "not_a_production_translation_unit": 376,
-    "not_in_observed_production_recipes": 136,
+    "native_source_list": 208,
+    "native_source_wildcard": 43,
+    "not_a_production_translation_unit": 419,
+    "not_in_observed_production_recipes": 130,
     "production_entrypoint": 1
   },
   "reviewed_stub_bindings": 2,
   "roots": {
-    "reference": 2635,
-    "src": 719,
-    "tests": 676,
-    "third_party": 155,
-    "tools": 433
+    "reference": 2803,
+    "src": 811,
+    "tests": 732,
+    "third_party": 156,
+    "tools": 477
   },
   "schema_version": 3,
-  "stub_annotations": 101,
+  "stub_annotations": 184,
   "systems": {
-    "asset-boundaries": 23,
+    "asset-boundaries": 31,
     "game-flow-ui": 109,
     "input-frame-profile": 35,
-    "native-composition": 39,
-    "numeric-foundations": 35,
-    "platform-app": 62,
-    "player-animation-actors": 46,
-    "player-common": 112,
+    "native-composition": 59,
+    "numeric-foundations": 37,
+    "platform-app": 66,
+    "player-animation-actors": 68,
+    "player-common": 130,
     "reference-runtime": 61,
-    "render-math-device": 73,
-    "render-queue-draw": 42,
+    "render-math-device": 89,
+    "render-queue-draw": 44,
     "save-profile": 26,
     "sound-movie": 27,
     "task-ownership": 6,
     "texture-lifetime": 23,
-    "tooling-judges": 1225
+    "tooling-judges": 1345
   },
-  "tracked_scope": 4618
+  "tracked_scope": 4979
 }
