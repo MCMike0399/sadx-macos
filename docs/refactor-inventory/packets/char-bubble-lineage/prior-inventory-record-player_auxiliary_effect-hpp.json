@@ -1,0 +1,127 @@
+{
+  "acceptance": [
+    "docs/PROMPT-complete-refactor.md#4-completion-criteria",
+    "docs/STYLE.md#12-review-checklist-author-and-independent-reviewer",
+    "docs/GOAL.md#7-the-loop-for-one-step",
+    "docs/TESTING.md",
+    "tools/gate/check_provenance.py",
+    "tools/gate/check_global_owners.py",
+    "tools/gate/check_layers.py",
+    "tools/gate/check_native_closure.py"
+  ],
+  "accepted_judges": [],
+  "canonical_ownership": {
+    "annotated_globals": [],
+    "declaration_candidates": [
+      {
+        "line": 10,
+        "name": "PlayerAuxiliaryEffectAssetTable",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 15,
+        "name": "PlayerAuxiliaryEffectSelection",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 16,
+        "name": "PlayerAuxiliaryEffectTaskWork",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 22,
+        "name": "PlayerAuxiliaryEffectFailure",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 31,
+        "name": "PlayerAuxiliaryEffectSprite",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 39,
+        "name": "PlayerAuxiliaryEffectResult",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 51,
+        "name": "PlayerAuxiliaryEffectDiagnostic",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 53,
+        "name": "PlayerAuxiliaryEffectExternalResult",
+        "status": "type_candidate_not_verified_owner"
+      },
+      {
+        "line": 59,
+        "name": "PlayerAuxiliaryEffectRuntime",
+        "status": "type_candidate_not_verified_owner"
+      }
+    ],
+    "resolved": [],
+    "reviewed_notes": [],
+    "status": "open_review"
+  },
+  "consumer_status": "static_candidates_only_dynamic_and_link_consumers_open",
+  "consumers": [
+    {
+      "kind": "quoted_include",
+      "line": 1,
+      "path": "src/player/player_auxiliary_effect.cpp"
+    },
+    {
+      "kind": "quoted_include",
+      "line": 1,
+      "path": "tests/probes/native_player_auxiliary_effect_probe.cpp"
+    },
+    {
+      "kind": "quoted_include",
+      "line": 1,
+      "path": "tests/unit/player_auxiliary_effect.cpp"
+    },
+    {
+      "kind": "literal_path",
+      "line": 95,
+      "path": "tools/oracles/verify_original_player_auxiliary_effect.py"
+    }
+  ],
+  "destination": "src/player common geometry/contact/physics/input; reference marshals existing judges",
+  "disposition": "open_review",
+  "evidence": [],
+  "judge_candidates": [
+    "reference/oracle-reports/player_auxiliary_effect.json",
+    "tests/probes/native_player_auxiliary_effect_probe.cpp",
+    "tests/unit/player_auxiliary_effect.cpp",
+    "tools/oracles/verify_original_player_auxiliary_effect.py"
+  ],
+  "judge_status": "candidate_links_only_coverage_and_case_verdict_review_open",
+  "module": "src/player/player_auxiliary_effect",
+  "native_build": "not_a_translation_unit_in_native_list",
+  "native_build_evidence": [
+    "native-sources.txt",
+    "Makefile:40",
+    "Makefile:42",
+    "Makefile:112"
+  ],
+  "path": "src/player/player_auxiliary_effect.hpp",
+  "present_at_base": true,
+  "production_recipe_membership": "not_a_production_translation_unit",
+  "provenance": [],
+  "reason": "Not semantically reviewed; path, include and declaration indexing only.",
+  "resolved_consumers": [],
+  "review_status": "open_review",
+  "role": "product_or_development_source",
+  "semantic_review": {
+    "accepted_judges": [],
+    "limits": [],
+    "resolved_consumers": [],
+    "resolved_owners": [],
+    "semantic_justification": [],
+    "source_sha256": null,
+    "status": "closure_open"
+  },
+  "sha256": "0e3a39d8824df0136473d19ded637c2173401373eba8570d7f80df79535e09af",
+  "source_kind": "source",
+  "system": "player-common"
+}

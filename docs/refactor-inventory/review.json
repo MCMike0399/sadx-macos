@@ -16109,8 +16109,8 @@
   "src/engine/task.hpp": {
    "disposition": "already_conforming",
    "reason": "Exact complete rewritten member has independent Standards and Spec acceptance within its shared ownership purpose; this is coding conformance, not original-game fidelity or integration acceptance.",
-   "reviewed_source_sha256": "3aa7e066178e5bc901d01bab6cc52881f3610fbb98a58558497dc442520aa726",
-   "read_lines": 411,
+   "reviewed_source_sha256": "bf25f9a4b311c1395f6c6dbbc166ccae44cbab41343e2a71d23d00ba13c5c8cb",
+   "read_lines": 408,
    "semantic_justification": "One shared native scheduler retains allocation/publication, callback-visible lazy resource reads, execution context, graph validation, saved-next generation resolution, partial cleanup and outermost-walker deferred reclamation. Recovered policy remains in engine; reference facts, PC translation and pointer encoding are separate adapters. The existing saved-link guard is retained, including its explicitly failing source case207.",
    "resolved_owners": [
     "TaskScheduler owns storage, graph links, reusable slots, pool reservation, callback contexts and the live current-function/cooperative-thread context. Task handles retain resources while graph links remain nonowning; generation-aware snapshots and outermost WalkGuard govern reclamation.",
@@ -16127,6 +16127,7 @@
     "Final independent review cb82abb accepts all produced reserved native contracts unchanged, including inherited sourceFAIL207. Both original exit1 receipts and seven exclusions remain unchanged."
    ],
    "classification_limits": [
+    "Lineage rebind 2026-11-30: the CharBubble unification removed Task::auxiliary_effect_work and TaskGraphNode::auxiliary_effect_work and the two graph copy lines; the retired type is replaced by char_bubble::Work. This rebind covers only that field removal and inherits no new fidelity claim.",
     "Current exact Source72 is merged and has independent complete-member code-conformance and bounded preservation acceptance. Actual Main consumer/oracle/source-only/journey/gate qualification remains pending; this is not an original-fidelity pass.",
     "Original reserved deletion remains FAIL at case207: one produced normally returned source projection differs in eleven words from immutable old. Candidate case207 is full-byte identical to old; all 563 produced native records now preserve every immutable-old ABI byte, including this exact source discrepancy. Final independent preservation accounting review and integration remain pending. No exclusion or source fix is introduced.",
     "Default collision retains strict exit2 and 6,462 FP partial identities; startup original return remains unobserved and auxiliary full-emulator claim remains false.",
@@ -16137,7 +16138,7 @@
     {
      "path": "src/engine/task.hpp",
      "line": 1,
-     "sha256": "3aa7e066178e5bc901d01bab6cc52881f3610fbb98a58558497dc442520aa726"
+     "sha256": "bf25f9a4b311c1395f6c6dbbc166ccae44cbab41343e2a71d23d00ba13c5c8cb"
     },
     {
      "path": "docs/refactor-inventory/packets/task-ownership-source/STANDARDS-RECHECK.md",
@@ -16178,8 +16179,8 @@
   "src/engine/task.cpp": {
    "disposition": "already_conforming",
    "reason": "Exact complete rewritten member has independent Standards and Spec acceptance within its shared ownership purpose; this is coding conformance, not original-game fidelity or integration acceptance.",
-   "reviewed_source_sha256": "d7360e20a0f310242af513852b819ae210621b748ffade06ad7b075f2a527675",
-   "read_lines": 1270,
+   "reviewed_source_sha256": "fb98530951480fc2a6d30c17e49f194c57b65e9c041bf85f8f82ca48b426f058",
+   "read_lines": 1268,
    "semantic_justification": "One shared native scheduler retains allocation/publication, callback-visible lazy resource reads, execution context, graph validation, saved-next generation resolution, partial cleanup and outermost-walker deferred reclamation. Recovered policy remains in engine; reference facts, PC translation and pointer encoding are separate adapters. The existing saved-link guard is retained, including its explicitly failing source case207.",
    "resolved_owners": [
     "TaskScheduler owns storage, graph links, reusable slots, pool reservation, callback contexts and the live current-function/cooperative-thread context. Task handles retain resources while graph links remain nonowning; generation-aware snapshots and outermost WalkGuard govern reclamation.",
@@ -16196,6 +16197,7 @@
     "Final independent review cb82abb accepts all produced reserved native contracts unchanged, including inherited sourceFAIL207. Both original exit1 receipts and seven exclusions remain unchanged."
    ],
    "classification_limits": [
+    "Lineage rebind 2026-11-30: the CharBubble unification removed Task::auxiliary_effect_work and TaskGraphNode::auxiliary_effect_work and the two graph copy lines; the retired type is replaced by char_bubble::Work. This rebind covers only that field removal and inherits no new fidelity claim.",
     "Current exact Source72 is merged and has independent complete-member code-conformance and bounded preservation acceptance. Actual Main consumer/oracle/source-only/journey/gate qualification remains pending; this is not an original-fidelity pass.",
     "Original reserved deletion remains FAIL at case207: one produced normally returned source projection differs in eleven words from immutable old. Candidate case207 is full-byte identical to old; all 563 produced native records now preserve every immutable-old ABI byte, including this exact source discrepancy. Final independent preservation accounting review and integration remain pending. No exclusion or source fix is introduced.",
     "Default collision retains strict exit2 and 6,462 FP partial identities; startup original return remains unobserved and auxiliary full-emulator claim remains false.",
@@ -16206,7 +16208,7 @@
     {
      "path": "src/engine/task.cpp",
      "line": 1,
-     "sha256": "d7360e20a0f310242af513852b819ae210621b748ffade06ad7b075f2a527675"
+     "sha256": "fb98530951480fc2a6d30c17e49f194c57b65e9c041bf85f8f82ca48b426f058"
     },
     {
      "path": "docs/refactor-inventory/packets/task-ownership-source/STANDARDS-RECHECK.md",
@@ -30289,8 +30291,8 @@
    "disposition": "already_conforming",
    "reason": "Both complete members form the independently reviewed canonical owner and shared algorithm; reference transport is separated without relocating recovered policy.",
    "reviewed_members": {
-    "src/engine/task.hpp": "3aa7e066178e5bc901d01bab6cc52881f3610fbb98a58558497dc442520aa726",
-    "src/engine/task.cpp": "d7360e20a0f310242af513852b819ae210621b748ffade06ad7b075f2a527675"
+    "src/engine/task.hpp": "bf25f9a4b311c1395f6c6dbbc166ccae44cbab41343e2a71d23d00ba13c5c8cb",
+    "src/engine/task.cpp": "fb98530951480fc2a6d30c17e49f194c57b65e9c041bf85f8f82ca48b426f058"
    },
    "semantic_justification": "One shared native scheduler retains allocation/publication, callback-visible lazy resource reads, execution context, graph validation, saved-next generation resolution, partial cleanup and outermost-walker deferred reclamation. Recovered policy remains in engine; reference facts, PC translation and pointer encoding are separate adapters. The existing saved-link guard is retained, including its explicitly failing source case207.",
    "resolved_owners": [
@@ -30308,6 +30310,7 @@
     "Final independent review cb82abb accepts all produced reserved native contracts unchanged, including inherited sourceFAIL207. Both original exit1 receipts and seven exclusions remain unchanged."
    ],
    "classification_limits": [
+    "Lineage rebind 2026-11-30: both member bodies lost only the retired auxiliary_effect_work field and its graph transfer; the rest of the whole-module review stands unchanged.",
     "Current exact Source72 is merged and has independent complete-member code-conformance and bounded preservation acceptance. Actual Main consumer/oracle/source-only/journey/gate qualification remains pending; this is not an original-fidelity pass.",
     "Original reserved deletion remains FAIL at case207: one produced normally returned source projection differs in eleven words from immutable old. Candidate case207 is full-byte identical to old; all 563 produced native records now preserve every immutable-old ABI byte, including this exact source discrepancy. Final independent preservation accounting review and integration remain pending. No exclusion or source fix is introduced.",
     "Default collision retains strict exit2 and 6,462 FP partial identities; startup original return remains unobserved and auxiliary full-emulator claim remains false.",
@@ -30325,12 +30328,12 @@
     {
      "path": "src/engine/task.hpp",
      "line": 1,
-     "sha256": "3aa7e066178e5bc901d01bab6cc52881f3610fbb98a58558497dc442520aa726"
+     "sha256": "bf25f9a4b311c1395f6c6dbbc166ccae44cbab41343e2a71d23d00ba13c5c8cb"
     },
     {
      "path": "src/engine/task.cpp",
      "line": 1,
-     "sha256": "d7360e20a0f310242af513852b819ae210621b748ffade06ad7b075f2a527675"
+     "sha256": "fb98530951480fc2a6d30c17e49f194c57b65e9c041bf85f8f82ca48b426f058"
     },
     {
      "path": "docs/refactor-inventory/packets/task-ownership-source/STANDARDS-RECHECK.md",

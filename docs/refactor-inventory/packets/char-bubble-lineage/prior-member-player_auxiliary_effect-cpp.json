@@ -1,0 +1,18 @@
+{
+  "historical_path": "src/player/player_auxiliary_effect.cpp",
+  "source_sha256": "14ac88c81aef6da81cbc1444e92e1366e67fed54a7775d3cef0315825671b5ec",
+  "member": {
+    "module": "src/player/player_auxiliary_effect",
+    "prior_disposition": "open_review",
+    "remaining_debt": [
+      "Not semantically reviewed; path, include and declaration indexing only.",
+      "The retired implementation was never semantically reviewed; the CharBubble replacement body carries only a partial oracle summary and inherits no conformance or consumer closure."
+    ],
+    "observed_counts": {
+      "source_lines": 181,
+      "declaration_candidates": 0,
+      "consumers": 1,
+      "judge_candidates": 4
+    }
+  }
+}

@@ -1,0 +1,1592 @@
+{
+ "source_sha256": "6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74",
+ "native_library_sha256": "2d7fa91ac6ad667d200e9026cb8f2c4472bdb441187058180c91f905afd36ddd",
+ "table_sha256": "c852bb548014ed621db8fc5c1cbb2abfcee449e0172801438f32526a5ba32201",
+ "case_blob": {
+  "path": "build/oracles/player_auxiliary_effect.cases.bin",
+  "sha256": "1c7d679bad701f238afe77d9b913359bbb432de51410a567083635238ece09f7",
+  "cases": 43,
+  "record": "16 LE uint32 words"
+ },
+ "source_functions": {
+  "0x4a2b60": {
+   "size": 9,
+   "sha256": "c2b4f07706f7d480f744c6bca581b41d997e891fee44743e207ec6ad8d8a1604"
+  },
+  "0x4a2ae0": {
+   "size": 123,
+   "sha256": "228dcd2b5c9a555a8b6a991946aa9bfeab51d876854d73c109d2a983274b5a71"
+  },
+  "0x441970": {
+   "size": 26,
+   "sha256": "7d7deb96de759098d44aeeb18fe6e205463a31d6d9c7970734a62560039e8ea4"
+  },
+  "0x4144e0": {
+   "size": 8,
+   "sha256": "59d4c6719d198fa7a265fd96993d62ea4f31baf2a95dcf62f77941f970da84d6"
+  },
+  "0x4f88a0": {
+   "size": 3,
+   "sha256": "4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e"
+  },
+  "0x4a0720": {
+   "size": 62,
+   "sha256": "9468c8bdc8d10c8c50c978267bd272420dadd72f39180cf6022b04b9c8510c19"
+  },
+  "0x4a2570": {
+   "size": 1170,
+   "sha256": "f8b42b589b68614a2a76f78f17f69208565fcd3987960276187d6c396d1414d6"
+  },
+  "0x644340": {
+   "size": 127,
+   "sha256": "5d9597d3df45db01a3f221616452053d917b58a8cce4aad61f07da16cc2c16d0"
+  }
+ },
+ "native_sources": {
+  "src/player/char_bubble.cpp": "79443a675870c84f055bd6dc763795030f1976f01e36de3ca06510d94a3b061c",
+  "src/player/char_bubble.hpp": "e770c99b1350361d4686c08c5f173ce551ed963b1f3ae476bf867b40bca7bee5",
+  "src/player/char_bubble_table.cpp": "8f4cd5fdb876b68b783956cf69146e501448f82c8e64e5b9a7676956bccb4a14",
+  "src/player/char_bubble_table.hpp": "8dad30b77c6c40f1d0f1a10b8ce7f546020a6165aa1a5682c271c7fd27a3f358",
+  "src/engine/task.cpp": "fb98530951480fc2a6d30c17e49f194c57b65e9c041bf85f8f82ca48b426f058",
+  "src/guest/task_reference.hpp": "5e882c231ba86240d0713586f2bb7f8c042fa750af51398b0dca2cb4e19115f8",
+  "src/engine/task_work.hpp": "a8dea63eb5176a0955b085dcc0248b9aba78665663912eba44e759052d682687",
+  "src/player/player_task.hpp": "00c04da45b7641f1d1421eab366e173e742449ae828b883d2617f422c01d7ebd",
+  "src/player/player_task.cpp": "f702fad3c4b8f605ac1cdb490d719718a9550faea94d1ac86c3929a321d30bd3",
+  "src/engine/task.hpp": "bf25f9a4b311c1395f6c6dbbc166ccae44cbab41343e2a71d23d00ba13c5c8cb",
+  "src/engine/task_work.cpp": "7513b41eec91d55f24c6058c0904fc620be61c254cb493f938ad380e0be4a56c",
+  "src/player/player_startup.cpp": "36aa99265a1fa5a126629fbe23aa0d82d3deb7eb34f2b44adcfbe6f18e768f29",
+  "tests/probes/native_player_auxiliary_effect_probe.cpp": "a1b5a6e91c44addd4743932abf2b912172d22f248aa3e73510059117aae379d1",
+  "tools/oracles/verify_original_player_auxiliary_effect.py": "7b02ebca06a0d191ebae7be9b6e0dd3d8c2df7ae567046d1864d97c996be15a5"
+ },
+ "profiles": [
+  {
+   "cw": "0x7f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0x47f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0x87f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0xc7f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0x27f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0x67f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0xa7f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0xe7f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0x37f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  },
+  {
+   "cw": "0x77f",
+   "cases": 43,
+   "state_mismatches": 0,
+   "boundary_mismatches": 0,
+   "callback_mismatches": 0,
+   "control_mismatches": 0,
+   "flag_mismatches": 5,
+   "examples": [
+    {
+     "case": 38,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 39,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 40,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 41,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    },
+    {
+     "case": 42,
+     "name": "source ftol nonfinite/subnormal index",
+     "fields": [
+      "flag"
+     ],
+     "native": [
+      0,
+      4859527,
+      0,
+      0,
+      4860768,
+      0,
+      0,
+      537083968,
+      2,
+      2
+     ],
+     "source_boundary": "0x4a2687",
+     "source_callbacks": [
+      "0x4a2b60",
+      "0x0",
+      "0x0"
+     ],
+     "source_flags": "0x0",
+     "first_byte_offsets": []
+    }
+   ]
+  }
+ ],
+ "limits": [
+  "Exact initializers/getters/destructor and update prefix; no source callee overlays",
+  "Unlifted update calls and unknown facts stop before the required source instruction; no full update/renderer or playable-game claim",
+  "Heap/task initialization starts after unlifted acquisition, as explicit fixture",
+  "Task pool payload excluded from arena byte comparison because native graph owns it; live callback identities compared separately, pool semantics have separate instruction oracle",
+  "Shadow source pointer bytes in probe snapshot encode the authoritative owned table selection; production never casts them",
+  "All FP status differences retained; Unicorn FLD SNaN conversion is not the hardware specification",
+  "No original Windows hardware or initialized mods runtime observed"
+ ],
+ "supported_state_boundaries_callbacks_control_match": true,
+ "strict_emulator_match": false,
+ "tracked_summary": {
+  "full_sha256": "79361dd9010e7fb3c195801d0fea9c8900eee179c15592eb23191e71f2e4b7b3",
+  "full_bytes": 47331,
+  "lists_cut_to": 10,
+  "cut_lists": {
+   "profiles": 12,
+   "profiles[0].examples[0].native": 16,
+   "profiles[0].examples[1].native": 16,
+   "profiles[0].examples[2].native": 16,
+   "profiles[0].examples[3].native": 16,
+   "profiles[0].examples[4].native": 16,
+   "profiles[1].examples[0].native": 16,
+   "profiles[1].examples[1].native": 16,
+   "profiles[1].examples[2].native": 16,
+   "profiles[1].examples[3].native": 16,
+   "profiles[1].examples[4].native": 16,
+   "profiles[2].examples[0].native": 16,
+   "profiles[2].examples[1].native": 16,
+   "profiles[2].examples[2].native": 16,
+   "profiles[2].examples[3].native": 16,
+   "profiles[2].examples[4].native": 16,
+   "profiles[3].examples[0].native": 16,
+   "profiles[3].examples[1].native": 16,
+   "profiles[3].examples[2].native": 16,
+   "profiles[3].examples[3].native": 16,
+   "profiles[3].examples[4].native": 16,
+   "profiles[4].examples[0].native": 16,
+   "profiles[4].examples[1].native": 16,
+   "profiles[4].examples[2].native": 16,
+   "profiles[4].examples[3].native": 16,
+   "profiles[4].examples[4].native": 16,
+   "profiles[5].examples[0].native": 16,
+   "profiles[5].examples[1].native": 16,
+   "profiles[5].examples[2].native": 16,
+   "profiles[5].examples[3].native": 16,
+   "profiles[5].examples[4].native": 16,
+   "profiles[6].examples[0].native": 16,
+   "profiles[6].examples[1].native": 16,
+   "profiles[6].examples[2].native": 16,
+   "profiles[6].examples[3].native": 16,
+   "profiles[6].examples[4].native": 16,
+   "profiles[7].examples[0].native": 16,
+   "profiles[7].examples[1].native": 16,
+   "profiles[7].examples[2].native": 16,
+   "profiles[7].examples[3].native": 16,
+   "profiles[7].examples[4].native": 16,
+   "profiles[8].examples[0].native": 16,
+   "profiles[8].examples[1].native": 16,
+   "profiles[8].examples[2].native": 16,
+   "profiles[8].examples[3].native": 16,
+   "profiles[8].examples[4].native": 16,
+   "profiles[9].examples[0].native": 16,
+   "profiles[9].examples[1].native": 16,
+   "profiles[9].examples[2].native": 16,
+   "profiles[9].examples[3].native": 16,
+   "profiles[9].examples[4].native": 16
+  }
+ }
+}

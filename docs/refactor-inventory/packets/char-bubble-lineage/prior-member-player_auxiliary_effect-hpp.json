@@ -1,0 +1,18 @@
+{
+  "historical_path": "src/player/player_auxiliary_effect.hpp",
+  "source_sha256": "0e3a39d8824df0136473d19ded637c2173401373eba8570d7f80df79535e09af",
+  "member": {
+    "module": "src/player/player_auxiliary_effect",
+    "prior_disposition": "open_review",
+    "remaining_debt": [
+      "Not semantically reviewed; path, include and declaration indexing only.",
+      "The retired header was never semantically reviewed; the CharBubble replacement header and typed table own the scope but inherit no review, conformance or consumer closure."
+    ],
+    "observed_counts": {
+      "source_lines": 80,
+      "declaration_candidates": 9,
+      "consumers": 4,
+      "judge_candidates": 4
+    }
+  }
+}
