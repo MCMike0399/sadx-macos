@@ -226,15 +226,26 @@ class Validator {
         array_reference(id, value.points, ResourceKind::Vectors, value.vertex_count, true);
         array_reference(id, value.normals, ResourceKind::Vectors, value.vertex_count);
         array_reference(id, value.meshsets, ResourceKind::Meshsets, value.mesh_count, true);
-        array_reference(id, value.materials, ResourceKind::Materials, value.material_count, true);
+        // The source renderer never tests nbMat: it masks each meshset's material
+        // id and indexes the material list directly. A model that declares zero
+        // materials may still reference the shared list its meshes name, so
+        // bound the ids by the imported list's length.
+        if (value.material_count) {
+            array_reference(id, value.materials, ResourceKind::Materials, value.material_count,
+                            true);
+        } else {
+            reference(id, value.materials, ResourceKind::Materials);
+        }
         if (integer(pack_.record(id).payload, 40)) {
             invalid("model contains an unsupported runtime buffer");
         }
         if (value.meshsets) {
             const auto& meshes = pack_.record(value.meshsets).payload;
+            const auto material_entries =
+                value.materials ? integer(pack_.record(value.materials).payload, 0) : 0;
             for (std::uint32_t index = 0; index < value.mesh_count; ++index) {
                 const auto offset = 4 + index * 28;
-                if ((word(meshes, offset) & 16383) >= value.material_count) {
+                if ((word(meshes, offset) & 16383) >= material_entries) {
                     invalid("mesh material index is outside model");
                 }
                 mesh_corners(id, meshes, offset, value.vertex_count);

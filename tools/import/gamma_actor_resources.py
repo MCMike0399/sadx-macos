@@ -16,9 +16,9 @@ from sonic_actor_resources import (PEImage, SOURCE_SHA, SOURCE_SHA256, atomic_js
                                    build_sonic_actor_resources, bss, digest, export)
 from gamma_declarations import WELD, fold, recipes
 
-OLD_RECORDS = 3302
-OLD_BYTES = 760168
-OLD_PACK_SHA = 'df53cf2eb5427491cd444350b231f9b168060602b65a8cf93371f6ad0f38d423'
+OLD_RECORDS = 3460
+OLD_BYTES = 772476
+OLD_PACK_SHA = '90b0cfca337d2eec4351911ce59e9e5fe68cc035693d95f4dfacc512c5f2135d'
 OBJECT_ROWS = (0, 24, 25, 26, 27)
 MATERIAL_ROWS = ((1, 6), (5, 2), (4, 2), (3, 2), (2, 2))
 CONSTRUCTED_ADDRESS = 0x3c5d530

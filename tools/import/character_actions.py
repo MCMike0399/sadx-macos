@@ -122,10 +122,20 @@ class Importer:
                 raise ValueError("invalid model vertices")
             if struct.unpack_from("<I", source, 40)[0] != 0:
                 raise ValueError("model contains an unexpected runtime buffer")
+            # The source renderer never tests nbMat: it masks each meshset's
+            # material id and indexes the material list directly (SONIC
+            # 0x77ede0..0x77ee38). Some models declare zero materials while
+            # their shared list holds the records the meshes name, so import
+            # the entries those meshes actually index.
+            table_count = material_count
+            if not table_count and materials and mesh_count:
+                highest = max(self.image.unpack("<H", meshes + index * 28)[0] & 0x3FFF
+                              for index in range(mesh_count))
+                table_count = highest + 1
             struct.pack_into("<II", source, 0, self.array("vectors", points, count, 12),
                              self.array("vectors", normals, count, 12))
             struct.pack_into("<II", source, 12, self.meshsets(meshes, mesh_count, count),
-                             self.array("materials", materials, material_count, 20))
+                             self.array("materials", materials, table_count, 20))
             return bytes(source)
         return self.record("model", address, 1, build)
 

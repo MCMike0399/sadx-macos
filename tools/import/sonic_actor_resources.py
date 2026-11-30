@@ -14,6 +14,9 @@ from pe_image import PEImage
 from extract import SOURCE_SHA256
 from file_select_display import atomic_json
 CONSTRUCTORS=(('sonic',0x7d0b50,0x7d14cf,0x3c55e28,37,'210dc49bca4bfb1cb7454e45a5987cd991a463b391470eff9a47f2424d09d4ce'),('metal',0x7d18f0,0x7d1aa6,0x3c55d68,8,'5eaaad3ef86086fc38d78059bcf66c4eacfaece8914a6e2fedf5acf9663ba16b'))
+# SonicDirectAhead copies the first sensor's yaw and pitch into this SONIC_OBJECTS
+# row (SonicDirectAhead 0x494001..0x494027); it is the aura transform tree root.
+ACTION_MODEL_SLOT=55
 def digest(b):return hashlib.sha256(b).hexdigest()
 def bss(image,address,size):
  for s in image.sections:
@@ -88,8 +91,11 @@ def build_sonic_actor_resources(dll,exe):
  direct_code=bytes.fromhex('a1806e8f038b88c8000000890d585dc5038b90d000000089155c5dc5038b80cc000000a3605dc503c3')
  if exe.read(0x7d0af0,len(direct_code))!=direct_code:raise ValueError('Sonic direct-ahead declaration bytes changed')
  direct_ahead=[imp.object(model_addresses[i]) for i in [50,52,51]]
+ # Imported after every existing declaration so earlier record identities, the
+ # initial Stand action and the canonical pack prefix stay byte identical.
+ action_model=imp.object(model_addresses[ACTION_MODEL_SLOT])
  parameters=exe.read(0x9154e8,8*132)
- collision=exe.read(0x91cbf0,2*48);metadata={'version':1,'pack_schema':'SDXACT03','objects':models,'initial_animation_action':initial_action,'initial_animation_export_index':1,'direct_ahead_objects':direct_ahead,'player_parameter_words':[list(struct.unpack_from('<33I',parameters,i*132)) for i in range(8)],'joins':lists,'vertex_pairs':pairs,'collision_words':list(struct.unpack('<24I',collision))}
+ collision=exe.read(0x91cbf0,2*48);metadata={'version':1,'pack_schema':'SDXACT03','objects':models,'initial_animation_action':initial_action,'initial_animation_export_index':1,'direct_ahead_objects':direct_ahead,'action_model_object':action_model,'player_parameter_words':[list(struct.unpack_from('<33I',parameters,i*132)) for i in range(8)],'joins':lists,'vertex_pairs':pairs,'collision_words':list(struct.unpack('<24I',collision))}
  return imp,actions,metadata,proofs,pair_ids,table,action_table,direct_code,parameters,collision
 
 def import_sonic_actor_resources(model_dll,game_exe,output):
@@ -102,7 +108,7 @@ def import_sonic_actor_resources(model_dll,game_exe,output):
  try:pack_hash=imp.write(Path(tmp),actions,selection=True);os.replace(tmp,output)
  finally:
   if os.path.exists(tmp):os.unlink(tmp)
- proof={'version':1,'source_dll_sha256':dll.sha256,'source_game_sha256':exe.sha256,'pack_sha256':pack_hash,'records':imp.evidence,'round_trip_exact':all(e['round_trip_exact'] for e in imp.evidence),'declaration_constructions':proofs,'source_declarations':[{'name':'SonicDirectAheadModels','source_address':'0x7d0af0','bytes':direct_code.hex()},{'name':'PlayerParameterTable','source_address':'0x9154e8','bytes':parameters.hex()},{'name':'SONIC_OBJECTS','source_address':hex(table),'bytes':dll.read(table,79*4).hex()},{'name':'initial_SONIC_ACTIONS1','source_address':hex(action_table+4),'bytes':dll.read(action_table+4,4).hex()},{'name':'Sonic_Collision','source_address':'0x91cbf0','bytes':collision.hex()}],'vertex_pair_sources':[{'id':pair_ids[k],'source_address':hex(k[0]),'count':k[1],'bytes':exe.read(k[0],k[1]*4).hex()} for k in pair_ids],'limits':['Extends existing one SDXACT03 graph with actual source-requested Sonic model slots5/6/22 and common-tail slots3/14/15/19/20/58/60/62/63, actual initialStand action1 and vertex-join/collision declarations; no live actor or renderer claim.','Only model slots5/6/22 and common-tail slots3/14/15/19/20/58/60/62/63 are declared; other native object-index requests must report a missing asset. Full149-entry Sonic motion payload set is not imported here:10 source motions use MDATA3(type7), distinct from this pack decoder MDATA2; do not fabricate missing payloads or substitute clearpose. Existing source147-entry animation-table initializer requires its actual resource binding.','Source initializer byte folding is limited linear declaration extraction, no source x86 execution; all record references invert into reconstructed declaration bytes and constructor hashes.']}
+ proof={'version':1,'source_dll_sha256':dll.sha256,'source_game_sha256':exe.sha256,'pack_sha256':pack_hash,'records':imp.evidence,'round_trip_exact':all(e['round_trip_exact'] for e in imp.evidence),'declaration_constructions':proofs,'source_declarations':[{'name':'SonicDirectAheadModels','source_address':'0x7d0af0','bytes':direct_code.hex()},{'name':'PlayerParameterTable','source_address':'0x9154e8','bytes':parameters.hex()},{'name':'SONIC_OBJECTS','source_address':hex(table),'bytes':dll.read(table,79*4).hex()},{'name':'initial_SONIC_ACTIONS1','source_address':hex(action_table+4),'bytes':dll.read(action_table+4,4).hex()},{'name':'Sonic_Collision','source_address':'0x91cbf0','bytes':collision.hex()}],'vertex_pair_sources':[{'id':pair_ids[k],'source_address':hex(k[0]),'count':k[1],'bytes':exe.read(k[0],k[1]*4).hex()} for k in pair_ids],'limits':['Extends existing one SDXACT03 graph with actual source-requested Sonic model slots5/6/22, common-tail slots3/14/15/19/20/58/60/62/63 and the slot55 aura transform tree, actual initialStand action1 and vertex-join/collision declarations; no live actor or renderer claim.','Only model slots5/6/22, common-tail slots3/14/15/19/20/58/60/62/63 and the slot55 aura transform tree are declared; other native object-index requests must report a missing asset. Full149-entry Sonic motion payload set is not imported here:10 source motions use MDATA3(type7), distinct from this pack decoder MDATA2; do not fabricate missing payloads or substitute clearpose. Existing source147-entry animation-table initializer requires its actual resource binding.','Source initializer byte folding is limited linear declaration extraction, no source x86 execution; all record references invert into reconstructed declaration bytes and constructor hashes.']}
  atomic_json(output.with_suffix('.provenance.json'),proof);atomic_json(output.with_name('sonic-actor.json'),metadata);return {'metadata':metadata,'proof':proof,'records':len(imp.records),'sha256':pack_hash,'bytes':output.stat().st_size}
 if __name__=='__main__':
  import argparse
