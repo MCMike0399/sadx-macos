@@ -64,6 +64,9 @@ PlayerEventActionNode *action_head(TaskWorkArena &, const TaskWorkHandle &primar
 PlayerEventActionNode *next_action(TaskWorkArena &, PlayerEventActionNode *);
 bool live(const PlayerEventActionNode &) noexcept;
 std::uint8_t move_mode(TaskWorkArena &, const TaskWorkHandle &primary);
+// NOTSA: the direct-ahead guard reads eventwk.look.mode (event byte +0x04);
+// it borrows the primary's existing event work, not a second copy.
+std::uint8_t look_mode(TaskWorkArena &, const TaskWorkHandle &primary);
 // NOTSA: Sonic stores the same event move-mode byte consumed by move_mode.
 void set_move_mode(TaskWorkArena &, const TaskWorkHandle &primary, std::uint8_t);
 bool has_path(TaskWorkArena &, const TaskWorkHandle &primary);

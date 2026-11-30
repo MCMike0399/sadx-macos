@@ -6,6 +6,7 @@ constexpr std::uint32_t kPrimaryEvent = 60;
 constexpr std::uint32_t kEventBytes = 124, kNodeBytes = 24;
 constexpr std::uint32_t kActionTimer = 60, kActionHead = 64, kActionOld = 68;
 constexpr std::uint32_t kNodeNext = 16, kMoveMode = 36, kPathHead = 76;
+constexpr std::uint32_t kLookMode = 4;
 constexpr std::uint16_t kInputPending = 1U << 12;
 
 // NOTSA: arena failures are reported at the consumed operation, after prior stores.
@@ -68,6 +69,12 @@ std::uint8_t move_mode(TaskWorkArena &arena, const TaskWorkHandle &primary) {
     const auto event = event_work(arena, primary);
     std::uint8_t mode = 0;
     require(arena.read(event, kMoveMode, &mode, sizeof(mode)), Boundary::EventMode);
+    return mode;
+}
+std::uint8_t look_mode(TaskWorkArena &arena, const TaskWorkHandle &primary) {
+    const auto event = event_work(arena, primary);
+    std::uint8_t mode = 0;
+    require(arena.read(event, kLookMode, &mode, sizeof(mode)), Boundary::EventMode);
     return mode;
 }
 void set_move_mode(TaskWorkArena &arena, const TaskWorkHandle &primary, std::uint8_t mode) {
