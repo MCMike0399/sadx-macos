@@ -154,9 +154,9 @@ void submit_body(Context &context, sonic_model::ObjectId root, animated_model::M
 // captured. The camera swing and vertex deformation remain named seams.
 class JiggleServices final : public sonic_model::JiggleCalls {
   public:
-    JiggleServices(native::PlayerSystem &players, const NinjaMatrixPrimitives *primitives,
-                   fidelity::Context &arithmetic)
-        : players_(players), arithmetic_(arithmetic) {
+    JiggleServices(native::PlayerSystem &players, native::SonicModelAssets *model,
+                   const NinjaMatrixPrimitives *primitives, fidelity::Context &arithmetic)
+        : players_(players), model_(model), arithmetic_(arithmetic) {
         if (primitives)
             math_ = std::make_unique<NinjaMath>(primitives->source_math(arithmetic));
     }
@@ -180,12 +180,21 @@ class JiggleServices final : public sonic_model::JiggleCalls {
     void deform(const sonic_model::JiggleRotation &) override {
         missing("sonic_jiggle_deformation");
     }
-    void set_quill_model_deformed() override { missing("sonic_jiggle_quill_model"); }
-    void set_quill_model_original() override { missing("sonic_jiggle_quill_model_restore"); }
+    // The Sonic_Jiggle_Main epilogue and Sonic_Jiggle_Delete write the model
+    // word of SONIC_OBJECTS row 49. In the native scene that row is the
+    // imported object identity and the values are record identities, never
+    // source addresses.
+    void set_quill_model_deformed() override { set_quill_model(true); }
+    void set_quill_model_original() override { set_quill_model(false); }
     sonic_model::JiggleTrig &trig() override { return trig_; }
     fidelity::Context &arithmetic() override { return arithmetic_; }
 
   private:
+    void set_quill_model(bool deformed) {
+        if (!model_)
+            missing(deformed ? "sonic_jiggle_quill_model" : "sonic_jiggle_quill_model_restore");
+        model_->set_quill_model(deformed);
+    }
     struct Trig final : sonic_model::JiggleTrig {
         explicit Trig(const std::unique_ptr<NinjaMath> &math) : math(math) {}
         const std::unique_ptr<NinjaMath> &math;
@@ -201,6 +210,7 @@ class JiggleServices final : public sonic_model::JiggleCalls {
         }
     };
     native::PlayerSystem &players_;
+    native::SonicModelAssets *model_;
     fidelity::Context &arithmetic_;
     std::unique_ptr<NinjaMath> math_;
     Trig trig_{math_};
@@ -974,8 +984,8 @@ struct Binding {
                 auto work = std::make_shared<sonic_model::JiggleTaskWork>();
                 work->allocation = task->motion_work;
                 work->calls = std::make_shared<JiggleServices>(
-                    binding.context.players, binding.context.matrix_primitives,
-                    binding.context.arithmetic);
+                    binding.context.players, binding.context.model,
+                    binding.context.matrix_primitives, binding.context.arithmetic);
                 task->auxiliary_native_work = std::move(work);
             }
         }

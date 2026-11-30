@@ -54,6 +54,21 @@ load_sonic_model_assets(NSDictionary *actor, const character_pack::CharacterPack
     result.effect_motion = static_cast<character_pack::ResourceId>(
         integer(actor[@"effect_motion"], 1, pack.record_count(), "Sonic effect motion identity"));
     (void)pack.motion(result.effect_motion);
+    // Sonic_Jiggle_Main's epilogue swaps SONIC_OBJECTS row 49 between the
+    // imported original model and the deformed swap model.
+    result.quill_object = static_cast<character_pack::ResourceId>(
+        integer(actor[@"quill_object"], 1, pack.record_count(), "Sonic quill object identity"));
+    (void)pack.object(result.quill_object);
+    const auto quill_models = array(actor[@"quill_models"], 2, "Sonic quill models");
+    for (std::size_t index = 0; index < result.quill_models.size(); ++index) {
+        const auto identity = static_cast<character_pack::ResourceId>(integer(
+            quill_models[index], 1, pack.record_count(), "Sonic quill model identity"));
+        (void)pack.model(identity);
+        result.quill_models[index] = identity;
+    }
+    if (result.quill_models[0] == result.quill_models[1] ||
+        pack.object(result.quill_object).model != result.quill_models[0])
+        throw std::runtime_error("invalid Sonic quill model pair");
     id pair_rows = actor[@"vertex_pairs"];
     if (![pair_rows isKindOfClass:NSArray.class])
         throw std::runtime_error("invalid Sonic vertex-pair declarations");

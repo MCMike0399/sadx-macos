@@ -36,6 +36,16 @@ struct SonicCallbackProbe {
                 if (row.vertex_pairs)
                     assert(row.vertex_pairs->size() == 2U * row.vertex_count);
             }
+            // Sonic_Jiggle_Main 0x493c49 and Sonic_Jiggle_Delete 0x493790 swap
+            // the row 49 model word between the two imported model identities.
+            const auto quill_original = model->quill_original_model();
+            const auto quill_deformed = model->quill_deformed_model();
+            assert(quill_original && quill_deformed && quill_original != quill_deformed);
+            assert(objects.object(model->quill_object()).model == quill_original);
+            model->set_quill_model(true);
+            assert(objects.object(model->quill_object()).model == quill_deformed);
+            model->set_quill_model(false);
+            assert(objects.object(model->quill_object()).model == quill_original);
             if (scenario == 1 || scenario == 3)
                 objects.object(model->root()).sibling = 0;
         }
@@ -120,7 +130,7 @@ int main(int argc, char **argv) {
             character_pack::CharacterPack::load(directory / "characters/sonic-selection.actions"));
         const auto metadata = native::app::read_metadata(directory / "characters/sonic-actor.json");
         NSData *encoded = [NSJSONSerialization dataWithJSONObject:metadata options:0 error:nil];
-        for (unsigned fault = 0; fault < 6; ++fault) {
+        for (unsigned fault = 0; fault < 9; ++fault) {
             NSMutableDictionary *changed = [NSJSONSerialization JSONObjectWithData:encoded
                 options:NSJSONReadingMutableContainers error:nil];
             NSMutableArray *objects = changed[@"objects"];
@@ -133,6 +143,9 @@ int main(int argc, char **argv) {
             case 3: rows[36][@"object"] = objects[0][@"object"]; break;
             case 4: rows[0][@"vertex_pairs"] = @0; break;
             case 5: rows[0][@"original_vertices"] = @1; break;
+            case 6: changed[@"quill_object"] = @0; break;
+            case 7: changed[@"quill_models"] = @[@0, @0]; break;
+            case 8: changed[@"quill_object"] = objects[0][@"object"]; break;
             }
             bool rejected = false;
             try { (void)native::app::load_sonic_model_assets(changed, *pack); }

@@ -25,6 +25,11 @@ struct SonicModelDeclarations {
     std::array<character_pack::ResourceId, 3> effect_objects{};
     // SONIC_MOTIONS slot 0: the vertex/normal shape motion the face buffer morphs with.
     character_pack::ResourceId effect_motion = 0;
+    // SONIC_OBJECTS row 49, the same imported object as slot 46. Sonic_Jiggle_Main
+    // swaps its model between SONIC_MODELS[8] (original) and SONIC_MODELS[9]
+    // (deformed); Sonic_Jiggle_Delete restores the original.
+    character_pack::ResourceId quill_object = 0;
+    std::array<character_pack::ResourceId, 2> quill_models{};
     std::array<SonicJoinDeclaration, 8> metal_joins{};
     std::array<SonicJoinDeclaration, 37> joins{};
     std::vector<std::vector<std::uint16_t>> pairs;
@@ -48,6 +53,15 @@ class SonicModelAssets {
         return declarations_.effect_objects.at(index);
     }
     character_pack::ResourceId effect_motion() const { return declarations_.effect_motion; }
+    character_pack::ResourceId quill_object() const { return declarations_.quill_object; }
+    character_pack::ResourceId quill_original_model() const {
+        return declarations_.quill_models.at(0);
+    }
+    character_pack::ResourceId quill_deformed_model() const {
+        return declarations_.quill_models.at(1);
+    }
+    // NOTSA: the source writes SONIC_OBJECTS row 49's model word directly.
+    void set_quill_model(bool deformed);
     std::optional<character_pack::ResourceId> common_slot(unsigned index) const {
         const auto found = declarations_.common_slots.find(index);
         if (found == declarations_.common_slots.end())

@@ -20,6 +20,15 @@ SonicModelAssets::SonicModelAssets(const character_pack::CharacterPack &pack,
     if (!declarations_.action_model)
         throw std::runtime_error("missing Sonic aura transform object");
     (void)pack.object(declarations_.action_model);
+    if (!declarations_.quill_object || !declarations_.quill_models[0] ||
+        !declarations_.quill_models[1] ||
+        declarations_.quill_models[0] == declarations_.quill_models[1])
+        throw std::runtime_error("incomplete Sonic jiggle quill model pair");
+    const auto quill = pack.object(declarations_.quill_object);
+    if (quill.model != declarations_.quill_models[0])
+        throw std::runtime_error("Sonic quill object does not carry its original model");
+    (void)pack.model(declarations_.quill_models[0]);
+    (void)pack.model(declarations_.quill_models[1]);
     const auto validate = [&](const auto &rows) {
         for (std::size_t index = 0; index < rows.size(); ++index) {
             const auto &row = rows[index];
@@ -72,5 +81,9 @@ character_pack::ObjectState &SonicModelAssets::objects() const {
     if (!objects_)
         throw std::runtime_error("Sonic model scene is unavailable");
     return *objects_;
+}
+void SonicModelAssets::set_quill_model(bool deformed) {
+    objects().object(declarations_.quill_object).model =
+        deformed ? declarations_.quill_models[1] : declarations_.quill_models[0];
 }
 } // namespace sadx::native
