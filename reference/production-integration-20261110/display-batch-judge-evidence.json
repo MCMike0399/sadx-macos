@@ -1,0 +1,34 @@
+{
+  "purpose": "Register judge inputs changed by the display batch (Sonic/Big/Miles/Knuckles displays, Sonic shadow/collision tail, SonicDirectAhead, Miles tails, DrawCharacterShadow dedup, Sonic slot 55 aura import) since the weld gate c5ec6246.",
+  "base_gate_commit": "c5ec6246",
+  "verified_by_orchestrator": {
+    "frontier_progression_frame_1332_title_c7d02f642ae8e5493f19051e7cf13a06a2d1d103351e72b0576a108b52aba427_semantic_passed": [
+      "sonic_display -> sonic_character_shadow (display batch)",
+      "sonic_character_shadow -> sonic_direct_ahead_exec (Sonic tail)",
+      "sonic_direct_ahead_exec -> sonic_direct_ahead_action_model (DirectAhead)",
+      "sonic_direct_ahead_action_model -> native_player_auxiliary_initializer (slot 55)"
+    ],
+    "unit_draws": {
+      "native-big-display": "55 draws, 2947 vertices",
+      "native-miles-assets": "102 draws, 10557 vertices after tails interpolation",
+      "native-knuckles-assets": "35 + 35 body commands",
+      "native-gamma-display": "106 draws, 3060 vertices, 1 shadow draw / 6 vertices"
+    },
+    "oracle_sonic_model_fresh": "partial: values_match true, 0 mismatches, 34 FP-flag partials, identical to tracked reference/oracle-reports/sonic_model.json cut list (34)",
+    "canonical_pack_after_regen": "game/imported/characters/sonic-selection.actions sha256 56d2018d (3486 records) matching slot55 worker claim; prior c414e173 (3328)",
+    "held_task_null_guard": "verified in pinned exe at 0x49bf09: mov eax,[ebp+0x68]; test eax,eax; je skip call 0x4955e0; then shl byte [ebp+0x7c],1; call CharacterShadow 0x49f1a0"
+  },
+  "worker_reported": {
+    "sonic_actor_pack": "df53cf2e 3302/760168 -> 90b0cfca 3460/772476; old body bytes are a byte-identical prefix of the new pack; pinned 2949-record selection digest 58541b2d unchanged; Stand identity unchanged",
+    "slot55_closure": "158 records: 62 objects, 19 models, 38 vectors, 19 meshsets, 19 indices, 1 shared materials array",
+    "oracles_rerun_in_worktrees": ["character-shadow 118+64 pass", "player-underwater 117+64 pass", "gamma-shadow 72+64 pass"]
+  },
+  "judge_input_changes": {
+    "Makefile": "native-big-display test rule + display-append now depends on tools/import/*_actor_resources.py and *_declarations.py (stale append trap fix)",
+    "reference/constexpr-table-review.json": "evidence hash/line refreshes only for semantically unchanged tables; one new review kInterpolationObjectRows",
+    "reference/packets/sonic-model-native/verify_source.py + tests/probes/native_sonic_model_probe.mm": "6f3d4756 fix(oracle): read Sonic model rows after slot declarations (verifier unpacked exactly 3 objects rows vs 12 declared); fresh oracle outcome preserved above",
+    "asset_count_expectations": "test_sonic_actor_resources 3302->3460 / 760168->772476; test_gamma_actor_resources appended ids 3303->3461; gamma_asset_pack_check 3302->3460; selection_character_pack 3328->3486 / 766112->778420 / Stand 3303->3461 / motion 3304->3462; native_character_selection_assets 3328->3486",
+    "unit_boundary_strings": "sonic_model_native, sonic_initialization_native (plus new aura-copy assertion), sonic_animation_integration, native_editor_binding expected stops moved with recovered display/tail; native_miles_assets, native_knuckles_assets display-submit assertions; new tests/unit/native_big_display.mm registered in manifest.tsv"
+  },
+  "no_tolerance_or_fixture_semantics_changed": true
+}

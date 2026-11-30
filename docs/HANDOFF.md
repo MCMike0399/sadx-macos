@@ -1484,3 +1484,12 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Packs: canonical 3486 records and 778420 bytes, digest 56d2018d; the private append pack is 961090 bytes, digest 7c996e3c. The previously pinned 2949-record prefix digest 58541b2d is unchanged.
 * Judge inputs touched for the root's fix(judge): test_sonic_actor_resources (3302/760168 to 3460/772476), gamma test appended ids (3303 to 3461), gamma probe old count (3302 to 3460), selection pack counts and Stand (3328/766112/3303 to 3486/778420/3461), CharacterSelect DTO count (3328 to 3486), constexpr review evidence hash for character_pack.
 * Next: the CharBubble player auxiliary initializer now stops the frame, then the Sonic effect and jiggle callbacks in stop order.
+
+### 2026-11-29 — Display batch gate green (I+J)
+
+* Outcome: every scheduled preview actor now draws through its recovered display body in unit proof: Gamma 106 draws, Big 55, Miles 102 with tails, Knuckles 35 and 35, Amy and Sonic through their table actions. The connected frontier still exits 1 at frame 1332 on the title image, stop native_player_auxiliary_initializer, so no CharacterSelect frame is presented yet.
+* Changed: Sonic, Big, Miles and Knuckles displays recovered; Miles tails interpolation with rows 14 and 15; Sonic shadow, collision list and range, underwater, DirectAhead and the slot 55 aura import composed in source order.
+* Debt removed: DrawCharacterShadow is one shared owner for all six actors (about 425 lines removed). The Makefile display append now depends on every actor import module.
+* Judge: fix(judge) registers the batch test and pack count changes with evidence at reference/production-integration-20261110/display-batch-judge-evidence.json. The fresh Sonic model oracle is partial with values matching and 34 FP partials, identical to the tracked baseline.
+* Gate: make -j10 gate exit 0, 353 native programs, 658 Python tests, recorded at reference/production-integration-20261110/display-batch-gate.json. The first run failed only on save-warning stub evidence in the refactor inventory; that fingerprint was rebound after proving the stubs unchanged.
+* Next: the CharBubble player auxiliary initializer, then Sonic initialization effect and jiggle children, toward the first presented CharacterSelect frame.
