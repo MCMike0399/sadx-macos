@@ -1,8 +1,9 @@
-"""Append the reached Big mode-zero asset closure to sonic-selection.actions.
+"""Append the reached Big mode-zero and fall asset closures to sonic-selection.actions.
 
 Reads only user-owned, hash-pinned source images. No original code is executed.
 Existing record IDs and bindings are unchanged; Big declarations whose payload
-is outside the reached request-0 closure keep explicit unavailable boundaries.
+is outside the reached request-0 and fall request-0e closures keep explicit
+unavailable boundaries.
 """
 import copy
 import struct
@@ -27,6 +28,10 @@ EFFECT_ROWS = (26, 27, 28)
 EFFECT_MOTION_ROW = 0
 SWAP_OBJECT_ROW = 27
 SWAP_MODEL_ROWS = (0, 1)
+# The fall transition stores MD_BIG_FALL and request 0x0e (14). Recipe and
+# declaration indices are different spaces; big_declarations.recipes proves the
+# mapping from the sentinel fold of InitBigAnimData.
+FALL_RECIPE = 14
 
 
 def constructed_action(exe, dll, sources, object_table):
@@ -71,37 +76,6 @@ def append_big(dll, exe, importer, actions):
     _, stand_frames, stand_channels, stand_interpolation = dll.unpack('<IIHH', stand_motion)
     stand_count = importer.animated_objects(stand_object)
     initial = importer.action(declarations[stand_declaration])
-    # Only the request-0 payload is appended. Every other declaration keeps an
-    # explicit unavailable boundary instead of a guessed payload.
-    declaration_metadata = []
-    for index, address in enumerate(declarations):
-        identity = importer.ids.get(('action', address, 1)) if address else None
-        declaration_metadata.append({'index': index,
-            'status': 'known_null' if not address else 'loaded' if identity else 'unavailable',
-            'action': identity,
-            'resource_boundary': None if not address or identity else
-                {'component': 'CHRMODELS', 'source_address': hex(address),
-                 'reason': 'payload outside reached constructor closure'}})
-    constructed = {'status': 'unavailable', 'action': None,
-                   'resource_boundary': {'component': 'constructed_action',
-                       'source_address': hex(CONSTRUCTED_ADDRESS),
-                       'reason': 'recipe96 payload outside reached request0 closure'},
-                   'producer_proved': True}
-    for row in rows:
-        if row['declaration'] == 'constructed':
-            binding = constructed
-        elif row['declaration'] == 'known_null':
-            binding = {'status': 'known_null', 'action': None, 'resource_boundary': None}
-        else:
-            binding = declaration_metadata[row['declaration']]
-        row.update({key: copy.deepcopy(binding[key]) for key in ('status', 'action', 'resource_boundary')})
-    restored = b''.join(struct.pack('<IBbHII',
-        CONSTRUCTED_ADDRESS if r['declaration'] == 'constructed' else
-        0 if r['declaration'] == 'known_null' else declarations[r['declaration']],
-        r['object_count'], r['mode'], r['next'], int(r['transition_bits'], 16),
-        int(r['speed_bits'], 16)) for r in rows)
-    if restored != recipe_raw:
-        raise ValueError('Big recipe metadata inverse proof failed')
     object_declarations = list(dll.unpack('<46I', object_table))
     weld_raw, weld_proof = weld(exe, object_table, object_declarations)
     joins = []
@@ -164,6 +138,60 @@ def append_big(dll, exe, importer, actions):
                     'model': importer.model(dll.unpack('<I', models_table + 4 * index)[0])}
                    for index in SWAP_MODEL_ROWS]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
+    # Import recipe 14 (the fall request 0x0e) last, so every existing Big record
+    # keeps its identity and the canonical prefix stays byte-identical. The fold
+    # proves recipe 14 binds declaration 13; a constructed or unknown marker would
+    # be a producer-proved-but-unavailable boundary, not an invented payload.
+    fall_declaration = rows[FALL_RECIPE]['declaration']
+    if not isinstance(fall_declaration, int):
+        raise ValueError('Big fall recipe has no declaration')
+    fall_address = declarations[fall_declaration]
+    fall_root, fall_motion = dll.unpack('<II', fall_address)
+    _, fall_frames, fall_channels, fall_interpolation = dll.unpack('<IIHH', fall_motion)
+    fall_object_count = importer.animated_objects(fall_root)
+    pre_fall_records = list(importer.records)
+    fall_identity = importer.action(fall_address)
+    if importer.records[:len(pre_fall_records)] != pre_fall_records:
+        raise ValueError('Big fall append changed an existing Big record')
+    fall_closure = {'recipe': FALL_RECIPE, 'declaration': fall_declaration,
+        'declaration_marker': rows[FALL_RECIPE]['declaration_marker'],
+        'source_action': hex(fall_address), 'source_object': hex(fall_root),
+        'source_motion': hex(fall_motion), 'object_count': fall_object_count,
+        'frames': fall_frames, 'channels': fall_channels,
+        'interpolation': fall_interpolation, 'action': fall_identity,
+        'round_trip_exact': True,
+        'weld_rows': 'recipe 14 shares the 17 BIG_WELD rows imported once above'}
+    # Every declaration now reflects the reached closures: Stand (request 0) and
+    # the fall recipe 14 payload. The rest keep explicit unavailable boundaries.
+    declaration_metadata = []
+    for index, address in enumerate(declarations):
+        identity = importer.ids.get(('action', address, 1)) if address else None
+        declaration_metadata.append({'index': index,
+            'status': 'known_null' if not address else 'loaded' if identity else 'unavailable',
+            'action': identity,
+            'resource_boundary': None if not address or identity else
+                {'component': 'CHRMODELS', 'source_address': hex(address),
+                 'reason': 'payload outside reached constructor closure'}})
+    constructed = {'status': 'unavailable', 'action': None,
+                   'resource_boundary': {'component': 'constructed_action',
+                       'source_address': hex(CONSTRUCTED_ADDRESS),
+                       'reason': 'recipe96 payload outside reached request0 closure'},
+                   'producer_proved': True}
+    for row in rows:
+        if row['declaration'] == 'constructed':
+            binding = constructed
+        elif row['declaration'] == 'known_null':
+            binding = {'status': 'known_null', 'action': None, 'resource_boundary': None}
+        else:
+            binding = declaration_metadata[row['declaration']]
+        row.update({key: copy.deepcopy(binding[key]) for key in ('status', 'action', 'resource_boundary')})
+    restored = b''.join(struct.pack('<IBbHII',
+        CONSTRUCTED_ADDRESS if r['declaration'] == 'constructed' else
+        0 if r['declaration'] == 'known_null' else declarations[r['declaration']],
+        r['object_count'], r['mode'], r['next'], int(r['transition_bits'], 16),
+        int(r['speed_bits'], 16)) for r in rows)
+    if restored != recipe_raw:
+        raise ValueError('Big recipe metadata inverse proof failed')
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
         raise ValueError('Big append changed an existing record or binding')
@@ -174,7 +202,7 @@ def append_big(dll, exe, importer, actions):
         'initial_animation_export_index': stand_declaration,
         'initial_animation_action': initial,
         'declarations': declaration_metadata, 'constructed_action': construction,
-        'recipes': rows, 'joins': joins,
+        'recipes': rows, 'joins': joins, 'fall_closure': fall_closure,
         'equipment_objects': equipment_objects, 'equipment_models': equipment_models,
         'direct_ahead_objects': direct_ahead_objects,
         'effect_objects': effect_objects, 'effect_motion': effect_motion,
@@ -192,6 +220,7 @@ def append_big(dll, exe, importer, actions):
                   'motion': hex(stand_motion), 'object_count': stand_count,
                   'frames': stand_frames, 'channels': stand_channels,
                   'interpolation': stand_interpolation},
+        'fall_closure': fall_closure,
         'constructed_action': construction,
         'direct_ahead_initializer': {'address': hex(DIRECT_AHEAD_INITIALIZER),
                                      'rows': list(DIRECT_AHEAD_ROWS),
@@ -209,7 +238,7 @@ def append_big(dll, exe, importer, actions):
         'source_declarations': [
             {'address': hex(COLLISION_ADDRESS), 'size': len(collision),
              'sha256': digest(collision), 'bytes': collision.hex()}],
-        'limits': ['Only reached request0 action payload is appended; complete105 recipes retain explicit unavailable boundaries.',
+        'limits': ['Only the reached request0 and fall request0e action payloads are appended; the other recipes retain explicit unavailable boundaries.',
                    'Recipe96 constructor is statically proved; its payload is not claimed loaded.',
                    'Equipment objects, fishing behavior and display remain native lower dependencies.',
                    'No actor, renderer, GPU, native application, N3b or full-gate claim.']}

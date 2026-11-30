@@ -41,7 +41,8 @@ def recipes(exe, action_table, declarations):
             raise ValueError(f'Big animation row {index} has unknown declaration {marker:#x}')
         rows.append({'row': index, 'declaration': declaration, 'object_count': count,
                      'mode': mode, 'next': next_action,
-                     'transition_bits': hex(transition), 'speed_bits': hex(speed)})
+                     'transition_bits': hex(transition), 'speed_bits': hex(speed),
+                     'declaration_marker': hex(marker)})
     proof['sentinel_recipe_bytes_sha256'] = digest(sentinel_raw)
     proof['reconstructed_bytes_sha256'] = digest(raw)
     return rows, raw, proof
