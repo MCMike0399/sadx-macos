@@ -186,6 +186,60 @@ void bind_weld_table(Context &context, const Player &player) {
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t) {
     missing("native_gamma_unrecovered_mode");
 }
+// NOTSA: the six shared physics leaves of GammaMain's mode-one body, in source
+// order. Each leaf keeps its own native owner boundary so an incomplete leaf
+// names the exact fact it is missing instead of running a partial body.
+namespace {
+// NOTSA: PGetRotation seam
+void ground_rotation(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    // The recovered body is sonic::detail::ground_input. It needs a native
+    // rotation-constant owner plus the passive and regular yaw owners; no
+    // production owner exists for either yet.
+    missing("native_gamma_ground_rotation");
+}
+// NOTSA: PGetAcceleration seam
+void ground_acceleration(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    // physics::calculate_ground_acceleration is recovered, but its environment
+    // requires the display's player coordinates and the player contact
+    // direction; the binding exposes no accessor for either yet.
+    missing("native_gamma_ground_acceleration");
+}
+// NOTSA: PGetSpeed seam
+void ground_speed(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    // get_player_speed is recovered; run_player_movement still needs the
+    // display's player coordinates and the floor-angle constants.
+    missing("native_gamma_ground_speed");
+}
+// NOTSA: PSetPosition seam
+void ground_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    // set_player_position needs a collision scene built from the live collision
+    // component plus the normal, hold and reaction callees; no native adapter
+    // owns that scene yet.
+    missing("native_gamma_ground_position");
+}
+// NOTSA: PResetPosition seam
+void ground_reset_position(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    // The recovered body is sonic::detail::copy_local_speed over the player's
+    // world speed, gravity, floor normal and parameters.
+    missing("native_gamma_ground_reset_position");
+}
+// NOTSA: the mode-one ground tail seam
+void ground_tail(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    // It reads the player request, attributes and timers and calls the shared
+    // inner-product, cosine, player-to-global, vector-normalize, unit-vector,
+    // vector-angle, action and analog helpers. The unnamed normalize helper and
+    // the global gravity owner are not composed natively.
+    missing("native_gamma_ground_tail");
+}
+} // namespace
+void ground_mode(Context &context, Primary task, const TaskWorkHandle &motion, const Player &player) {
+    ground_rotation(context, task, motion, player);
+    ground_acceleration(context, task, motion, player);
+    ground_speed(context, task, motion, player);
+    ground_position(context, task, motion, player);
+    ground_reset_position(context, task, motion, player);
+    ground_tail(context, task, motion, player);
+}
 std::int32_t event_cancel(Context &context) {
     return selection_player_queries::event_cancel(context.bootstrap.cutscene_task);
 }

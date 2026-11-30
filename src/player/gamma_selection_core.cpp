@@ -194,6 +194,8 @@ void run(Context &context, const TaskHandle &object) {
     prepare_collision(context, task, primary_work, player);
     if (static_cast<Mode>(task.mode) == Mode::Initialize)
         player = initialize(context, object, task, primary_work, motion, local_extra);
+    else if (static_cast<Mode>(task.mode) == Mode::Stand)
+        ground_mode(context, task, motion, player);
     else
         unrecovered_mode(context, task.mode);
     common_tail(context, object, task, motion, player, local_extra);

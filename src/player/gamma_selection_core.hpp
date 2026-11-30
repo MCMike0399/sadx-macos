@@ -109,6 +109,9 @@ void bind_animation_table(Context &, const Player &);
 void bind_weld_table(Context &, const Player &);
 // NOTSA: marks an unrecovered source mode body; must fail loudly.
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t mode);
+// NOTSA: the GammaMain mode-one body. It runs the six shared physics leaves in
+// source order; each leaf reports its own named seam when its owner is not composed.
+void ground_mode(Context &, Primary, const TaskWorkHandle &motion, const Player &);
 
 // STUB: SONIC 0x42fb00 EV_CheckCansel
 std::int32_t event_cancel(Context &);

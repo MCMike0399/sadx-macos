@@ -194,6 +194,11 @@ fidelity::ExactFloat exact(Context &c, float f) { return fidelity::ExactFloat(c.
 void bind_animation_table(Context &c, const Player &p) { c.table[c.player_id(p)-1] = true; }
 void bind_weld_table(Context &c, const Player &p) { c.weld[c.player_id(p)-1] = true; }
 [[noreturn]] void unrecovered_mode(Context &, std::uint8_t) { throw Stop{0x4835ca}; }
+// The mode-one body is a later recovery target; the source judge still stops at
+// the dispatch boundary before it, so this stub must keep that exact boundary.
+void ground_mode(Context &, Primary, const TaskWorkHandle &, const Player &) {
+    throw Stop{0x4835ca};
+}
 std::int32_t event_cancel(Context &c) { c.receipt(1); return c.w[6]; }
 std::uint8_t is_time_zero(Context &c) { c.receipt(2); return c.w[7]; }
 void update_laser_mode(Context &c, const TaskWorkHandle &w, std::uint8_t i, bool b) { c.receipt(3,c.work_id(w),i,b); }
