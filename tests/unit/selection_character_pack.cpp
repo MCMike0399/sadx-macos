@@ -15,9 +15,9 @@ void reject(Bytes b) {try{CharacterPack::decode(b);}catch(const std::runtime_err
 int main(int argc,char **argv) {
  try {
   require(argc==3,"usage: selection-pack-test SELECTION TITLE");const auto bytes=read(argv[1]);const auto p=CharacterPack::decode(bytes);const auto old=CharacterPack::decode(read(argv[2]));
-  require(p.record_count()==3486 && bytes.size()==778420,"full source resource graph size");
-  const auto stand=p.resolve(sadx::ActionHandle{3461});
-  require(stand.motion==3462 && p.motion(stand.motion).part_count==77 &&
+  require(p.record_count()==3560 && bytes.size()==938320,"full source resource graph size");
+  const auto stand=p.resolve(sadx::ActionHandle{3535});
+  require(stand.motion==3536 && p.motion(stand.motion).part_count==77 &&
           p.motion(stand.motion).frame_count==16,"actual Gamma Stand closure");
   for(ResourceId id=1;id<=old.record_count();++id) {const auto &a=p.record(id),&b=old.record(id);require(a.kind==b.kind && a.payload==b.payload,"old title resource namespace changed");}
   for(unsigned i=0;i<7;++i)require(p.action(static_cast<TitleAction>(i)).identity==old.action(static_cast<TitleAction>(i)).identity,"title handle changed");
@@ -38,7 +38,7 @@ int main(int argc,char **argv) {
   b=bytes;put(b,28,999999);reject(b);
   for(unsigned n=16;n<368;++n)reject(Bytes(bytes.begin(),bytes.begin()+n));
   try{p.action(static_cast<SelectionAction>(19));throw std::logic_error("invalid selection enum accepted");}catch(const std::runtime_error &){}
-  std::cout<<"selection pack:22 bindings,3486 records,19 source sequences/frames, old title namespace and malformed rejection pass\n";
+  std::cout<<"selection pack:22 bindings,3560 records,19 source sequences/frames, old title namespace and malformed rejection pass\n";
   return 0;
  }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}
 }

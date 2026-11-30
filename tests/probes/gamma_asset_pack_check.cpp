@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
         require(argc == 4, "usage: gamma-asset-pack-check NEW_PACK OLD_PACK STAND_ID");
         const auto pack = CharacterPack::load(argv[1]);
         const auto old = CharacterPack::load(argv[2]);
-        require(old.record_count() == 3460, "wrong original Sonic resource namespace");
+        require(old.record_count() == 3534, "wrong original Sonic resource namespace");
         require(pack.record_count() > old.record_count(), "Gamma closure was not appended");
         for (ResourceId id = 1; id <= old.record_count(); ++id) {
             const auto& before = old.record(id);
@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
         require(stand.object == selected.object && stand.motion != selected.motion,
                 "Gamma Stand must share the real model and retain its distinct motion");
         std::cout << "strict SDXACT03 load: " << pack.record_count()
-                  << " records, original 3460 and all bindings exact, real77-part Stand\n";
+                  << " records, original 3534 and all bindings exact, real77-part Stand\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
