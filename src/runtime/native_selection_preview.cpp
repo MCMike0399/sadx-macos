@@ -288,6 +288,7 @@ void TitleScene::exec_selection_miles(TaskScheduler &scheduler, const TaskHandle
         scene.session_.regular_resources_.state(), &texture_services,
         scene.session_.character_scene_};
     context.model_matrices = &scene.session_.model_matrices_;
+    context.frame_mode = &scene.session_.frame_mode();
     context.collision_entries = &scene.session_.collision_entries_;
     context.held_buttons = scene.input_.pad_held;
     context.attack_buttons = scene.input_.action_mask;
@@ -319,6 +320,7 @@ void TitleScene::display_selection_miles(TaskScheduler &scheduler, const TaskHan
         scene.session_.regular_resources_.state(), &texture_services,
         scene.session_.character_scene_};
     context.model_matrices = &scene.session_.model_matrices_;
+    context.frame_mode = &scene.session_.frame_mode();
     context.collision_entries = &scene.session_.collision_entries_;
     context.held_buttons = scene.input_.pad_held;
     context.attack_buttons = scene.input_.action_mask;

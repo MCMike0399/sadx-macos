@@ -5,6 +5,7 @@
 #include "runtime/sonic_animation_assets.hpp"
 #include "runtime/character_texture_assets.hpp"
 #include "engine/character_geometry.hpp"
+#include "engine/game_frame_control.hpp"
 #include "engine/collision_component.hpp"
 #include "player/actor_current.hpp"
 #include "player/gamma_selection_core.hpp"
@@ -261,6 +262,8 @@ struct Context {
     std::function<void(std::int32_t)> display_palette = {};
     // Borrowed source InstanceMatrices for CalcMMMatrix output and GetMMMatrix reads.
     model_matrices::State *model_matrices = nullptr;
+    // NOTSA: borrowed session frame delta for the fade step.
+    const frame::ModeState *frame_mode = nullptr;
 };
 } // namespace sadx::miles_selection
 

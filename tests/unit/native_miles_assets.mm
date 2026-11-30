@@ -171,33 +171,39 @@ int main(int argc, char **argv) {
                     "Stand motion identity");
             const auto render_assets = native::app::load_assets(directory);
             auto shared_pack = std::make_shared<const character_pack::CharacterPack>(pack);
-            frame::ModeState mode;
-            native::Display display(directory / "system", mode);
-            native::Session session(display.output(), shared_pack, display.frame_state(),
-                                    display.arithmetic(), mode, render_assets.character_textures,
-                                    1, [](std::uint32_t) {});
-            audio::AudioConfiguration configuration{false, false, 0, 0, 0};
-            session.attach_cleanup(display, configuration);
-            session.load_player_assets(native::app::load_gamma_actor_assets(directory, pack));
-            session.attach_lighting(native::app::load_lighting_assets(directory));
-            session.attach_regular_textures(native::app::load_regular_texture_assets(directory));
-            session.load_miles_assets(native::app::load_miles_actor_assets(directory, pack));
-            const native::TitleAssets titles{};
-            native::TitleScene scene(session, display, titles);
-            const auto normal = native::MilesCallbackProbe::run(session, scene, false);
-            const auto fade = native::MilesCallbackProbe::run(session, scene, true);
-            require(normal.boundary == "native_miles_morph_tail_vertices",
-                    "normal path stops at the 0x45d9d0 morph callee");
-            require(fade.boundary == "native_miles_display_fade",
-                    "fade path stops at the 0x45ac40 fade draw");
+            // Each scenario runs on a fresh mutable session so the normal path's
+            // tail morph cannot change the fade path's draw counts.
+            const auto scenario = [&](bool fade) {
+                frame::ModeState mode;
+                native::Display display(directory / "system", mode);
+                native::Session session(display.output(), shared_pack, display.frame_state(),
+                                        display.arithmetic(), mode,
+                                        render_assets.character_textures, 1, [](std::uint32_t) {});
+                audio::AudioConfiguration configuration{false, false, 0, 0, 0};
+                session.attach_cleanup(display, configuration);
+                session.load_player_assets(native::app::load_gamma_actor_assets(directory, pack));
+                session.attach_lighting(native::app::load_lighting_assets(directory));
+                session.attach_regular_textures(
+                    native::app::load_regular_texture_assets(directory));
+                session.load_miles_assets(native::app::load_miles_actor_assets(directory, pack));
+                const native::TitleAssets titles{};
+                native::TitleScene scene(session, display, titles);
+                return native::MilesCallbackProbe::run(session, scene, fade);
+            };
+            const auto normal = scenario(false);
+            const auto fade = scenario(true);
+            require(normal.boundary.empty(),
+                    "normal path runs the recovered morph tail to completion");
+            require(fade.boundary.empty(),
+                    "fade path runs the recovered fade control to completion");
             require(normal.draws == 102 && normal.vertices == 10557,
                     "idle body plus two tail draws");
             require(fade.draws == 102 && fade.vertices == 10557,
                     "fade body plus two fade-driven draws");
             std::cout << "Miles display (normal): " << normal.draws << " draws, "
-                      << normal.vertices << " vertices, stop " << normal.boundary << '\n';
+                      << normal.vertices << " vertices, stop '" << normal.boundary << "'\n";
             std::cout << "Miles display (fade): " << fade.draws << " draws, " << fade.vertices
-                      << " vertices, stop " << fade.boundary << '\n';
+                      << " vertices, stop '" << fade.boundary << "'\n";
             std::cout << "Miles assets: 114 declarations, 136 recipes, 30 weld rows; "
                          "display submit reached\n";
             return 0;

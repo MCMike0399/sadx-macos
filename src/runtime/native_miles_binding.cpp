@@ -1,5 +1,6 @@
 #include "engine/animated_model.hpp"
 #include "engine/collision_component.hpp"
+#include "engine/model_morph.hpp"
 #include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
@@ -57,6 +58,87 @@ native::MilesActorAssets &assets(Context &context) {
     if (!context.players.miles_assets)
         missing("native_miles_actor_assets");
     return *context.players.miles_assets;
+}
+character_pack::GeometryState &geometry(Context &context) { return context.scene.geometry; }
+// NOTSA: bind one imported model's mutable arrays to the shared morph owner. The
+// face-normal vectors are grown to the source's per-cap write width, which the
+// packed primitive count under-reports for triangle caps.
+struct BoundModel {
+    std::vector<model_morph::MeshView> meshsets;
+    model_morph::ModelView view{};
+    BoundModel() = default;
+    BoundModel(const BoundModel &) = delete;
+    BoundModel &operator=(const BoundModel &) = delete;
+    BoundModel(BoundModel &&other) noexcept : meshsets(std::move(other.meshsets)), view(other.view) {
+        view.meshsets = meshsets.data();
+    }
+};
+BoundModel bind_model(Context &context, character_pack::ResourceId id) {
+    auto &owner = geometry(context);
+    const auto model = owner.model(id);
+    const auto meshsets = owner.pack().record(model.meshsets);
+    BoundModel bound;
+    bound.meshsets.reserve(model.mesh_count);
+    for (std::uint32_t index = 0; index < model.mesh_count; ++index) {
+        const auto offset = 4 + std::size_t(index) * 28;
+        const auto word16 = [&](std::size_t at) {
+            return static_cast<std::uint16_t>(meshsets.payload.at(at) |
+                                              (meshsets.payload.at(at + 1) << 8));
+        };
+        const auto word32 = [&](std::size_t at) {
+            return static_cast<std::uint32_t>(word16(at)) |
+                   (static_cast<std::uint32_t>(word16(at + 2)) << 16);
+        };
+        model_morph::MeshView view{};
+        view.topology = word16(offset) >> 14;
+        view.primitive_count = word16(offset + 2);
+        if (const auto indices = word32(offset + 4)) {
+            view.indices = owner.indices(indices).data();
+            view.index_count = owner.indices(indices).size();
+        }
+        if (const auto normals = word32(offset + 12)) {
+            auto &words = owner.vector_words(normals);
+            std::size_t needed = view.primitive_count;
+            if (view.topology == 3) {
+                std::size_t cursor = 0, triangles = 0;
+                for (std::uint32_t cap = 0; cap < view.primitive_count; ++cap) {
+                    const auto header =
+                        static_cast<std::uint16_t>(view.indices[cursor]);
+                    const unsigned size = header & 16383U;
+                    if (size >= 3)
+                        triangles = std::max<std::size_t>(triangles, size - 2);
+                    cursor += static_cast<std::size_t>(size) + 1;
+                }
+                needed = std::max(needed, triangles);
+            }
+            if (words.size() < needed * 3)
+                words.resize(needed * 3, 0);
+            view.face_normals = words.data();
+            view.face_normal_count = words.size() / 3;
+        }
+        bound.meshsets.push_back(view);
+    }
+    bound.view.points = owner.vector_words(model.points).data();
+    bound.view.vertex_normals = model.normals ? owner.vector_words(model.normals).data() : nullptr;
+    bound.view.vertex_count = model.vertex_count;
+    bound.view.meshsets = bound.meshsets.data();
+    bound.view.meshset_count = static_cast<std::uint32_t>(bound.meshsets.size());
+    return bound;
+}
+model_morph::ModelView bind_points(Context &context, character_pack::ResourceId id) {
+    auto &owner = geometry(context);
+    const auto model = owner.model(id);
+    return {owner.vector_words(model.points).data(), nullptr, model.vertex_count, nullptr, 0};
+}
+NinjaMath morph_math(Context &context) {
+    DisplayContext display{context};
+    return display.matrices().source_math(display.arithmetic());
+}
+// NOTSA: the source fade direction is the taskwk timer byte at +0x0d.
+bool fade_backward(Context &context) {
+    const auto timer = static_cast<std::uint32_t>(
+        player_initialization::bind_task_counter(context.task));
+    return ((timer >> 8) & 255U) == 255U;
 }
 PlayerPhysicsState &physics(const Player &player) {
     if (!player || !player->physics)
@@ -1004,22 +1086,40 @@ void draw_action(Context &context, const Player &player, std::uint16_t animation
     submit(context, static_cast<character_pack::ResourceId>(*entry.object.id), &view_motion,
            frame);
 }
-// The fade-driven draw and the shared model morph/normal primitives are not
-// recovered. Each is its own source entry; none is a silent no-op.
-void display_fade(Context &, const Player &) { missing("native_miles_display_fade"); }
-void morph_tail_vertices(Context &, character_pack::ResourceId, character_pack::ResourceId,
-                         std::int32_t, float) {
-    missing("native_miles_morph_tail_vertices");
+// NOTSA: the recovered composition forwards to the shared engine morph owner.
+void display_fade(Context &context, const Player &player) {
+    auto &first = fade_branch_object(context, 16);
+    auto &second = fade_branch_object(context, 17);
+    model_morph::FadeState state{{first.rotation[0], second.rotation[0],
+                                  first.scale[0], first.scale[1], first.scale[2],
+                                  second.scale[0], second.scale[1], second.scale[2]},
+                                 extra(context, player).display_current, fade_backward(context),
+                                 context.frame_mode ? context.frame_mode->logic_increment : 0};
+    model_morph::display_fade(state, context.rendering.arithmetic());
 }
-void refresh_morphed_model(Context &, character_pack::ResourceId) {
-    missing("native_miles_refresh_morphed_model");
+void morph_tail_vertices(Context &context, character_pack::ResourceId destination,
+                         character_pack::ResourceId source, std::int32_t frame, float weight) {
+    auto math = morph_math(context);
+    model_morph::deform_tail_vertices(bind_points(context, destination),
+                                      bind_points(context, source), frame, weight, math,
+                                      context.rendering.arithmetic());
 }
-void calculate_vertex_normals(Context &, character_pack::ResourceId) {
-    missing("native_miles_calculate_vertex_normals");
+void refresh_morphed_model(Context &context, character_pack::ResourceId model) {
+    auto bound = bind_model(context, model);
+    model_morph::refresh_morphed_model(bound.view, context.rendering.arithmetic());
 }
-void morph_points(Context &, character_pack::ResourceId, character_pack::ResourceId,
-                  character_pack::ResourceId, float) {
-    missing("native_miles_morph_points");
+void calculate_vertex_normals(Context &context, character_pack::ResourceId model) {
+    auto bound = bind_model(context, model);
+    model_morph::calculate_vertex_normals(bound.view, context.rendering.arithmetic());
+}
+void morph_points(Context &context, character_pack::ResourceId first,
+                  character_pack::ResourceId second, character_pack::ResourceId destination,
+                  float factor) {
+    auto math = morph_math(context);
+    auto a = bind_points(context, first);
+    auto b = bind_points(context, second);
+    auto d = bind_model(context, destination);
+    model_morph::morph_points(a, b, d.view, factor, math, context.rendering.arithmetic());
 }
 [[noreturn]] void missing_display_timer_animation(Context &, Primary) {
     missing("native_miles_display_timer_animation");

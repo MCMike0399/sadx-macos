@@ -1,0 +1,32 @@
+[
+  [
+    "MorphPoints_ weight scale 16384 -> 8192",
+    "factor * 16384.0f",
+    "factor * 8192.0f"
+  ],
+  [
+    "MorphPoints_ blend uses weight for both rows",
+    "const float one_minus = 1.0f - weight;",
+    "const float one_minus = weight;"
+  ],
+  [
+    "edge length order x,y,z instead of z,y,x",
+    "z * z + y * y + x * x",
+    "x * x + y * y + z * z"
+  ],
+  [
+    "cap winding does not alternate",
+    "winding != ((triangle & 1U) != 0)",
+    "winding"
+  ],
+  [
+    "cross length order z,y,x instead of x,y,z",
+    "nx * nx + ny * ny + nz * nz",
+    "nz * nz + ny * ny + nx * nx"
+  ],
+  [
+    "vertex hit count increments by 2",
+    "count += 1.0f;",
+    "count += 2.0f;"
+  ]
+]

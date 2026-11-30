@@ -152,24 +152,18 @@ void draw_action(Context &, const Player &, std::uint16_t animation, float frame
 // NOTSA: the source tails interpolation over the imported MILES_OBJECTS rows
 // 14/15 and the fade-driven rows 16/17, drawn through the shared two-step loop.
 void display_tails(Context &, const Player &);
-// NOTSA: the fade-driven draw. The source body is not recovered yet.
-// STUB: SONIC 0x45ac40 FUN_0045ac40
+// NOTSA: the fade-driven draw. The recovered body is the shared model_morph owner.
 void display_fade(Context &, const Player &);
 // NOTSA: the fade tail: advance the shape-key counter, morph the two
 // MILES_MODELS side tails, then apply the post-fade object angles.
 void display_tail(Context &, const Player &);
-// The source morph/normal callees are shared engine primitives, not owned here.
-// The fade tail uses the frame morph, meshset refresh and vertex-normal
-// primitives; the post-fade tail uses the shared MorphPoints (also called by
-// Sonic_MorphStretchyFeet).
-// STUB: SONIC 0x45ad40 FUN_0045ad40
+// NOTSA: the frame morph, meshset refresh and vertex-normal callees are the
+// shared engine/model_morph owner; these forward to it. The post-fade tail uses
+// the shared MorphPoints (also called by Sonic_MorphStretchyFeet).
 void morph_tail_vertices(Context &, character_pack::ResourceId destination,
                          character_pack::ResourceId source, std::int32_t frame, float weight);
-// STUB: SONIC 0x4389d0 FUN_004389d0
 void refresh_morphed_model(Context &, character_pack::ResourceId model);
-// STUB: SONIC 0x4390f0 CalculateVertexNormals
 void calculate_vertex_normals(Context &, character_pack::ResourceId model);
-// STUB: SONIC 0x439f20 MorphPoints
 void morph_points(Context &, character_pack::ResourceId first, character_pack::ResourceId second,
                   character_pack::ResourceId destination, float factor);
 // NOTSA: the timer-driven animation override body is not on the preview path.
