@@ -256,7 +256,6 @@ def append_miles(dll, exe, importer, actions):
                    'Recipe89 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail objects, display and destructor remain native lower dependencies.',
                    'Interpolation rows 14/15 and fade rows 16/17 are imported; the 0x45d9d0 morph callees stay shared engine seams.',
-                   'Interpolation rows 14/15 are imported; the fade-driven rows 16/17 stay an explicit boundary.',
                    'Initialization effect rows 66..70 and MILES_MOTIONS[0] are imported; the shared executor morph branches remain named seams.',
                    'Jiggle models 2/3/4 and source object rows 0/1 are imported; the tail vertex deformation is a native seam.',
                    'No actor, renderer, GPU, native application, N3b or full-gate claim.']}

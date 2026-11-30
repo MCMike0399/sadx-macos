@@ -240,14 +240,15 @@ class Importer:
                     raise ValueError("face morph normal factor is incomplete")
                 if normal and normal_vertices is None:
                     raise ValueError("face morph normal factor is not imported")
-                # The source face walk 0x4404d0 skips a node whose MDATA2 key
-                # pointer is null and still recurses through its children, so a
-                # part with no shape keys is an observed zero, not missing data.
-                if not shapes:
+                # The source face walk 0x4404d0 skips a node only when the first
+                # MDATA2 key pointer (the shape pointer tested at 0x4404ef) is
+                # null, and still recurses through its children; the per-node
+                # counts are not consulted there.
+                if not shape:
                     result.extend(struct.pack("<IIII", 0, 0, 0, 0))
                     continue
                 normal_keys = self.morph_keys(normal, normals, normal_vertices) if normal else 0
-                if not vertices:
+                if shapes and not vertices:
                     raise ValueError("face morph part has keys without vertices")
                 shape_keys = self.morph_keys(shape, shapes, vertices)
                 result.extend(struct.pack("<IIII",
