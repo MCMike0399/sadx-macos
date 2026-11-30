@@ -153,6 +153,19 @@ inline KnucklesActorAssets load_knuckles_actor_assets(const std::filesystem::pat
         (void)pack.object(object);
         result.direct_ahead_objects[index] = object;
     }
+    const auto effect_objects =
+        array(metadata[@"effect_objects"], 3, "Knuckles initialization-effect objects");
+    for (std::size_t index = 0; index < result.effect_objects.size(); ++index) {
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(effect_objects[index], 1, pack.record_count(),
+                    "Knuckles initialization-effect object identity"));
+        (void)pack.object(object);
+        result.effect_objects[index] = object;
+    }
+    result.effect_motion = static_cast<character_pack::ResourceId>(
+        integer(metadata[@"effect_motion"], 1, pack.record_count(),
+                "Knuckles initialization-effect motion identity"));
+    (void)pack.motion(result.effect_motion);
     const auto collision = array(metadata[@"collision_words"], 60, "Knuckles collision records");
     std::array<std::uint32_t, 60> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

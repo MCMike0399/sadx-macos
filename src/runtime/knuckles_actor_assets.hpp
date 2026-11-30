@@ -30,6 +30,10 @@ struct KnucklesActorAssets {
     std::array<character_pack::ResourceId, 23> equipment_models{};
     // KNUCKLES_OBJECTS rows 51, 53 and 52, the direct-ahead sensor tree.
     std::array<character_pack::ResourceId, 3> direct_ahead_objects{};
+    // KNUCKLES_OBJECTS rows 54..56 and KNUCKLES_MOTIONS[0], the shared
+    // initialization-effect face work of Knuckles_ChildTaskA.
+    std::array<character_pack::ResourceId, 3> effect_objects{};
+    character_pack::ResourceId effect_motion = 0;
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native

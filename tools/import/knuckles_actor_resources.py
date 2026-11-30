@@ -151,6 +151,15 @@ def append_knuckles(dll, exe, importer, actions):
     if exe.read(0x7c9480, len(direct_code)) != direct_code:
         raise ValueError('Knuckles direct-ahead declaration bytes changed')
     direct_ahead = [importer.object(object_declarations[index]) for index in (51, 53, 52)]
+    # Knuckles_ChildTaskA copies KNUCKLES_OBJECTS rows 54..56 and
+    # KNUCKLES_MOTIONS[0] into the shared 0x20-byte face work. The effect
+    # objects and their two-factor shape motion are appended after every
+    # existing record, so the earlier identities stay byte identical.
+    effect_objects = [importer.object(object_declarations[index]) for index in (54, 55, 56)]
+    motion_table = export(dll, '___KNUCKLES_MOTIONS')
+    effect_motion_address = dll.unpack('<I', motion_table)[0]
+    effect_motion = importer.shape_motion(
+        effect_motion_address, importer.object_vertex_counts(object_declarations[56]))
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -165,6 +174,7 @@ def append_knuckles(dll, exe, importer, actions):
         'recipes': rows, 'joins': joins,
         'equipment_objects': equipment_objects, 'equipment_models': equipment_models,
         'direct_ahead_objects': direct_ahead,
+        'effect_objects': effect_objects, 'effect_motion': effect_motion,
         'collision_words': list(struct.unpack('<%dI' % (COLLISION_BYTES // 4), collision)),
         'texture_character': 3}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -182,7 +192,13 @@ def append_knuckles(dll, exe, importer, actions):
              'sha256': digest(collision), 'bytes': collision.hex()},
             {'name': 'KnucklesDirectAheadModels', 'source_address': '0x7c9480',
              'rows': [51, 53, 52], 'objects': direct_ahead,
-             'bytes': direct_code.hex()}],
+             'bytes': direct_code.hex()},
+            {'name': 'KnucklesInitializationEffectObjects', 'source_table': hex(object_table),
+             'rows': [54, 55, 56], 'objects': effect_objects,
+             'bytes': dll.read(object_table + 4 * 54, 4 * 3).hex()},
+            {'name': 'KnucklesInitializationEffectMotion', 'source_table': hex(motion_table),
+             'source_address': hex(effect_motion_address), 'motion': effect_motion,
+             'bytes': dll.read(effect_motion_address, 12).hex()}],
         'limits': ['Only reached request0 action payload is appended; complete115 recipes retain explicit unavailable boundaries.',
                    'Recipe36 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail, display and destructor remain native lower dependencies.',

@@ -100,6 +100,12 @@ int main(int argc, char **argv) {
                         assets.equipment_objects[15] != 0 && assets.equipment_models.size() == 23 &&
                         assets.equipment_models[0] != 0 && assets.equipment_models[22] != 0,
                     "equipment object and model rows bind");
+            require(assets.effect_objects.size() == 3 && assets.effect_objects[0] != 0 &&
+                        assets.effect_objects[1] != 0 && assets.effect_objects[2] != 0 &&
+                        assets.effect_motion != 0,
+                    "initialization-effect object and motion rows bind");
+            const auto effect_motion = pack.motion(assets.effect_motion);
+            require(effect_motion.part_count == 2, "effect motion carries two shape parts");
             require(assets.collision_info.size() == 5, "five collision records");
             // The upgrade tail swaps KNUCKLES_OBJECTS rows 58..73 before the
             // display submit; prove those rows are part of the drawn action tree.
