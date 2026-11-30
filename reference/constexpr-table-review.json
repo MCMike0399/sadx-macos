@@ -1182,6 +1182,23 @@
         "tests/unit/native_miles_assets.mm"
       ],
       "verification_limit": "Asset closure tests bind the imported model identities; the morph primitives remain shared engine seams."
+    },
+    "src/player/char_bubble_table.cpp::kCharacterBubbleTable": {
+      "sha256": "4961800aaaba04f2cb45af4d5500942e7fd864b1cf7776d326d87fe5a8712792",
+      "classification": "typed_content",
+      "purpose": "Imported CharBubble group table: five 216-byte groups and three 72-byte variant rows. The task reads the group character at +0 and the variant roll threshold at +0x34; the emitter renders the pinned image and the unit compares every value.",
+      "evidence": [
+        {
+          "path": "src/player/char_bubble_table.cpp",
+          "line": 6,
+          "sha256": "8f4cd5fdb876b68b783956cf69146e501448f82c8e64e5b9a7676956bccb4a14"
+        }
+      ],
+      "verification": [
+        "tests/unit/char_bubble.cpp",
+        "tools/oracles/verify_original_player_auxiliary_effect.py"
+      ],
+      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
     }
   },
   "retired": {
