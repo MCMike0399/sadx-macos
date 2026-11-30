@@ -5,6 +5,7 @@
 #include "player/animation/animation_engine.hpp"
 #include "player/player_heading.hpp"
 #include "player/sonic_player.hpp"
+#include <cstring>
 #include <memory>
 
 namespace sadx::big_selection {
@@ -574,12 +575,31 @@ void run(Context &context, const TaskHandle &object) {
 
 // Big's three mode-zero children. Child A is the shared face effect; child B
 // swaps object 27's model through the BIG_MODELS rows while the player task
-// exists; the HUD task installs its draw callback on the first tick.
+// exists and deforms the rod chain; the HUD task installs its draw callback on
+// the first tick.
 namespace {
 constexpr unsigned kEffectSiblingRow = 26;
 constexpr unsigned kEffectOriginalRow = 27;
 constexpr unsigned kEffectMorphedRow = 28;
 constexpr unsigned kEffectMotionRow = 0;
+
+// BigChildTaskB's chain literals, in source order. The 0.2 appears twice: the
+// vertical-speed dead zone and the speed-to-angle scale.
+constexpr float kRodDeadZone = 0.2f;
+constexpr float kRodDamping = 0.98f;
+constexpr float kRodAngleScale = 0.2f;
+constexpr float kRodAngleUnits = 4096.0f;
+// The two clamp flags the source stores in ang_spd.z before rounding it by
+// 0x200 steps for njCos.
+constexpr std::int32_t kRodSwingUp = 0x8000;
+constexpr std::int32_t kRodAngleBias = 0x1000;
+constexpr std::int32_t kRodAngleMask = 0xfe00;
+// The inline rod deformation regions, tested on each source vertex's Z.
+constexpr float kRodFullLimitNegative = -8.0f;
+constexpr float kRodFullLimitPositive = 8.0f;
+constexpr float kRodHalfLimitNegative = -4.0f;
+constexpr float kRodHalfLimitPositive = 4.0f;
+constexpr float kRodPivot = 4.0f;
 
 ChildSwapWork &child_work(const TaskHandle &task) {
     const auto work = task ? std::static_pointer_cast<ChildSwapWork>(
@@ -593,7 +613,130 @@ void restore_child_model(const TaskHandle &task) {
     auto &work = child_work(task);
     work.calls->set_object_model(work.object, work.original_model);
 }
+HudWork &hud_work(const TaskHandle &task) {
+    const auto work = task ? std::static_pointer_cast<HudWork>(task->auxiliary_native_work)
+                           : nullptr;
+    if (!work || !work->calls)
+        throw sonic::Unavailable("native_big_hud_work");
+    return *work;
+}
+float rod_word_float(const std::uint32_t *words, std::size_t index) {
+    float value;
+    std::memcpy(&value, &words[index], sizeof(value));
+    return value;
+}
+void rod_store_float(std::uint32_t *words, std::size_t index, float value) {
+    std::memcpy(&words[index], &value, sizeof(value));
+}
 } // namespace
+
+ChildRodSwingResult advance_rod_swing(ChildRodMotion &motion, float player_vertical_speed,
+                                      ChildRodTrig &trig, fidelity::Context &arithmetic) {
+    // The source loads |spd.y|, compares it with the player's spd.y and stores
+    // the player speed with the up flag when smaller. Otherwise it compares the
+    // negated absolute value: a strictly greater result stores the down flag.
+    const fidelity::ExactFloat absolute(
+        arithmetic, fidelity::absolute_float(motion.vertical_speed));
+    if (absolute.compare(player_vertical_speed) == X87Comparison::less) {
+        motion.vertical_speed = player_vertical_speed;
+        motion.swing_angle = kRodSwingUp;
+    } else {
+        if ((-absolute).compare(player_vertical_speed) == X87Comparison::greater) {
+            motion.vertical_speed = player_vertical_speed;
+            motion.swing_angle = 0;
+        }
+    }
+    // Dead zone: at or beyond plus/minus 0.2 the speed decays by 0.98, values
+    // inside snap to zero. The source reloads the stored float for each test.
+    const auto upper =
+        fidelity::ExactFloat(arithmetic, motion.vertical_speed).compare(kRodDeadZone);
+    bool decay = upper == X87Comparison::greater || upper == X87Comparison::equal;
+    if (!decay) {
+        const auto lower =
+            fidelity::ExactFloat(arithmetic, motion.vertical_speed).compare(-kRodDeadZone);
+        decay = lower == X87Comparison::less || lower == X87Comparison::equal;
+        if (!decay)
+            motion.vertical_speed = 0.0f;
+    }
+    if (decay)
+        motion.vertical_speed =
+            (fidelity::ExactFloat(arithmetic, motion.vertical_speed) * kRodDamping).rounded();
+    // The swing flag advances by 0x1000 and is masked to 0x200 steps before
+    // njCos. The rod angle is spd.y * 0.2 * cos * 4096, truncated.
+    motion.swing_angle = static_cast<std::int32_t>(
+        (static_cast<std::uint32_t>(motion.swing_angle) + kRodAngleBias) &
+        static_cast<std::uint32_t>(kRodAngleMask));
+    const auto cosine = trig.cosine(motion.swing_angle);
+    auto angle = (fidelity::ExactFloat(arithmetic, motion.vertical_speed) * kRodAngleScale) *
+                 fidelity::ExactFloat::retained(arithmetic, cosine);
+    angle = angle * kRodAngleUnits;
+    ChildRodSwingResult result;
+    result.vertical_speed = motion.vertical_speed;
+    result.swing_angle = motion.swing_angle;
+    result.rod_angle =
+        static_cast<std::int32_t>(static_cast<std::uint32_t>(angle.truncated_integer()));
+    return result;
+}
+
+ChildRodFailure deform_rod_vertices(const ChildRodGeometry &geometry, std::int32_t angle,
+                                    NinjaMatrixPrimitives &matrices,
+                                    fidelity::Context &arithmetic) {
+    const std::size_t count = geometry.source_count;
+    // The source trusts the imported layouts; the native boundary refuses a
+    // missing array or a destination that cannot hold every source vertex.
+    if (!geometry.source_points || !geometry.destination_points ||
+        geometry.destination_count < count)
+        return ChildRodFailure::geometry;
+    // Four independent source matrices, built every tick before the loop: the
+    // unit matrix rotated about X by the full, half, negated and negated-half
+    // rod angle. The negated angles use the source's 16-bit negation widths.
+    NinjaMatrix full = matrices.unit_matrix();
+    if (angle != 0)
+        matrices.rotate_x(full, static_cast<std::uint16_t>(angle), arithmetic);
+    NinjaMatrix half = matrices.unit_matrix();
+    const auto half_angle = angle >> 1;
+    if (half_angle != 0)
+        matrices.rotate_x(half, static_cast<std::uint16_t>(half_angle), arithmetic);
+    NinjaMatrix negative_full = matrices.unit_matrix();
+    if (angle != 0)
+        matrices.rotate_x(negative_full,
+                          static_cast<std::uint16_t>(ninja_wrapped_negation(angle)), arithmetic);
+    NinjaMatrix negative_half = matrices.unit_matrix();
+    const auto negative_angle = static_cast<std::int32_t>(0U - static_cast<std::uint32_t>(angle));
+    const auto negative_half_angle = negative_angle >> 1;
+    if (negative_half_angle != 0)
+        matrices.rotate_x(negative_half, static_cast<std::uint16_t>(negative_half_angle),
+                          arithmetic);
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::size_t at = index * 3;
+        const float x = rod_word_float(geometry.source_points, at);
+        const float y = rod_word_float(geometry.source_points, at + 1);
+        const float z = rod_word_float(geometry.source_points, at + 2);
+        // The four Z regions are tested in source order. NaNs compare false in
+        // every test, matching the source's unordered branches, which skip.
+        const NinjaMatrix *matrix = nullptr;
+        if (z < kRodFullLimitNegative)
+            matrix = &full;
+        else if (z > kRodFullLimitPositive)
+            matrix = &negative_full;
+        else if (z < kRodHalfLimitNegative)
+            matrix = &half;
+        else if (z > kRodHalfLimitPositive)
+            matrix = &negative_half;
+        else
+            continue;
+        const NinjaVector input{
+            x, (fidelity::ExactFloat(arithmetic, y) + kRodPivot).rounded(), z};
+        NinjaVector output{};
+        if (!matrices.calculate_vector(*matrix, input, output, arithmetic))
+            return ChildRodFailure::transform;
+        rod_store_float(geometry.destination_points, at, output.x);
+        rod_store_float(geometry.destination_points, at + 1,
+                        (fidelity::ExactFloat(arithmetic, output.y) - kRodPivot).rounded());
+        rod_store_float(geometry.destination_points, at + 2, output.z);
+    }
+    return ChildRodFailure::none;
+}
 
 void child_a_task(TaskScheduler &scheduler, const TaskHandle &task) {
     character_initialization_effect::initialize(scheduler, task, kEffectSiblingRow,
@@ -612,14 +755,20 @@ void child_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
         view.mode = 1;
         task->destructor = child_b_destruct;
         break;
-    case 1:
+    case 1: {
         // The source frees the task when playertwp[player] is null, setting
-        // mode two and returning before the common model store.
+        // mode two and returning before the chain or the common model store.
         if (!calls->player_present(view.player_index)) {
             view.mode = 2;
             return;
         }
-        throw sonic::Unavailable("native_big_child_b_mode");
+        const auto result =
+            advance_rod_swing(work.motion, calls->player_vertical_speed(view.player_index),
+                              calls->rod_trig(), calls->arithmetic());
+        view.rotation[2] = result.rod_angle;
+        calls->deform_rod(result.rod_angle);
+        break;
+    }
     default:
         // Source CheckThingButThenDeleteObject defers deletion one tick.
         (void)scheduler.free_task(task);
@@ -646,7 +795,25 @@ void hud_main(TaskScheduler &scheduler, const TaskHandle &task) {
     }
 }
 
-void hud_draw(TaskScheduler &, const TaskHandle &) {
-    throw sonic::Unavailable("native_big_hud_draw");
+HudDrawOutcome hud_draw_guards(const HudGuardState &state) {
+    // BigHud_DrawWeightAndLife's early returns, in source order: no HUD on the
+    // Twinkle Circuit board, on a missed frame, while HideHud is negative, or
+    // in the fishing mode while an event/mission-clear status is active.
+    if (state.twinkle_circuit)
+        return HudDrawOutcome::inactive;
+    if (state.missed_frames != 0)
+        return HudDrawOutcome::inactive;
+    if (state.hide_hud < 0)
+        return HudDrawOutcome::inactive;
+    if (state.global_mode == 10 && state.mission_clear)
+        return HudDrawOutcome::inactive;
+    return HudDrawOutcome::draw;
+}
+
+void hud_draw(TaskScheduler &, const TaskHandle &task) {
+    auto &work = hud_work(task);
+    if (hud_draw_guards(work.calls->guards()) == HudDrawOutcome::inactive)
+        return;
+    work.calls->draw_weight_and_life();
 }
 } // namespace sadx::big_selection

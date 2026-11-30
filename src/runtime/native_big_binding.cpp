@@ -23,6 +23,7 @@
 #include "player/sonic_player_internal.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
+#include "math/ninja_math.hpp"
 #include "runtime/native_sonic_fields.hpp"
 #include <cstring>
 #include <memory>
@@ -1392,13 +1393,18 @@ struct BigEffectCalls final : character_initialization_effect::Calls {
     static constexpr std::uint32_t kEventFaceOffset = 0x5c;
     Context &context;
 };
-// NOTSA: Big child B reads only the player task presence; its model swap uses
-// BIG_OBJECTS row 27 and BIG_MODELS rows 0/1 from the imported table.
+// NOTSA: Big child B reads the player task presence, the player's vertical
+// speed, and the imported BIG_MODELS rows 0/1. The rod chain deformation
+// borrows the scene geometry and the engine matrix owner.
 struct BigChildCalls final : ChildCalls {
     native::PlayerSystem &players;
     character_pack::SceneState *scene;
+    native::Display &rendering;
     explicit BigChildCalls(Context &context)
-        : players(context.players), scene(&context.scene) {}
+        : players(context.players), scene(&context.scene), rendering(context.rendering) {
+        math_ = std::make_unique<NinjaMath>(
+            rendering.matrix_primitives().source_math(rendering.arithmetic()));
+    }
     bool player_present(std::uint8_t index) override {
         auto &registry = players.registry;
         if (index >= registry.primary.size())
@@ -1411,6 +1417,59 @@ struct BigChildCalls final : ChildCalls {
             missing("native_big_child_scene");
         scene->objects.object(object).model = model;
     }
+    float player_vertical_speed(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.motion.size() || !registry.motion[index])
+            missing("native_big_child_player_motion");
+        return registry.motion[index]->motion.speed.y;
+    }
+    ChildRodTrig &rod_trig() override { return trig_; }
+    fidelity::Context &arithmetic() override { return rendering.arithmetic(); }
+    void deform_rod(std::int32_t angle) override {
+        if (!scene)
+            missing("native_big_child_scene");
+        if (!players.big_assets)
+            missing("native_big_child_actor_assets");
+        const auto &asset = *players.big_assets;
+        const auto source_model = scene->geometry.model(asset.swap_models[0]);
+        const auto destination_model = scene->geometry.model(asset.swap_models[1]);
+        auto &source_points = scene->geometry.vector_words(source_model.points);
+        auto &destination_points = scene->geometry.vector_words(destination_model.points);
+        const ChildRodGeometry geometry{source_points.data(), source_model.vertex_count,
+                                        destination_points.data(), destination_model.vertex_count};
+        const auto result = deform_rod_vertices(geometry, angle,
+                                                rendering.matrix_primitives(),
+                                                rendering.arithmetic());
+        if (result == ChildRodFailure::geometry)
+            missing("native_big_child_rod_geometry");
+        if (result == ChildRodFailure::transform)
+            missing("native_big_child_rod_transform");
+    }
+    struct Trig final : ChildRodTrig {
+        explicit Trig(const std::unique_ptr<NinjaMath> &math) : math(math) {}
+        const std::unique_ptr<NinjaMath> &math;
+        X87Value cosine(std::int32_t angle) override {
+            if (!math)
+                missing("native_big_child_rod_trig");
+            return math->cos_extended(angle);
+        }
+    };
+    std::unique_ptr<NinjaMath> math_;
+    Trig trig_{math_};
+};
+// NOTSA: the fishing HUD's guard owners. MissedFrames is the session's pending
+// logic ticks; HideHud, IsTwinkleCircuit, ulGlobalMode and GetMiClearStatus are
+// guest-only owners that no native state owns yet. The HUD task is created only
+// for Big at player index zero, so the CharacterSelect preview never reaches
+// this callback.
+struct BigHudCalls final : HudCalls {
+    native::Display &rendering;
+    explicit BigHudCalls(Context &context) : rendering(context.rendering) {}
+    HudGuardState guards() override {
+        (void)rendering;
+        missing("native_big_hud_guards");
+    }
+    void draw_weight_and_life() override { missing("native_big_hud_draw_body"); }
 };
 namespace {
 std::shared_ptr<ChildSwapWork> make_child_swap(Context &context, unsigned object,
@@ -1460,6 +1519,10 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
         created.task->auxiliary_native_work = std::move(work);
     } else if (kind == 1) {
         created.task->auxiliary_native_work = std::move(swap);
+    } else if (kind == 2) {
+        auto work = std::make_shared<HudWork>();
+        work->calls = std::make_shared<BigHudCalls>(context);
+        created.task->auxiliary_native_work = std::move(work);
     }
     return created.task;
 }

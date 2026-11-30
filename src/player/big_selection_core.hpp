@@ -5,6 +5,8 @@
 #include "engine/ninja_matrix.hpp"
 #include "player/player_initialization.hpp"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 
@@ -197,22 +199,72 @@ bool check_morph(Context &, const TaskWorkHandle &);
 void morph_vertices(Context &, unsigned target, float amount);
 TaskHandle create_child_task(Context &, unsigned kind, std::int32_t level, std::uint8_t index);
 
+// NOTSA: the child's zeroed 64-byte motion allocation (created with flags 3).
+// BigChildTaskB mode one reads and writes only spd.y and ang_spd.z; the rest
+// stays zero. The model swap itself owns no motion state.
+struct ChildRodMotion {
+    std::array<std::uint8_t, 8> reserved_00{};
+    float vertical_speed = 0;                   // motionwk spd.y
+    std::array<std::uint8_t, 36> reserved_0c{};
+    std::int32_t swing_angle = 0;               // motionwk ang_spd.z
+    std::array<std::uint8_t, 12> reserved_34{};
+};
+static_assert(sizeof(ChildRodMotion) == 64);
+static_assert(offsetof(ChildRodMotion, vertical_speed) == 8);
+static_assert(offsetof(ChildRodMotion, swing_angle) == 48);
+// NOTSA: the source njCos callee. Its binary32 argument is masked by the
+// caller and its x87 register result feeds the next multiply without a store.
+struct ChildRodTrig {
+    virtual ~ChildRodTrig() = default;
+    virtual X87Value cosine(std::int32_t angle) = 0;
+};
 // NOTSA: Big's mode-zero children. Child A installs the shared face effect;
-// child B swaps object 27's model while the player task exists; the HUD task
-// only installs its draw callback on its first tick. The binding stores the
-// player index byte into each created child's primary work.
+// child B swaps object 27's model while the player task exists and deforms the
+// rod chain each tick; the HUD task only installs its draw callback on its
+// first tick. The binding stores the player index byte into each created
+// child's primary work.
 struct ChildCalls {
     virtual ~ChildCalls() = default;
     virtual bool player_present(std::uint8_t index) = 0;
     virtual void set_object_model(character_pack::ResourceId object,
                                   character_pack::ResourceId model) = 0;
+    // playermwp[index] spd.y, the clamp target of the rod chain.
+    virtual float player_vertical_speed(std::uint8_t index) = 0;
+    virtual ChildRodTrig &rod_trig() = 0;
+    virtual fidelity::Context &arithmetic() = 0;
+    // The inline model-1 chain deformation of BIG_MODELS row 1.
+    virtual void deform_rod(std::int32_t angle) = 0;
 };
 struct ChildSwapWork {
     character_pack::ResourceId object = 0;
     character_pack::ResourceId swapped_model = 0;
     character_pack::ResourceId original_model = 0;
+    ChildRodMotion motion{};
     std::shared_ptr<ChildCalls> calls;
 };
+
+// NOTSA: BigChildTaskB mode one's arithmetic core. The vertical-speed clamp,
+// the 0.2 dead zone with 0.98 damping, the ±0x8000 swing flag rounded to
+// 0x200 steps, njCos and the 0.2 * 4096 rod angle stay in source order.
+struct ChildRodSwingResult {
+    float vertical_speed = 0;
+    std::int32_t swing_angle = 0;
+    std::int32_t rod_angle = 0;
+};
+ChildRodSwingResult advance_rod_swing(ChildRodMotion &, float player_vertical_speed,
+                                      ChildRodTrig &, fidelity::Context &);
+// NOTSA: one imported rod model's mutable point words, three binary32 words
+// each. The chain copies BIG_MODELS row 0 into row 1, rotating each vertex by
+// the matrix its Z region selects around the Y = 4 pivot.
+struct ChildRodGeometry {
+    std::uint32_t *source_points = nullptr;
+    std::size_t source_count = 0;
+    std::uint32_t *destination_points = nullptr;
+    std::size_t destination_count = 0;
+};
+enum class ChildRodFailure { none, geometry, transform };
+ChildRodFailure deform_rod_vertices(const ChildRodGeometry &, std::int32_t angle,
+                                    NinjaMatrixPrimitives &, fidelity::Context &);
 // FUNCTION: SONIC 0x48c6a0 BigChildTaskA
 void child_a_task(TaskScheduler &, const TaskHandle &);
 // FUNCTION: SONIC 0x48c720 BigChildTaskB
@@ -221,7 +273,29 @@ void child_b_task(TaskScheduler &, const TaskHandle &);
 void child_b_destruct(TaskScheduler &, const TaskHandle &);
 // FUNCTION: SONIC 0x470090 BigHud_Main
 void hud_main(TaskScheduler &, const TaskHandle &);
-// STUB: SONIC 0x46fb00 BigHud_DrawWeightAndLife
+// NOTSA: the guard prefix BigHud_DrawWeightAndLife reads before any sprite
+// submission. Zero missed frames, a non-negative HideHud, and no Twinkle
+// Circuit or mission-clear gate are required to reach the drawing body.
+struct HudGuardState {
+    std::int32_t missed_frames = 0;   // MissedFrames (loop_count)
+    std::int8_t hide_hud = 0;         // HideHud
+    std::int32_t global_mode = 0;     // ulGlobalMode
+    bool twinkle_circuit = false;     // IsTwinkleCircuit
+    bool mission_clear = false;       // GetMiClearStatus
+};
+enum class HudDrawOutcome { inactive, draw };
+HudDrawOutcome hud_draw_guards(const HudGuardState &);
+struct HudCalls {
+    virtual ~HudCalls() = default;
+    virtual HudGuardState guards() = 0;
+    // Unreached in the CharacterSelect preview; the standard ring/timer/lives
+    // sprites and the weight gauge are a separate HUD recovery.
+    virtual void draw_weight_and_life() = 0;
+};
+struct HudWork {
+    std::shared_ptr<HudCalls> calls;
+};
+// FUNCTION: SONIC 0x46fb00 BigHud_DrawWeightAndLife
 void hud_draw(TaskScheduler &, const TaskHandle &);
 // STUB: SONIC 0x471ed0 FishingHud_Load
 TaskHandle create_lure_task(Context &, const TaskHandle &);
