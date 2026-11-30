@@ -266,13 +266,13 @@
       "evidence": [
         {
           "path": "src/player/ground_acceleration_native.cpp",
-          "line": 6,
-          "sha256": "f1729d583f165daf41bf49296fb839b3b9d0badbc73c5b13977060c0670eece9"
+          "line": 14,
+          "sha256": "e19f125e5aadcefc3e9514e3cbfde25497bf3ede404bbdab56b3fa22037abfa4"
         },
         {
           "path": "src/player/ground_acceleration_internal.hpp",
           "line": 1,
-          "sha256": "c9938bc44091750a8faeca2c6915b298295ff1e5dc2774718bef183657824595"
+          "sha256": "45ed64cab154db62eb4cc67a1a08d870ebbfef231ee2d1bf6436f9c122c19bfb"
         }
       ],
       "verification": [
@@ -961,8 +961,8 @@
       "evidence": [
         {
           "path": "src/player/miles_selection_core.cpp",
-          "line": 95,
-          "sha256": "a805810b0ff0fac7681f59465fafe1244b0029e3ebb93ca4a60437164a5588c3"
+          "line": 96,
+          "sha256": "e45ada7bc7d61d1afd770690dfc10e7ed982f0acbef789738663f1836ee66837"
         }
       ],
       "verification": [
@@ -977,8 +977,8 @@
       "evidence": [
         {
           "path": "src/player/knuckles_selection_core.cpp",
-          "line": 81,
-          "sha256": "9653d346766736c5eef5063210e7b675ab276fe5544c097ae3ff09dc6c1ae11c"
+          "line": 82,
+          "sha256": "2a88c3cb16a7d4a8ee97c313940017b5136d139e82eb74e3025b363511afe190"
         }
       ],
       "verification": [
@@ -994,8 +994,8 @@
       "evidence": [
         {
           "path": "src/player/knuckles_selection_core.cpp",
-          "line": 83,
-          "sha256": "9653d346766736c5eef5063210e7b675ab276fe5544c097ae3ff09dc6c1ae11c"
+          "line": 84,
+          "sha256": "2a88c3cb16a7d4a8ee97c313940017b5136d139e82eb74e3025b363511afe190"
         }
       ],
       "verification": [
@@ -1011,8 +1011,8 @@
       "evidence": [
         {
           "path": "src/player/knuckles_selection_core.cpp",
-          "line": 85,
-          "sha256": "9653d346766736c5eef5063210e7b675ab276fe5544c097ae3ff09dc6c1ae11c"
+          "line": 86,
+          "sha256": "2a88c3cb16a7d4a8ee97c313940017b5136d139e82eb74e3025b363511afe190"
         }
       ],
       "verification": [
@@ -1028,8 +1028,8 @@
       "evidence": [
         {
           "path": "src/player/knuckles_selection_core.cpp",
-          "line": 87,
-          "sha256": "9653d346766736c5eef5063210e7b675ab276fe5544c097ae3ff09dc6c1ae11c"
+          "line": 88,
+          "sha256": "2a88c3cb16a7d4a8ee97c313940017b5136d139e82eb74e3025b363511afe190"
         }
       ],
       "verification": [
@@ -1126,8 +1126,8 @@
       "evidence": [
         {
           "path": "src/player/miles_selection_core.cpp",
-          "line": 73,
-          "sha256": "a805810b0ff0fac7681f59465fafe1244b0029e3ebb93ca4a60437164a5588c3"
+          "line": 74,
+          "sha256": "e45ada7bc7d61d1afd770690dfc10e7ed982f0acbef789738663f1836ee66837"
         }
       ],
       "verification": [
@@ -1241,6 +1241,238 @@
         "tools/oracles/verify_original_player_auxiliary_effect.py"
       ],
       "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+    },
+    "src/player/gamma_ground_tail.cpp::kStandRequests": {
+      "sha256": "9ba6b3c0a7758fa3d996138def58fca4219c8e661266b928dc7aa8725c8c0c4c",
+      "classification": "numeric_encoding",
+      "purpose": "Source stand-request animation IDs (0x00, 0x2a, 0x2b, 0x49, 0x4a, 0x4b) tested for membership by the recovered gamma ground tail at SONIC 0x47f760; these are animation identifiers, not executable addresses.",
+      "evidence": [
+        {
+          "path": "src/player/gamma_ground_tail.cpp",
+          "line": 12,
+          "sha256": "1caee2e5f885f268371cbfc5b5e7af9761e4b9573b987f4c0bff13bd5dff3b88"
+        }
+      ],
+      "verification": [
+        "tests/unit/gamma_ground_tail.cpp"
+      ],
+      "verification_limit": "The unit exercises the membership set through the recovered tail; a separate byte-for-byte isolation of this literal set is not claimed."
+    },
+    "src/player/player_physics_constants.cpp::kRotationFloatBits": {
+      "sha256": "2f9898011b760f2ad6e751ba676c0f09a2888532916c7ffd675d74b4c050cec8",
+      "classification": "numeric_encoding",
+      "purpose": "Sixteen binary32 rotation-coefficient bit patterns in the named role order (high-input, cross-slope, low-input, ...), mirroring the first 64 bytes of build/assets/player-rotation-constants.bin extracted from exe addresses 0x7dfff0..0x7dcb60; bits are source data, not recomputed values.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 5,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_rotation.cpp",
+        "tools/oracles/verify_original_player_rotation.py"
+      ],
+      "verification_limit": "player_rotation.cpp hashes the 88-byte source-constant artifact and the oracle judges the rotation routines; table support itself is not exhaustively replayed."
+    },
+    "src/player/player_physics_constants.cpp::kRotationDoubleBits": {
+      "sha256": "8571b10edb1ed7309fee740f05109baa9b65f8009adce4cc153e50d6037c14e0",
+      "classification": "numeric_encoding",
+      "purpose": "Three binary64 rotation-coefficient bit patterns mirroring the last 24 bytes of build/assets/player-rotation-constants.bin from exe addresses 0x7e0168, 0x7dccd0 and 0x7dcce8; bits are source data, not recomputed values.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 13,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_rotation.cpp",
+        "tools/oracles/verify_original_player_rotation.py"
+      ],
+      "verification_limit": "player_rotation.cpp hashes the 88-byte source-constant artifact and the oracle judges the rotation routines; table support itself is not exhaustively replayed."
+    },
+    "src/player/player_physics_constants.cpp::kRotationConstants": {
+      "sha256": "b86b6019c95d38e4d49dd3fbc87c70c5e6c058beb4bd2593777fe9691aed365a",
+      "classification": "named_structure",
+      "purpose": "Named PlayerRotationConstants aggregate grouping the binary32 and binary64 rotation bit tables into their float_bits and double_bits members; the coefficients originate from exe addresses 0x7dfff0..0x7dcce8 via build/assets/player-rotation-constants.bin.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 15,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_rotation.cpp",
+        "tools/oracles/verify_original_player_rotation.py"
+      ],
+      "verification_limit": "The unit and oracle exercise the rotation routines over the assembled constants; the aggregate grouping itself is not separately replayed."
+    },
+    "src/player/player_physics_constants.cpp::kFloorAngleConstants": {
+      "sha256": "8846285184999ecb88e63bae10da9dcbf389d5fd6e6dd5d3d124332dfdd7d1ef",
+      "classification": "numeric_encoding",
+      "purpose": "Six floor-angle coefficients (upper/lower cuts, axis epsilon, angle units and positive/negative factors) mirroring build/assets/floor-angle-constants.bin from exe addresses 0x7e66d8, 0x7e66d4, 0x7e00e0 and 0x7dccd0/0x7dccc8/0x7dcce8.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 17,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_scene_position.cpp",
+        "tests/unit/floor_angles.cpp",
+        "tools/oracles/verify_original_floor_angles.py"
+      ],
+      "verification_limit": "player_scene_position.cpp copies the floor-angle artifact into the constants; floor_angles and the oracle exercise the arithmetic rather than a separate byte equality for this table."
+    },
+    "src/player/player_physics_constants.cpp::kPositionConstants": {
+      "sha256": "eb6b8ff9b1a842a795757a1d20be5cfab80c825b6e7fa5c6f43a6456606b938c",
+      "classification": "numeric_encoding",
+      "purpose": "Five position coefficients (speed cap, opposing dot, angle units and positive/negative factors) from exe addresses 0x7e012c, 0x7e01ac, 0x7dccd0, 0x7dccc8 and 0x7dcce8, mirroring build/assets/player-position-constants.bin.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 20,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_position.cpp",
+        "tools/oracles/verify_original_player_position.py"
+      ],
+      "verification_limit": "Existing judge/consumer paths identify verification to retain; not a claim of fresh execution or complete module fidelity."
+    },
+    "src/player/player_physics_constants.cpp::kAxisConstants": {
+      "sha256": "1958b282c900d48ad950290fd8d5bc170c3774b1f9800267f5695394c37eb44d",
+      "classification": "numeric_encoding",
+      "purpose": "The zero/one coordinate-axis comparison pair from exe addresses 0x7dcb2c and 0x7dcb10, mirroring build/assets/coordinate-axis-constants.bin.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 23,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/axis_projection.cpp",
+        "tools/oracles/verify_original_axis_projection.py"
+      ],
+      "verification_limit": "axis_projection.cpp requires the exact zero/one source words; the oracle exercises the axis and projection routines."
+    },
+    "src/player/player_physics_constants.cpp::kProjectionConstants": {
+      "sha256": "9972ca4419983dc78cea4414c8103f5a64dabafc305333df7bef3a0d28556166",
+      "classification": "numeric_encoding",
+      "purpose": "Projection-angle constants (negative one, angle units and angle factor) from exe addresses 0x7dcb0c, 0x7dccd0 and 0x7dccc8, mirroring build/assets/projection-angle-constants.bin.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 24,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_projection.cpp",
+        "tools/oracles/verify_original_projection_angle.py"
+      ],
+      "verification_limit": "player_projection.cpp digests the 28-byte source-constant artifact and checks zero/one/negative-one; the oracle judges the projection routines."
+    },
+    "src/player/player_physics_constants.cpp::kContactInitializerConstants": {
+      "sha256": "f40d2c40e71b28c5217de289aaabfe262a406b2dae15c3808f30f3f14a52b740",
+      "classification": "numeric_encoding",
+      "purpose": "Thirteen binary32 contact-offset coefficients from the pinned exe addresses in PlayerContactInitializationConstants::addresses (0x7dcb2c..0x7dcc98), mirroring build/assets/player-contact-initialization-constants.bin; bits are source data.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 27,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_contact_constants.cpp",
+        "tests/unit/player_contact_initializer.cpp",
+        "tools/oracles/verify_original_player_contact_initializer.py"
+      ],
+      "verification_limit": "player_contact_constants.cpp compares every initializer word against the 52-byte artifact; the initializer unit and oracle exercise the offset arithmetic."
+    },
+    "src/player/player_physics_constants.cpp::kContactAttributeConstants": {
+      "sha256": "b2cf3170540ae0299199f8c49f0bc6689a999dfd98d2928daf7aeb1fd00ec672",
+      "classification": "numeric_encoding",
+      "purpose": "Five material multipliers from exe data addresses 0x7dcc98, 0x7dd588, 0x7e0060, 0x7e007c and 0x7dd584 plus the five friction-priority floats from immediate stores at 0x43ccac..0x43ccda, mirroring build/assets/player-contact-attribute-constants.bin.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 33,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_contact_constants.cpp",
+        "tests/unit/player_contact_attributes.cpp",
+        "tools/oracles/verify_original_player_contact_attributes.py"
+      ],
+      "verification_limit": "player_contact_constants.cpp compares the multipliers and friction stores against the 40-byte artifact; the attribute unit and oracle exercise the application path."
+    },
+    "src/player/player_physics_constants.cpp::kBroadphaseConstants": {
+      "sha256": "e8cd302db51695648522f5be617029521be5981d986592b36581e597a725d29a",
+      "classification": "numeric_encoding",
+      "purpose": "Scene broadphase land padding and node distance scale from exe addresses 0x7df1c8 and 0x7e0600, mirroring the first eight bytes of build/assets/player-scene-constants.bin.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 35,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_contact_constants.cpp",
+        "tests/unit/player_scene.cpp",
+        "tools/oracles/verify_original_player_scene.py"
+      ],
+      "verification_limit": "player_contact_constants.cpp compares both fields against the 12-byte scene artifact; player_scene and the oracle exercise the broadphase query."
+    },
+    "src/player/player_physics_constants.cpp::kContactParameterRows": {
+      "sha256": "2882bc3def134bc90d8d29e9653f5ea253388fec43012e013845ce91f36dcb50",
+      "classification": "named_structure",
+      "purpose": "Eight per-character contact-parameter rows (weight, air_resist_y, run_accel) read from the source player-parameter records at exe address 0x9154e8, mirroring build/assets/player-parameters.bin offsets +120, +88 and +60; rows beyond the eight characters stay unobserved.",
+      "evidence": [
+        {
+          "path": "src/player/player_physics_constants.cpp",
+          "line": 38,
+          "sha256": "a8bf534e9e1938d1eac8fbbe48261f1844c815f9d1c9169bfb48372d44c1cfd0"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_contact_constants.cpp",
+        "tests/unit/player_contact_initializer.cpp",
+        "tests/unit/player_contact_attributes.cpp"
+      ],
+      "verification_limit": "player_contact_constants.cpp compares the three observed fields of all eight rows against the parameter artifact and requires rows 8 and beyond absent."
+    },
+    "src/player/player_scene_position_composition.cpp::kSceneTuning": {
+      "sha256": "11a751b5794e6c087c75ff64b6deac7b9f048bde88fb00c0faa290ad0fc49764",
+      "classification": "named_structure",
+      "purpose": "Compiler-pool scene tuning coefficients (wall alignment, push distance, landing speeds, angle factors) read from exe addresses 0x7dcc74..0x7e0188; the empty aggregate uses the literal defaults declared in player_scene_position_internal.hpp and mapped by the guest reference.",
+      "evidence": [
+        {
+          "path": "src/player/player_scene_position_composition.cpp",
+          "line": 14,
+          "sha256": "8bf3f56516925d595e8eea9eed68fa30d3a306b91ac176d9042806fd246d4201"
+        },
+        {
+          "path": "src/player/player_scene_position_internal.hpp",
+          "line": 248,
+          "sha256": "0b5b8b44362d39744808cc453cdf3688276cb3b9e9ebfc17e8ac4a6978f2cb09"
+        }
+      ],
+      "verification": [
+        "tests/unit/player_scene_position_composition.cpp",
+        "tests/unit/player_scene_position.cpp",
+        "tests/unit/player_scene_position_binding.cpp",
+        "tools/oracles/verify_original_player_scene_position.py"
+      ],
+      "verification_limit": "The composition unit exercises the reached phases; player_scene_position and the binding unit compare against the source scene-position artifact via GAME_EXE. Full contact-response tuning reachability is not claimed."
     }
   },
   "retired": {
