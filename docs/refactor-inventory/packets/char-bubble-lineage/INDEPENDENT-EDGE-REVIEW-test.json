@@ -1,0 +1,7 @@
+{
+  "edge_sha256": "d3702b78803fbe577173d77c57d1bbac1e9fa7060a9ebe82eaeb42c0c5f1fabe",
+  "reviewer": "Implementation sub-agent lineage review in packet/char-bubble-lineage (T3 worktree t3-9166d17e)",
+  "independent": true,
+  "verdict": "accept",
+  "limits": "Acceptance covers only this inactive whole-file lineage mapping for the CharBubble unification, not policy activation, current conformance, historical debt closure or integrated product qualification. The replacements are anchored at first-parent commits ee7b9bbb (owner, test) and a8477259 (table); the player_auxiliary_effect oracle summary is partial and no full emulator, journey or source-oracle pass is claimed. Prior open-review debt is preserved. Root review, activation and the coherent integration gate remain pending."
+}

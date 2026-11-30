@@ -1,0 +1,18 @@
+{
+  "historical_path": "tests/unit/player_auxiliary_effect.cpp",
+  "source_sha256": "2704b1498791b80bc240c74f780b83cff0292c317dc572943b955e413d76c8fb",
+  "member": {
+    "module": "tests/unit/player_auxiliary_effect",
+    "prior_disposition": "open_review",
+    "remaining_debt": [
+      "Not semantically reviewed; path, include and declaration indexing only.",
+      "The retired judge was never semantically reviewed; the rewritten char_bubble unit test inherits no coverage verdict."
+    ],
+    "observed_counts": {
+      "source_lines": 102,
+      "declaration_candidates": 1,
+      "consumers": 0,
+      "judge_candidates": 3
+    }
+  }
+}

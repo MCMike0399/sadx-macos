@@ -177,7 +177,249 @@
         "path": "docs/refactor-inventory/packets/animation-lineage/INDEPENDENT-DECODER-EDGE-REVIEW.json",
         "sha256": "d06dd79b4f33c030119f9f9aa6f1e64273c065b4c6707877be42eff074a7e6a6"
       }
+    },
+    {
+      "before": {
+        "path": "src/player/player_auxiliary_effect.hpp",
+        "sha256": "0e3a39d8824df0136473d19ded637c2173401373eba8570d7f80df79535e09af",
+        "commit": "f6c4e538af463a2eaf4c1fe961f04e8443d51878",
+        "proof": {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/baseline-player_auxiliary_effect.hpp.txt",
+          "sha256": "0e3a39d8824df0136473d19ded637c2173401373eba8570d7f80df79535e09af"
+        }
+      },
+      "replacements": [
+        {
+          "path": "src/player/char_bubble.hpp",
+          "sha256": "e770c99b1350361d4686c08c5f173ce551ed963b1f3ae476bf867b40bca7bee5",
+          "commit": "ee7b9bbbedc344be742f1d249b500dbf1658f6c3",
+          "proof": {
+            "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble.hpp.txt",
+            "sha256": "e770c99b1350361d4686c08c5f173ce551ed963b1f3ae476bf867b40bca7bee5"
+          }
+        },
+        {
+          "path": "src/player/char_bubble_table.hpp",
+          "sha256": "8dad30b77c6c40f1d0f1a10b8ce7f546020a6165aa1a5682c271c7fd27a3f358",
+          "commit": "a8477259547e80a0b293ca823669546f83a444e2",
+          "proof": {
+            "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble_table.hpp.txt",
+            "sha256": "8dad30b77c6c40f1d0f1a10b8ce7f546020a6165aa1a5682c271c7fd27a3f358"
+          }
+        }
+      ],
+      "member": {
+        "module": "src/player/player_auxiliary_effect",
+        "prior_disposition": "open_review",
+        "remaining_debt": [
+          "Not semantically reviewed; path, include and declaration indexing only.",
+          "The retired header was never semantically reviewed; the CharBubble replacement header and typed table own the scope but inherit no review, conformance or consumer closure."
+        ],
+        "observed_counts": {
+          "source_lines": 80,
+          "declaration_candidates": 9,
+          "consumers": 4,
+          "judge_candidates": 4
+        }
+      },
+      "disposition": "reviewed_migration",
+      "rationale": "Whole-file replacement lineage: the retired auxiliary-effect header types (asset table, selection, work, failure, sprite, runtime) are rewritten as the named CharBubble game-tier header plus the typed char_bubble table header. Source addresses and failure offsets leave the game tier for the adapter. This maps continuity of scope only, not semantic acceptance.",
+      "consumer_evidence": [
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-inventory-record-player_auxiliary_effect-hpp.json",
+          "sha256": "057064328588a063c7e9ecedb8430ed52ad5e2c65b4b968123b893d2bf1ee822"
+        },
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble.hpp.txt",
+          "sha256": "e770c99b1350361d4686c08c5f173ce551ed963b1f3ae476bf867b40bca7bee5"
+        }
+      ],
+      "behavior_evidence": [
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/behavior-oracle-player_auxiliary_effect.json.txt",
+          "sha256": "cd6e8cda39da91ee9e0ed1d9e2554f31a691f955ba56caabbb8f3ef553e7b5b9"
+        },
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/behavior-probe-native_player_auxiliary_effect.cpp.txt",
+          "sha256": "a1b5a6e91c44addd4743932abf2b912172d22f248aa3e73510059117aae379d1"
+        }
+      ],
+      "prior_member": {
+        "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-member-player_auxiliary_effect-hpp.json",
+        "sha256": "1ede68478b21e7854104998d213bb0af1b0291d0f72766fc217e53cffb74b570",
+        "commit": "82a33d1091f88701c7e985b5e204f66ed10dc5f9",
+        "proof": {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-member-player_auxiliary_effect-hpp.json",
+          "sha256": "1ede68478b21e7854104998d213bb0af1b0291d0f72766fc217e53cffb74b570"
+        }
+      },
+      "review": {
+        "path": "docs/refactor-inventory/packets/char-bubble-lineage/INDEPENDENT-EDGE-REVIEW-hpp.json",
+        "sha256": "f644de96a3e4abc576e0cd0e0e636703af7c9f04fc57bb05b1924d1a5ec7eb15"
+      }
+    },
+    {
+      "before": {
+        "path": "src/player/player_auxiliary_effect.cpp",
+        "sha256": "14ac88c81aef6da81cbc1444e92e1366e67fed54a7775d3cef0315825671b5ec",
+        "commit": "f6c4e538af463a2eaf4c1fe961f04e8443d51878",
+        "proof": {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/baseline-player_auxiliary_effect.cpp.txt",
+          "sha256": "14ac88c81aef6da81cbc1444e92e1366e67fed54a7775d3cef0315825671b5ec"
+        }
+      },
+      "replacements": [
+        {
+          "path": "src/player/char_bubble.cpp",
+          "sha256": "79443a675870c84f055bd6dc763795030f1976f01e36de3ca06510d94a3b061c",
+          "commit": "ee7b9bbbedc344be742f1d249b500dbf1658f6c3",
+          "proof": {
+            "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble.cpp.txt",
+            "sha256": "79443a675870c84f055bd6dc763795030f1976f01e36de3ca06510d94a3b061c"
+          }
+        },
+        {
+          "path": "src/player/char_bubble_table.cpp",
+          "sha256": "8f4cd5fdb876b68b783956cf69146e501448f82c8e64e5b9a7676956bccb4a14",
+          "commit": "a8477259547e80a0b293ca823669546f83a444e2",
+          "proof": {
+            "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble_table.cpp.txt",
+            "sha256": "8f4cd5fdb876b68b783956cf69146e501448f82c8e64e5b9a7676956bccb4a14"
+          }
+        }
+      ],
+      "member": {
+        "module": "src/player/player_auxiliary_effect",
+        "prior_disposition": "open_review",
+        "remaining_debt": [
+          "Not semantically reviewed; path, include and declaration indexing only.",
+          "The retired implementation was never semantically reviewed; the CharBubble replacement body carries only a partial oracle summary and inherits no conformance or consumer closure."
+        ],
+        "observed_counts": {
+          "source_lines": 181,
+          "declaration_candidates": 0,
+          "consumers": 1,
+          "judge_candidates": 4
+        }
+      },
+      "disposition": "reviewed_migration",
+      "rationale": "Whole-file replacement lineage: the retired implementation bodies (decode, initialize, destroy, display, update) are rewritten onto char_bubble.cpp with the typed table decoder in char_bubble_table.cpp. Instruction-shaped source boundaries and diagnostics become named services and boundary results. This maps continuity of scope only, not semantic acceptance.",
+      "consumer_evidence": [
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-inventory-record-player_auxiliary_effect-cpp.json",
+          "sha256": "d3a297951f850f0275e18c789d09df1985f611925a844b8ea82af4b8d945e34f"
+        },
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble.cpp.txt",
+          "sha256": "79443a675870c84f055bd6dc763795030f1976f01e36de3ca06510d94a3b061c"
+        }
+      ],
+      "behavior_evidence": [
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/behavior-oracle-player_auxiliary_effect.json.txt",
+          "sha256": "cd6e8cda39da91ee9e0ed1d9e2554f31a691f955ba56caabbb8f3ef553e7b5b9"
+        },
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/behavior-probe-native_player_auxiliary_effect.cpp.txt",
+          "sha256": "a1b5a6e91c44addd4743932abf2b912172d22f248aa3e73510059117aae379d1"
+        }
+      ],
+      "prior_member": {
+        "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-member-player_auxiliary_effect-cpp.json",
+        "sha256": "bdea5f30dbf35f25875618865c8c99967306206186e00f8e571b20d9b7e353df",
+        "commit": "82a33d1091f88701c7e985b5e204f66ed10dc5f9",
+        "proof": {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-member-player_auxiliary_effect-cpp.json",
+          "sha256": "bdea5f30dbf35f25875618865c8c99967306206186e00f8e571b20d9b7e353df"
+        }
+      },
+      "review": {
+        "path": "docs/refactor-inventory/packets/char-bubble-lineage/INDEPENDENT-EDGE-REVIEW-cpp.json",
+        "sha256": "23f71cab4807c6dfd419cb1219a4609b18be20f318bcfb34101e307fa567de29"
+      }
+    },
+    {
+      "before": {
+        "path": "tests/unit/player_auxiliary_effect.cpp",
+        "sha256": "2704b1498791b80bc240c74f780b83cff0292c317dc572943b955e413d76c8fb",
+        "commit": "f6c4e538af463a2eaf4c1fe961f04e8443d51878",
+        "proof": {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/baseline-player_auxiliary_effect-test.cpp.txt",
+          "sha256": "2704b1498791b80bc240c74f780b83cff0292c317dc572943b955e413d76c8fb"
+        }
+      },
+      "replacements": [
+        {
+          "path": "tests/unit/char_bubble.cpp",
+          "sha256": "79fadfa7881c569b3af6a9b961e73daffb9d07535c144e2c777699d4073f098f",
+          "commit": "ee7b9bbbedc344be742f1d249b500dbf1658f6c3",
+          "proof": {
+            "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble-test.cpp.txt",
+            "sha256": "79fadfa7881c569b3af6a9b961e73daffb9d07535c144e2c777699d4073f098f"
+          }
+        }
+      ],
+      "member": {
+        "module": "tests/unit/player_auxiliary_effect",
+        "prior_disposition": "open_review",
+        "remaining_debt": [
+          "Not semantically reviewed; path, include and declaration indexing only.",
+          "The retired judge was never semantically reviewed; the rewritten char_bubble unit test inherits no coverage verdict."
+        ],
+        "observed_counts": {
+          "source_lines": 102,
+          "declaration_candidates": 1,
+          "consumers": 0,
+          "judge_candidates": 3
+        }
+      },
+      "disposition": "reviewed_migration",
+      "rationale": "Judge replacement lineage: the retired auxiliary-effect unit test is rewritten as the char_bubble unit test against the named Services seam. The test role as a judge candidate is preserved; no coverage verdict is inherited.",
+      "consumer_evidence": [
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-inventory-record-player_auxiliary_effect-test.json",
+          "sha256": "c45f042656db3849f6fdfbe314cd7fd4cb7930660b5fbdcc2b9df3d0679bc334"
+        },
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/replacement-char_bubble-test.cpp.txt",
+          "sha256": "79fadfa7881c569b3af6a9b961e73daffb9d07535c144e2c777699d4073f098f"
+        }
+      ],
+      "behavior_evidence": [
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/behavior-oracle-player_auxiliary_effect.json.txt",
+          "sha256": "cd6e8cda39da91ee9e0ed1d9e2554f31a691f955ba56caabbb8f3ef553e7b5b9"
+        },
+        {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/proofs/behavior-probe-native_player_auxiliary_effect.cpp.txt",
+          "sha256": "a1b5a6e91c44addd4743932abf2b912172d22f248aa3e73510059117aae379d1"
+        }
+      ],
+      "prior_member": {
+        "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-member-player_auxiliary_effect-test.json",
+        "sha256": "336c3d1918da2b0a785c4b207af7d33deb5c3af02b18f700519b75644c60f829",
+        "commit": "82a33d1091f88701c7e985b5e204f66ed10dc5f9",
+        "proof": {
+          "path": "docs/refactor-inventory/packets/char-bubble-lineage/prior-member-player_auxiliary_effect-test.json",
+          "sha256": "336c3d1918da2b0a785c4b207af7d33deb5c3af02b18f700519b75644c60f829"
+        }
+      },
+      "review": {
+        "path": "docs/refactor-inventory/packets/char-bubble-lineage/INDEPENDENT-EDGE-REVIEW-test.json",
+        "sha256": "fc3d064dce1d7f8a2a1a0952e45fcce38b2502c33351e7da532b952e77b084d4"
+      }
     }
   ],
-  "previous": null
+  "previous": {
+    "receipt": {
+      "path": "docs/refactor-inventory/packets/char-bubble-lineage/predecessor-receipt-38b531e5.json",
+      "sha256": "f936f8d2f107023cc4db47cdc97c9a434cdb8a1fbf31053415c62974c4de6663"
+    },
+    "ledger": {
+      "path": "docs/refactor-inventory/packets/char-bubble-lineage/predecessor-ledger-7e3fdf.json",
+      "sha256": "7e3fdf30c953ef21356c71c279e2fad0311883f287db888ece1475fb735f176f"
+    },
+    "commit": "d39bcf0a31e9a381ca86accd3c89a21737b898c0",
+    "path": "docs/refactor-inventory/source-lineage-receipt.json"
+  }
 }
