@@ -42,6 +42,18 @@ load_sonic_model_assets(NSDictionary *actor, const character_pack::CharacterPack
     result.action_model = static_cast<character_pack::ResourceId>(
         integer(actor[@"action_model_object"], 1, pack.record_count(), "Sonic action model identity"));
     (void)pack.object(result.action_model);
+    // SonicInitializationEffect copies these three imported object rows and the
+    // shape motion into the player face work; each identity is a real record.
+    const auto effect_objects = array(actor[@"effect_objects"], 3, "Sonic effect objects");
+    for (std::size_t index = 0; index < result.effect_objects.size(); ++index) {
+        const auto identity = static_cast<character_pack::ResourceId>(integer(
+            effect_objects[index], 1, pack.record_count(), "Sonic effect object identity"));
+        (void)pack.object(identity);
+        result.effect_objects[index] = identity;
+    }
+    result.effect_motion = static_cast<character_pack::ResourceId>(
+        integer(actor[@"effect_motion"], 1, pack.record_count(), "Sonic effect motion identity"));
+    (void)pack.motion(result.effect_motion);
     id pair_rows = actor[@"vertex_pairs"];
     if (![pair_rows isKindOfClass:NSArray.class])
         throw std::runtime_error("invalid Sonic vertex-pair declarations");

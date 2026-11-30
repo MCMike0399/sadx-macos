@@ -8,7 +8,7 @@ import shutil
 import struct
 import subprocess
 
-CANONICAL_SHA256 = '56d2018d992457cf3f752135a1b246d4b111c2173f0a78c1ee2d7605b039fabe'
+CANONICAL_SHA256 = '4f418b2164c2594e80d42dac0a4c7acffff0d35167c81c2a535f1360b3760b72'
 PACK = Path('characters/sonic-selection.actions')
 ROWS = [2, 13, 14, 16, 18, 20, 22, 23]
 

@@ -40,7 +40,10 @@ enum class ResourceKind : std::uint32_t {
     Tracks,
     PositionKeys,
     RotationKeys,
-    Tracks3
+    Tracks3,
+    // Vertex/normal shape-motion factors: MDATA2 entries holding NJS_MKEY_P tables.
+    MorphTracks,
+    MorphKeys
 };
 struct ActionResource {
     ResourceId object;

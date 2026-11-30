@@ -23,7 +23,7 @@ SOURCE_SHA = "76bbaa1b6aa23872648e6f1f39642e4262403e372b4c4b32f20f0ec89780c2a5"
 KINDS = {"action": 1, "object": 2, "model": 3, "meshsets": 4,
          "materials": 5, "vectors": 6, "colors": 7, "uv": 8, "indices": 9,
          "attributes": 10, "motion": 11, "tracks": 12, "position_keys": 13,
-         "rotation_keys": 14, "tracks3": 15}
+         "rotation_keys": 14, "tracks3": 15, "morph_tracks": 16, "morph_keys": 17}
 
 
 def export(image, name):
@@ -211,6 +211,70 @@ class Importer:
             return bytes(result)
         return self.record("tracks3", address, count, build)
 
+    def morph_keys(self, address, count, vertices):
+        """NJS_MKEY_P table: one {keyframe, vertex-array} pair per face shape."""
+        def build():
+            result = bytearray(struct.pack("<I", count))
+            for index in range(count):
+                keyframe, pointer = self.image.unpack("<II", address + index * 8)
+                if not pointer:
+                    raise ValueError("missing face morph vertex array")
+                result.extend(struct.pack("<II", keyframe,
+                    self.array("vectors", pointer, vertices, 12)))
+            return bytes(result)
+        return self.record("morph_keys", address, count, build)
+
+    def morph_tracks(self, address, vertex_counts):
+        """MDATA2 vertex/normal factors for one face-shape part per object node."""
+        def build():
+            result = bytearray(struct.pack("<I", len(vertex_counts)))
+            for index, vertices in enumerate(vertex_counts):
+                shape, normal, shapes, normals = self.image.unpack(
+                    "<IIII", address + index * 16)
+                if normal or normals:
+                    raise ValueError("face morph normal factor is not imported")
+                if not shapes or not vertices:
+                    raise ValueError("face morph part has no vertex keys")
+                result.extend(struct.pack("<IIII",
+                    self.morph_keys(shape, shapes, vertices), 0, shapes, 0))
+            return bytes(result)
+        return self.record("morph_tracks", address, len(vertex_counts), build)
+
+    def shape_motion(self, address, vertex_counts):
+        """NJS_MOTION type 48 (VERT_4|NORM_5), one MDATA2 entry per object node."""
+        def build():
+            data, frames, motion_type, interpolation = self.image.unpack("<IIHH", address)
+            if motion_type != 48 or (interpolation & 15) != 2:
+                raise ValueError("face shape motion must be two-factor vertex/normal morph")
+            tracks = self.morph_tracks(data, vertex_counts)
+            return struct.pack("<IIHHI", tracks, frames, motion_type, interpolation,
+                               len(vertex_counts))
+        return self.record("motion", address, len(vertex_counts), build)
+
+    def object_vertex_counts(self, address):
+        """Pre-order model vertex counts, the order the face morph walks the tree."""
+        counts = []
+        active = set()
+        def visit(node):
+            if not node:
+                return
+            if node in active:
+                raise ValueError("cyclic face morph object tree")
+            active.add(node)
+            model, = self.image.unpack("<I", node + 4)
+            count = 0
+            if model:
+                count, = self.image.unpack("<i", model + 8)
+                if count < 0:
+                    raise ValueError("face morph model has a negative vertex count")
+            counts.append(count)
+            child, sibling = self.image.unpack("<II", node + 44)
+            visit(child)
+            visit(sibling)
+            active.remove(node)
+        visit(address)
+        return counts
+
     def action(self, address):
         def build():
             root, motion = self.image.unpack("<II", address)
@@ -254,6 +318,11 @@ class Importer:
                 elif kind == "tracks":
                     offsets = tuple(index * 16 + field for index in range(row["count"])
                                     for field in (0, 4))
+                elif kind == "morph_tracks":
+                    offsets = tuple(index * 16 + field for index in range(row["count"])
+                                    for field in (0, 4))
+                elif kind == "morph_keys":
+                    offsets = tuple(index * 8 + 4 for index in range(row["count"]))
                 else:
                     offsets = ()
             for offset in offsets:

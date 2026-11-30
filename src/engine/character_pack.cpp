@@ -68,6 +68,10 @@ std::uint32_t array_stride(ResourceKind kind) {
         return 16;
     case ResourceKind::Tracks3:
         return 24;
+    case ResourceKind::MorphTracks:
+        return 16;
+    case ResourceKind::MorphKeys:
+        return 8;
     default:
         return 0;
     }
@@ -107,6 +111,12 @@ class Validator {
             case ResourceKind::Tracks:
             case ResourceKind::Tracks3:
                 validate_tracks(id);
+                break;
+            case ResourceKind::MorphTracks:
+                validate_morph_tracks(id);
+                break;
+            case ResourceKind::MorphKeys:
+                validate_morph_keys(id);
                 break;
             default:
                 break;
@@ -314,13 +324,35 @@ class Validator {
     }
     void validate_motion(ResourceId id) {
         const auto value = pack_.motion(id);
-        if (!((value.channels == 3 && (value.interpolation & 15) == 2) ||
-              (value.channels == 7 && (value.interpolation & 15) == 3))) {
-            invalid("motion is not position/rotation MDATA2");
+        const auto factors = value.interpolation & 15;
+        // Type 48 is NJD_MTYPE_VERT_4|NJD_MTYPE_NORM_5, the face shape morph used
+        // by CharacterInitializationEffect; it uses MDATA2 with NJS_MKEY_P tables.
+        const bool shape = value.channels == 48 && factors == 2;
+        if (!shape && !((value.channels == 3 && factors == 2) ||
+                        (value.channels == 7 && factors == 3))) {
+            invalid("motion is not position/rotation or vertex/normal shape MDATA2");
         }
-        array_reference(id, value.tracks, (value.interpolation & 15) == 3 ? ResourceKind::Tracks3
-                                                                       : ResourceKind::Tracks,
+        array_reference(id, value.tracks,
+                        shape ? ResourceKind::MorphTracks
+                              : factors == 3 ? ResourceKind::Tracks3 : ResourceKind::Tracks,
                         value.part_count, true);
+    }
+    void validate_morph_tracks(ResourceId id) {
+        const auto& bytes = pack_.record(id).payload;
+        const auto count = integer(bytes, 0);
+        for (std::uint32_t index = 0; index < count; ++index) {
+            const auto offset = 4 + index * 16;
+            array_reference(id, integer(bytes, offset + 0), ResourceKind::MorphKeys,
+                            integer(bytes, offset + 8), true);
+            array_reference(id, integer(bytes, offset + 4), ResourceKind::MorphKeys,
+                            integer(bytes, offset + 12));
+        }
+    }
+    void validate_morph_keys(ResourceId id) {
+        const auto& bytes = pack_.record(id).payload;
+        const auto count = integer(bytes, 0);
+        for (std::uint32_t index = 0; index < count; ++index)
+            reference(id, integer(bytes, 4 + index * 8 + 4), ResourceKind::Vectors, true);
     }
     void validate_tracks(ResourceId id) {
         const auto& bytes = pack_.record(id).payload;
@@ -393,8 +425,8 @@ CharacterPack CharacterPack::decode(const std::vector<std::uint8_t>& bytes) {
         const auto kind = integer(bytes, cursor);
         const auto length = integer(bytes, cursor + 4);
         cursor += 8;
-        if (kind < 1 || kind > 15 ||
-            (kind == 15 && pack.schema_ != Schema::Selection) ||
+        if (kind < 1 || kind > 17 ||
+            (kind >= 15 && pack.schema_ != Schema::Selection) ||
             length > bytes.size() - cursor) {
             invalid("record " + std::to_string(index + 1) + " has invalid kind or truncated payload");
         }

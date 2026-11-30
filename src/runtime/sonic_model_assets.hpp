@@ -20,6 +20,11 @@ struct SonicModelDeclarations {
     std::array<character_pack::ResourceId, 3> direct_ahead{};
     // SONIC_OBJECTS slot 55, the aura transform root the direct-ahead task aims.
     character_pack::ResourceId action_model = 0;
+    // SONIC_OBJECTS slots 45, 46 and 47: the player face work's sibling,
+    // original and morphed-buffer objects.
+    std::array<character_pack::ResourceId, 3> effect_objects{};
+    // SONIC_MOTIONS slot 0: the vertex/normal shape motion the face buffer morphs with.
+    character_pack::ResourceId effect_motion = 0;
     std::array<SonicJoinDeclaration, 8> metal_joins{};
     std::array<SonicJoinDeclaration, 37> joins{};
     std::vector<std::vector<std::uint16_t>> pairs;
@@ -39,6 +44,10 @@ class SonicModelAssets {
     character_pack::ResourceId root() const { return declarations_.root; }
     character_pack::ResourceId join_target() const { return declarations_.join_target; }
     character_pack::ResourceId action_model() const { return declarations_.action_model; }
+    character_pack::ResourceId effect_object(unsigned index) const {
+        return declarations_.effect_objects.at(index);
+    }
+    character_pack::ResourceId effect_motion() const { return declarations_.effect_motion; }
     std::optional<character_pack::ResourceId> common_slot(unsigned index) const {
         const auto found = declarations_.common_slots.find(index);
         if (found == declarations_.common_slots.end())
