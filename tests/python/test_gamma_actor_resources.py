@@ -53,7 +53,7 @@ class GammaResources(unittest.TestCase):
         self.assertEqual(hashlib.sha256(old).hexdigest(), g.OLD_PACK_SHA)
         self.assertEqual(struct.unpack_from('<I', data, 12)[0], 22)
         self.assertTrue(all(r['round_trip_exact'] for r in self.proof['records']))
-        self.assertEqual(self.proof['appended_ids'], list(range(3535, self.result['records'] + 1)))
+        self.assertEqual(self.proof['appended_ids'], list(range(g.OLD_RECORDS + 1, self.result['records'] + 1)))
 
     def test_recipes_complete_and_inverse(self):
         table = g.export(self.dll, '___E102_ACTIONS')

@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
     assert(sadx::native::app::selection_prefix_matches(canonical));
     // An append-only pack differs only in the record-count word.
     auto appended = canonical;
-    const std::uint32_t appended_count = 3497;
+    const std::uint32_t appended_count = sadx::native::app::kCanonicalSelectionRecords + 1;
     appended[8] = appended_count & 0xff;
     appended[9] = (appended_count >> 8) & 0xff;
     appended[10] = (appended_count >> 16) & 0xff;

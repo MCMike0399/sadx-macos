@@ -11,10 +11,10 @@ namespace {
 // The canonical combined graph. An append-only display import may only follow
 // these records; its provenance must prove the prefix count and digest so no
 // existing resource identity can shift.
-constexpr std::size_t kCanonicalSelectionRecords = 3560;
-constexpr std::size_t kCanonicalSelectionBytes = 938320;
+constexpr std::size_t kCanonicalSelectionRecords = 3571;
+constexpr std::size_t kCanonicalSelectionBytes = 953072;
 constexpr const char *kCanonicalSelectionPrefix =
-    "4f418b2164c2594e80d42dac0a4c7acffff0d35167c81c2a535f1360b3760b72";
+    "671443798ff55b4a6f88ea2f92a3fbd9e9e730dd64822137d94566617952db64";
 // NOTSA: digest text at the imported-content boundary (same helper shape as save seeds).
 inline std::string sha256_text(const unsigned char *data, std::size_t size) {
     if (size > UINT32_MAX)
@@ -44,7 +44,7 @@ inline bool selection_prefix_matches(std::vector<unsigned char> bytes) {
 inline void require_selection_graph(const std::filesystem::path &directory,
                                     const character_pack::CharacterPack &pack) {
     const auto count = pack.record_count();
-    if (count == 3534 || count == kCanonicalSelectionRecords)
+    if (count == 3545 || count == kCanonicalSelectionRecords)
         return;
     const auto path = directory / "characters/sonic-selection.provenance.json";
     if (!std::filesystem::exists(path))
