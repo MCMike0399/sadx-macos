@@ -316,7 +316,7 @@ struct DisplayCalls {
     virtual bool has_event_action() = 0;
     // The source's status-0x100 hand-pose byte at playerwk +0x7e.
     virtual std::uint8_t hand_pose_flags() = 0;
-    // The shared event-action owner retains DrawEventModel's seam.
+    // Draws the primary's current event action through the shared owner.
     virtual void draw_event_model() = 0;
     // FUNCTION: SONIC 0x494570 Sonic_DrawShit
     virtual void draw_special_body() = 0;

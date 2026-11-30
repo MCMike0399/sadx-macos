@@ -7,6 +7,7 @@
 #include "player/character_shadow.hpp"
 #include "player/event_actions.hpp"
 #include "player/event_face.hpp"
+#include "player/event_model.hpp"
 #include "player/face_morph.hpp"
 #include "player/face_table.hpp"
 #include "player/ground_acceleration.hpp"
@@ -147,17 +148,76 @@ class SonicMotionView final : public animated_model::Motion {
         return *generated_->data;
     }
 };
-// NOTSA: one body submit through the canonical animated-model owner.
+// NOTSA: one body submit through the canonical animated-model owner. The owners
+// are borrowed directly so a transient adapter need not retain the Context.
+void submit_body_owners(native::Display &rendering, const native::ModelDrawEnvironment &environment,
+                        sonic_model::ObjectId root, animated_model::Motion *motion,
+                        float frame) {
+    object_draw::Context draw{rendering, environment};
+    animated_model::action_clip_no_scale(root, motion, frame, draw.animated(),
+                                         DisplayContext{rendering}.draw_state(), draw);
+}
 void submit_body(Context &context, sonic_model::ObjectId root, animated_model::Motion *motion,
                  float frame) {
     if (!context.rendering)
         missing("sonic_display_rendering");
     if (!context.model_environment)
         missing("sonic_display_model_environment");
-    object_draw::Context draw{*context.rendering, *context.model_environment};
-    animated_model::action_clip_no_scale(
-        root, motion, frame, draw.animated(), DisplayContext{*context.rendering}.draw_state(), draw);
+    submit_body_owners(*context.rendering, *context.model_environment, root, motion, frame);
 }
+// NOTSA: binds the shared event-model body to Sonic's display owners. It borrows
+// the session players and renderer directly instead of retaining the transient
+// per-callback Context, matching the fixed characteristic-effect adapters. The
+// event node carries imported identity pairs, so the reached pose uses the same
+// animated-model renderer as the installed table action.
+class EventModelCalls final : public event_model::Services {
+  public:
+    EventModelCalls(native::PlayerSystem &players, native::Display &rendering,
+                    const native::ModelDrawEnvironment &environment,
+                    std::function<void(std::int32_t)> palette)
+        : players_(players), rendering_(rendering), environment_(environment),
+          palette_(std::move(palette)) {}
+    void select_textures(texture_lifetime::List &list) override {
+        rendering_.output().select_texture_list(list);
+    }
+    void select_light(std::int32_t light) override {
+        if (!palette_)
+            missing("sonic_draw_event_palette");
+        palette_(light);
+    }
+    std::uint32_t motion_frame_count(character_pack::ResourceId motion) override {
+        return find_motion(motion).frame_count;
+    }
+    void draw_pose(character_pack::ResourceId object, character_pack::ResourceId motion,
+                   float frame, std::uint32_t flags) override {
+        // late_Action and late_ActionMesh carry other queue flags; the reached
+        // single PLON pose is the flag-zero late_ActionEx shape.
+        if (flags != 0)
+            missing("sonic_draw_event_flags");
+        const auto &row = find_motion(motion);
+        SonicMotionView view(row, motion_resources());
+        submit_body_owners(rendering_, environment_, object, &view, frame);
+    }
+    [[noreturn]] void unrecovered(const char *reason) override { missing(reason); }
+
+  private:
+    const animation::Motion &find_motion(character_pack::ResourceId motion) {
+        const auto &resources = motion_resources();
+        const auto found = resources.motions.find(static_cast<std::size_t>(motion));
+        if (found == resources.motions.end())
+            missing("sonic_draw_event_motion");
+        return found->second;
+    }
+    const animation::Resources &motion_resources() {
+        if (!players_.sonic_animation_assets)
+            missing("sonic_draw_event_assets");
+        return players_.sonic_animation_assets->resources();
+    }
+    native::PlayerSystem &players_;
+    native::Display &rendering_;
+    const native::ModelDrawEnvironment &environment_;
+    std::function<void(std::int32_t)> palette_;
+};
 // NOTSA: live owners for the jiggle child. They are copied from the creation
 // callback so the task keeps working on later frames; the stack Context is never
 // captured. The swing and deformation borrow the same owners the display uses.
@@ -1389,7 +1449,23 @@ struct Binding {
                        nullptr;
             }
             std::uint8_t hand_pose_flags() override { missing("sonic_display_hand_pose"); }
-            void draw_event_model() override { missing("sonic_draw_event_model"); }
+            void draw_event_model() override {
+                auto &context = binding.context;
+                if (!context.rendering)
+                    missing("sonic_display_rendering");
+                if (!context.model_environment)
+                    missing("sonic_display_model_environment");
+                // SonicDisplay's event branch calls the shared event-model
+                // wrapper, which supplies PaletteLightType to the body; the
+                // wrapper supplies the light, not this adapter.
+                event_model::Inputs inputs;
+                inputs.missed_frames = context.rendering->pending_logic_ticks() != 0;
+                inputs.loop_count = context.rendering->logic_increment();
+                EventModelCalls calls{context.players, *context.rendering,
+                                      *context.model_environment, context.display_palette};
+                event_model::draw_event_model(binding.arena(), binding.object->primary_work, calls,
+                                              inputs);
+            }
             animation::detail::NativeAccess::StateFields animation_fields() {
                 animation::View view{binding.physics(player), player.record->allocation};
                 return animation::detail::NativeAccess{}.state(view);
