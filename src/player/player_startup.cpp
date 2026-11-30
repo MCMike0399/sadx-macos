@@ -290,9 +290,10 @@ void initialize_auxiliary(std::int32_t index, const TaskHandle &task, Player &re
         throw error;
     }
     record.stage = Stage::AuxiliaryTask;
-    // The auxiliary callback uses a different taskwk union: +8 becomes a
-    // table pointer in the auxiliary initializer, not player_index/character_id. Keep its work in
-    // the generic native byte owner until its real shadow view is recovered.
+    // The auxiliary callback reinterprets the same taskwk: +1 state, +3 variant,
+    // +6 wait counter, +8 the selected character row, +0x10 the bubble list and
+    // +0x34 this float player index. player/char_bubble owns those meanings and
+    // reads the index from the source store below.
     const float encoded_index = fp.to_float(fp.from_int64(index));
     const auto stored_index =
         memory.write(record.auxiliary_task->primary_work, 52, &encoded_index, 4);
@@ -365,6 +366,9 @@ std::uint8_t &required_task_id(const TaskHandle &task) {
 }
 
 } // namespace
+std::optional<std::uint8_t> secondary_mode(const PlayerTaskState &task) {
+    return task.secondary_mode_at_1;
+}
 PrimaryView bind_primary_view(const TaskHandle &task) {
     auto &primary = *required_primary(task);
     return {required(primary.action_at_0, Boundary::PrimaryMode),

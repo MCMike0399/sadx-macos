@@ -120,8 +120,13 @@ class TitleScene final : private title_menu::Calls,
     static void exec_selection_gamma(TaskScheduler &, const TaskHandle &);
     static void display_selection_gamma(TaskScheduler &, const TaskHandle &);
     static void destroy_selection_gamma(TaskScheduler &, const TaskHandle &);
-    // STUB: SONIC 0x4a2b60 CharBubble_Init
+    // NOTSA: native boundary for the recovered CharBubble task; the game-tier
+    // owner is player/char_bubble.
     static void initialize_player_auxiliary(TaskScheduler &, const TaskHandle &);
+    static void exec_player_auxiliary(TaskScheduler &, const TaskHandle &);
+    static void display_player_auxiliary(TaskScheduler &, const TaskHandle &);
+    static void destroy_player_auxiliary(TaskScheduler &, const TaskHandle &);
+    struct PlayerAuxiliaryServices;
     static void exec_selection_question(TaskScheduler &, const TaskHandle &);
     struct MessageServices;
     void draw_main_menu_content(title_menu::DialogContent, const menu_dialog::ContentArguments &);

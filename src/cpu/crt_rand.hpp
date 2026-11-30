@@ -8,4 +8,6 @@ namespace sadx {
 struct CrtRandState {std::optional<std::uint32_t> seed_at_2bcbdf8;};
 void crt_srand_6443b5(CrtRandState&,std::uint32_t seed) noexcept;
 std::optional<std::uint32_t> crt_rand_6443bf(CrtRandState&) noexcept; // nullopt: unknown seed, nothing stored
+// NOTSA: seed-owner form for a caller that stores the CRT seed word directly.
+std::uint32_t crt_rand_seed_6443bf(std::uint32_t &seed) noexcept;
 } // namespace sadx

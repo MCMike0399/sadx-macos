@@ -77,6 +77,9 @@ struct PrimaryView {
 };
 // NOTSA: the native adapter checks old optional availability at this boundary.
 PrimaryView bind_primary_view(const TaskHandle &);
+// NOTSA: semantic borrow of the player task secondary mode byte (taskwk +1).
+// A missing optional is an unobserved source byte, not a zero value.
+std::optional<std::uint8_t> secondary_mode(const PlayerTaskState &);
 // NOTSA: binds only a proven source-zero newly allocated primary, preserving an
 // existing canonical owner. Call before actual factory stores, never after
 // guessed reset.

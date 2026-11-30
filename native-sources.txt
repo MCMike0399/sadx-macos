@@ -1,3 +1,4 @@
+src/cpu/crt_rand.cpp
 src/cpu/crt_integer.cpp
 src/cpu/sse_math.cpp
 src/cpu/x87_math.cpp
@@ -192,3 +193,4 @@ src/runtime/knuckles_motion.cpp
 src/engine/view_check.cpp
 src/player/character_shadow.cpp
 src/runtime/native_underwater_binding.cpp
+src/player/char_bubble.cpp

@@ -58,6 +58,12 @@ struct PlayerPhysicsState {
     std::uint8_t free_work_shift_byte = 0;
 };
 
+// NOTSA: the current animation frame borrowed by effect callbacks. A missing
+// optional means the source frame word was never observed.
+inline std::optional<float> animation_frame(const PlayerPhysicsState &player) {
+    return player.animation_tail.frame_at_130;
+}
+
 inline const NinjaVector* player_contact_direction(const PlayerPhysicsState& player) noexcept {
     if(!player.contact_work || !player.contact_work->direction_at_1c)return nullptr;
     return &*player.contact_work->direction_at_1c;
