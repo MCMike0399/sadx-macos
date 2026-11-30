@@ -49,6 +49,32 @@ constexpr std::int32_t kTailIdleOffset = 0x280;
 constexpr std::int32_t kTailPinnedAngle = 0xf800;
 constexpr std::uint32_t kTailConstantAttribute = 0x00100000;
 constexpr int kTailDraws = 2;
+// MilesDisplay's fade-driven rows and post-fade literals, in source order.
+constexpr std::int32_t kFadeBranchPinnedOffset = 0x2000;
+constexpr float kFadeCurrentThreshold = 0.4f;
+constexpr float kFadeScale = 1.6666666f;
+constexpr std::uint16_t kFadeNextAnimation = 0x26;
+constexpr std::uint16_t kFadeAnimationMode = 2;
+constexpr std::uint16_t kPinnedGuardFirstAnimation = 0x2b;
+constexpr std::uint16_t kPinnedGuardLastAnimation = 0x35;
+constexpr std::uint16_t kTailPinnedGuardFlag = 0x1000;
+constexpr std::int32_t kPinnedAngleThreshold = 0x1000;
+constexpr std::int32_t kPinnedAngleStep = 0x333;
+constexpr float kFadeStep = 0.01f;
+constexpr float kFadeDisplayScale = 0.8f;
+constexpr float kFadeDisplayOffset = 0.2f;
+constexpr float kFadeDisplayUnits = 4096.0f;
+constexpr float kFadeTailAngleScale = -32768.0f;
+// The shape-key counter advances by a per-mode step and selects a morph window.
+constexpr std::int32_t kMorphCounterMask = 0x30000;
+constexpr std::array<std::int32_t, 4> kMorphCounterSteps = {0x700, 0x500, 0x800, 0x600};
+constexpr std::int32_t kMorphFrameMask = 0xff00;
+constexpr float kMorphWeight = 0.4f;
+constexpr std::int32_t kMorphSecondOffset = 0x5000;
+constexpr std::uint16_t kFadeBackwardFirstAnimation = 0x0b;
+constexpr std::uint16_t kFadeBackwardMiddleAnimation = 0x0c;
+constexpr std::uint16_t kFadeBackwardLastAnimation = 0x0d;
+constexpr std::int32_t kAngleLowMask = 0xffff;
 enum class Mode : std::uint8_t { // MD_MILES, SADXEnumsNew.h names
     Initialize = 0,  // MD_MILES_INIT
     Stand = 1,       // MD_MILES_STND
@@ -263,6 +289,9 @@ void common_tail(Context &context, const TaskHandle &object, Primary task,
 }
 } // namespace
 
+void post_body_fade(Context &, const Player &);
+void apply_display_fade(Context &, const Player &);
+
 void display(Context &context, const TaskHandle &object) {
     const auto motion = object->motion_work;
     auto player = player_for_motion(context, motion);
@@ -304,7 +333,36 @@ void display(Context &context, const TaskHandle &object) {
     }
     if (!display_tail_skipped(context))
         display_tails(context, player);
-    missing_display_tail(context);
+    // The paused/fade/pinned guards between the body and the fade tail.
+    post_body_fade(context, player);
+    // Pop the body frame, restore the material and control state.
+    pop_frame(context);
+    restore_material(context);
+    restore_control(context);
+    // Palette zero and the paused shadow draw.
+    finish_display(context, player);
+}
+
+// NOTSA: the paused game skips the whole block; a fade animation (or
+// its timer bit) draws the fade model; the pinned-animation window clears the
+// two fade-driven angles; otherwise the fade tail runs.
+void post_body_fade(Context &context, const Player &player) {
+    if (paused(context))
+        return;
+    const auto requested = requested_animation(context, player);
+    const auto timer = task_timer_flags(context);
+    if ((requested >= kTailFadeFirstAnimation && requested <= kTailFadeLastAnimation) ||
+        (timer & kTailTimerFlag) != 0) {
+        display_fade(context, player);
+        return;
+    }
+    if ((requested >= kPinnedGuardFirstAnimation && requested <= kPinnedGuardLastAnimation) ||
+        (timer & kTailPinnedGuardFlag) != 0) {
+        fade_branch_object(context, 16).rotation[0] = 0;
+        fade_branch_object(context, 17).rotation[0] = 0;
+        return;
+    }
+    display_tail(context, player);
 }
 
 // NOTSA: the idle tail pair's per-frame offset. The source compares the
@@ -323,15 +381,35 @@ void display_tails(Context &context, const Player &player) {
     const bool fade_pair =
         (requested >= kTailFadeFirstAnimation && requested <= kTailFadeLastAnimation) ||
         (task_timer_flags(context) & kTailTimerFlag) != 0;
-    // The fade-driven pair is MILES_OBJECTS rows 16/17; their payload is not
-    // imported, so that branch stays the named tails seam.
-    if (fade_pair)
-        missing_display_tails(context);
-    auto &first = interpolation_object(context, 14);
-    auto &second = interpolation_object(context, 15);
-    const auto offset = tail_offset(context, player);
-    const auto saved_first_angle = first.rotation[0];
-    const auto saved_second_angle = second.rotation[0];
+    // The fade-driven pair is MILES_OBJECTS rows 16/17; its offset comes from
+    // the display current fade, and requesting the first fade row advances the
+    // animation to the generated motion after the two draws.
+    character_pack::ObjectResource *first;
+    character_pack::ObjectResource *second;
+    std::int32_t offset;
+    bool advance_fade = false;
+    if (fade_pair) {
+        first = &fade_branch_object(context, 16);
+        second = &fade_branch_object(context, 17);
+        const auto current = extra(context, player).display_current;
+        if (exact(context, current).compare(kFadeCurrentThreshold) == X87Comparison::less) {
+            offset = kFadeBranchPinnedOffset;
+        } else {
+            if (requested == kTailFadeFirstAnimation)
+                advance_fade = true;
+            offset = static_cast<std::int32_t>(
+                ((exact(context, 1.0f) - current) * kFadeScale * kTailFrameScale)
+                    .truncated_integer());
+        }
+    } else {
+        first = &interpolation_object(context, 14);
+        second = &interpolation_object(context, 15);
+        offset = tail_offset(context, player);
+    }
+    auto &first_object = *first;
+    auto &second_object = *second;
+    const auto saved_first_angle = first_object.rotation[0];
+    const auto saved_second_angle = second_object.rotation[0];
     const auto angle_difference = saved_second_angle - saved_first_angle;
     const auto saved_mask = constant_attribute_mask(context);
     const auto saved_attributes = constant_attributes(context);
@@ -346,20 +424,95 @@ void display_tails(Context &context, const Player &player) {
             interpolation = 0.0f;
         if (!paused(context))
             running_angle -= offset;
-        first.rotation[0] = running_angle;
-        second.rotation[0] = running_angle + angle_difference;
+        first_object.rotation[0] = running_angle;
+        second_object.rotation[0] = running_angle + angle_difference;
         if (animation_mode(context, player) == 2)
             draw_generated_action(context, player, animation_frame(context, player));
         else
             draw_action(context, player, requested, animation_frame(context, player));
         interpolation -= kTailStep;
     } while (--remaining != 0);
+    if (advance_fade) {
+        requested_animation(context, player) = kFadeNextAnimation;
+        set_animation_mode(context, player, kFadeAnimationMode);
+    }
     set_constant_attributes(context, constant_attribute_mask(context),
                             constant_attributes(context) & ~kTailConstantAttribute);
-    first.rotation[0] = saved_first_angle;
-    second.rotation[0] = saved_second_angle;
-    first.rotation[2] = kTailPinnedAngle;
-    second.rotation[2] = kTailPinnedAngle;
+    first_object.rotation[0] = saved_first_angle;
+    second_object.rotation[0] = saved_second_angle;
+    first_object.rotation[2] = kTailPinnedAngle;
+    second_object.rotation[2] = kTailPinnedAngle;
+}
+
+// NOTSA: the fade tail. It advances the shape-key counter, morphs the two
+// imported side-tail models from the shape model, recomputes their normals and
+// points rows 12/13 at them, then applies the post-fade object angles.
+// FUNCTION: SONIC 0x45d9d0 FUN_0045d9d0
+void display_tail(Context &context, const Player &player) {
+    auto &counter = state(context).tail_morph_counter;
+    const auto mode = counter & kMorphCounterMask;
+    counter += kMorphCounterSteps[static_cast<unsigned>(mode >> 16)];
+    // The source stores 0.4 into its morph-weight word immediately before the
+    // morph and no other function reads that word, so the value is a constant.
+    const auto first = morph_model(context, 9);
+    const auto second = morph_model(context, 10);
+    const auto shape = morph_model(context, 13);
+    morph_tail_vertices(context, first, shape, counter & kMorphFrameMask, kMorphWeight);
+    refresh_morphed_model(context, first);
+    calculate_vertex_normals(context, first);
+    morph_tail_vertices(context, second, shape, (counter + kMorphSecondOffset) & kMorphFrameMask,
+                        kMorphWeight);
+    refresh_morphed_model(context, second);
+    calculate_vertex_normals(context, second);
+    fade_object(context, 12).model = first;
+    fade_object(context, 13).model = second;
+    apply_display_fade(context, player);
+}
+
+// NOTSA: the post-fade tail. It ramps the display target by one step per frame
+// and blends the side-tail shape rows by the target, then rotates the two fade
+// objects from the ramped value.
+void apply_display_fade(Context &context, const Player &player) {
+    const auto requested = requested_animation(context, player);
+    auto &target = extra(context, player).display_target;
+    const bool backward = requested == kFadeBackwardFirstAnimation ||
+                          requested == kFadeBackwardMiddleAnimation ||
+                          requested == kFadeBackwardLastAnimation;
+    target = backward ? (exact(context, target) + kFadeStep).rounded()
+                      : (exact(context, target) - kFadeStep).rounded();
+    const auto zero_compare = exact(context, target).compare(0.0f);
+    const auto one_compare = exact(context, target).compare(1.0f);
+    auto &first = interpolation_object(context, 14);
+    auto &second = interpolation_object(context, 15);
+    if (zero_compare == X87Comparison::less || zero_compare == X87Comparison::equal) {
+        target = 0.0f;
+        const auto angle = first.rotation[0];
+        if ((angle & kAngleLowMask) < kPinnedAngleThreshold) {
+            first.rotation[0] = 0;
+            second.rotation[0] = 0;
+        } else {
+            first.rotation[0] = angle + kPinnedAngleStep;
+            second.rotation[0] = second.rotation[0] + kPinnedAngleStep;
+        }
+    } else if (one_compare == X87Comparison::less || one_compare == X87Comparison::unordered) {
+        morph_points(context, morph_model(context, 9), morph_model(context, 7),
+                     morph_model(context, 11), target);
+        morph_points(context, morph_model(context, 10), morph_model(context, 8),
+                     morph_model(context, 12), target);
+        fade_object(context, 12).model = morph_model(context, 11);
+        fade_object(context, 13).model = morph_model(context, 12);
+    } else {
+        target = 1.0f;
+        fade_object(context, 12).model = morph_model(context, 7);
+        fade_object(context, 13).model = morph_model(context, 8);
+    }
+    const auto step = static_cast<std::int32_t>(
+        (((exact(context, target) * kFadeDisplayScale) + kFadeDisplayOffset) * kFadeDisplayUnits)
+            .truncated_integer());
+    first.rotation[0] += step;
+    const auto back = static_cast<std::int32_t>(
+        (exact(context, target) * kFadeTailAngleScale).truncated_integer());
+    second.rotation[0] = first.rotation[0] - back;
 }
 
 // The reached prefix of Tails_Act1: the Chao branch, the damage gate and

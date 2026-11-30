@@ -150,6 +150,12 @@ std::uint16_t animation_mode(Context &, const Player &player) {
         missing("native_miles_display_animation_mode");
     return static_cast<std::uint16_t>(*value);
 }
+void set_animation_mode(Context &, const Player &player, std::uint16_t mode) {
+    auto &value = physics(player).animation_mode;
+    if (!value)
+        missing("native_miles_display_animation_mode");
+    *value = static_cast<std::int16_t>(mode);
+}
 float animation_frame(Context &context, const Player &player) {
     animation::View view{physics(player), player_allocation(context, player)};
     auto fields = animation::detail::NativeAccess{}.state(view);
@@ -339,6 +345,22 @@ character_pack::ObjectResource &interpolation_object(Context &context, unsigned 
     const auto index =
         row_index(kInterpolationObjectRows, table_index, "native_miles_interpolation_object_row");
     return context.scene.objects.object(assets(context).interpolation_objects[index]);
+}
+character_pack::ObjectResource &fade_object(Context &context, unsigned table_index) {
+    constexpr std::array<unsigned, 2> kFadeObjectRows = {12, 13};
+    const auto index = row_index(kFadeObjectRows, table_index, "native_miles_fade_object_row");
+    return context.scene.objects.object(assets(context).fade_objects[index]);
+}
+character_pack::ObjectResource &fade_branch_object(Context &context, unsigned table_index) {
+    constexpr std::array<unsigned, 2> kFadeBranchObjectRows = {16, 17};
+    const auto index =
+        row_index(kFadeBranchObjectRows, table_index, "native_miles_fade_branch_object_row");
+    return context.scene.objects.object(assets(context).fade_branch_objects[index]);
+}
+character_pack::ResourceId morph_model(Context &context, unsigned table_index) {
+    constexpr std::array<unsigned, 7> kMorphModelRows = {7, 8, 9, 10, 11, 12, 13};
+    const auto index = row_index(kMorphModelRows, table_index, "native_miles_morph_model_row");
+    return assets(context).morph_models[index];
 }
 std::uint32_t constant_attribute_mask(Context &context) {
     auto view = DisplayContext{context}.render_state();
@@ -985,8 +1007,23 @@ void draw_action(Context &context, const Player &player, std::uint16_t animation
     submit(context, static_cast<character_pack::ResourceId>(*entry.object.id), &view_motion,
            frame);
 }
-[[noreturn]] void missing_display_tails(Context &) { missing("native_miles_display_tails"); }
-[[noreturn]] void missing_display_tail(Context &) { missing("native_miles_display_tail"); }
+// The fade-driven draw and the shared model morph/normal primitives are not
+// recovered. Each is its own source entry; none is a silent no-op.
+void display_fade(Context &, const Player &) { missing("native_miles_display_fade"); }
+void morph_tail_vertices(Context &, character_pack::ResourceId, character_pack::ResourceId,
+                         std::int32_t, float) {
+    missing("native_miles_morph_tail_vertices");
+}
+void refresh_morphed_model(Context &, character_pack::ResourceId) {
+    missing("native_miles_refresh_morphed_model");
+}
+void calculate_vertex_normals(Context &, character_pack::ResourceId) {
+    missing("native_miles_calculate_vertex_normals");
+}
+void morph_points(Context &, character_pack::ResourceId, character_pack::ResourceId,
+                  character_pack::ResourceId, float) {
+    missing("native_miles_morph_points");
+}
 [[noreturn]] void missing_display_timer_animation(Context &, Primary) {
     missing("native_miles_display_timer_animation");
 }

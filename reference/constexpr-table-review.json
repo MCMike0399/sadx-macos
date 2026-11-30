@@ -897,8 +897,8 @@
       "evidence": [
         {
           "path": "src/runtime/native_miles_binding.cpp",
-          "line": 322,
-          "sha256": "8a97c8ac2d66b1eef963d85cead8dcaeccaa0d864568c40d1e746d4429075e19"
+          "line": 329,
+          "sha256": "9ae0c226e3f7f68f49990b1862fe995cff3748ac20d8b7edca0df7745e29e4d6"
         }
       ],
       "verification": [
@@ -913,8 +913,8 @@
       "evidence": [
         {
           "path": "src/runtime/native_miles_binding.cpp",
-          "line": 327,
-          "sha256": "8a97c8ac2d66b1eef963d85cead8dcaeccaa0d864568c40d1e746d4429075e19"
+          "line": 334,
+          "sha256": "9ae0c226e3f7f68f49990b1862fe995cff3748ac20d8b7edca0df7745e29e4d6"
         }
       ],
       "verification": [
@@ -929,8 +929,8 @@
       "evidence": [
         {
           "path": "src/runtime/native_miles_binding.cpp",
-          "line": 332,
-          "sha256": "8a97c8ac2d66b1eef963d85cead8dcaeccaa0d864568c40d1e746d4429075e19"
+          "line": 339,
+          "sha256": "9ae0c226e3f7f68f49990b1862fe995cff3748ac20d8b7edca0df7745e29e4d6"
         }
       ],
       "verification": [
@@ -961,8 +961,8 @@
       "evidence": [
         {
           "path": "src/player/miles_selection_core.cpp",
-          "line": 66,
-          "sha256": "131bf3152745213f35603fb33e2cb4617a8b9a9eae34133a135c90025e26265f"
+          "line": 92,
+          "sha256": "a50019177b9c055dd74ea22eef988ee6f5879b893dac35727d37eaa9e6efecf2"
         }
       ],
       "verification": [
@@ -1110,14 +1110,78 @@
       "evidence": [
         {
           "path": "src/runtime/native_miles_binding.cpp",
-          "line": 337,
-          "sha256": "8a97c8ac2d66b1eef963d85cead8dcaeccaa0d864568c40d1e746d4429075e19"
+          "line": 344,
+          "sha256": "9ae0c226e3f7f68f49990b1862fe995cff3748ac20d8b7edca0df7745e29e4d6"
         }
       ],
       "verification": [
         "tests/unit/native_miles_assets.mm"
       ],
       "verification_limit": "The asset closure test binds the imported identities; the interpolation reach is observed only in the real display callback."
+    },
+    "src/player/miles_selection_core.cpp::kMorphCounterSteps": {
+      "sha256": "ec5d41925c94a630fe13f2046882ede8cf171fe90e8553bdd8a5bf6af96f1b91",
+      "classification": "numeric_encoding",
+      "purpose": "Miles shape-key counter step selected by the low two bits of the morph selector, in source order.",
+      "evidence": [
+        {
+          "path": "src/player/miles_selection_core.cpp",
+          "line": 70,
+          "sha256": "a50019177b9c055dd74ea22eef988ee6f5879b893dac35727d37eaa9e6efecf2"
+        }
+      ],
+      "verification": [
+        "tests/unit/native_miles_assets.mm"
+      ],
+      "verification_limit": "The asset unit binds the display path; the counter advance is observed only through the reached fade tail seam."
+    },
+    "src/runtime/native_miles_binding.cpp::kFadeObjectRows": {
+      "sha256": "0f2b771c8cee51669ecdace83dbb9b599ffcc335ae2170d16bf846436cd6aa89",
+      "classification": "numeric_encoding",
+      "purpose": "Miles MILES_OBJECTS rows 12/13 whose model word the fade tail rewrites, in MILES_OBJECTS table order.",
+      "evidence": [
+        {
+          "path": "src/runtime/native_miles_binding.cpp",
+          "line": 350,
+          "sha256": "9ae0c226e3f7f68f49990b1862fe995cff3748ac20d8b7edca0df7745e29e4d6"
+        }
+      ],
+      "verification": [
+        "tests/unit/native_miles_assets.mm"
+      ],
+      "verification_limit": "Asset closure tests bind the imported identities; fade-tail reachability in gameplay is not claimed."
+    },
+    "src/runtime/native_miles_binding.cpp::kFadeBranchObjectRows": {
+      "sha256": "438592d38cbe9a34eab5b2bf509b78613e3e39b773336b2a87946e4e706c8005",
+      "classification": "numeric_encoding",
+      "purpose": "Miles MILES_OBJECTS rows 16/17 whose object angles the fade-driven tails branch adjusts, in MILES_OBJECTS table order.",
+      "evidence": [
+        {
+          "path": "src/runtime/native_miles_binding.cpp",
+          "line": 355,
+          "sha256": "9ae0c226e3f7f68f49990b1862fe995cff3748ac20d8b7edca0df7745e29e4d6"
+        }
+      ],
+      "verification": [
+        "tests/unit/native_miles_assets.mm"
+      ],
+      "verification_limit": "The asset unit drives the timer-gated fade branch and counts its two draws; gameplay reachability is not claimed."
+    },
+    "src/runtime/native_miles_binding.cpp::kMorphModelRows": {
+      "sha256": "4cc71675b871cb5588c8b56d9be8ee41bbf2af4e13b2c5330345ade7398d3c99",
+      "classification": "numeric_encoding",
+      "purpose": "Miles MILES_MODELS rows 7..13 morphed by the fade tail and post-fade blend, in MILES_MODELS table order.",
+      "evidence": [
+        {
+          "path": "src/runtime/native_miles_binding.cpp",
+          "line": 361,
+          "sha256": "9ae0c226e3f7f68f49990b1862fe995cff3748ac20d8b7edca0df7745e29e4d6"
+        }
+      ],
+      "verification": [
+        "tests/unit/native_miles_assets.mm"
+      ],
+      "verification_limit": "Asset closure tests bind the imported model identities; the morph primitives remain shared engine seams."
     }
   },
   "retired": {

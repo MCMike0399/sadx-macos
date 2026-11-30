@@ -21,9 +21,17 @@ std::uint32_t bits(float value) {
 }
 } // namespace
 namespace sadx::native {
-// NOTSA: observe the real private Miles callback reaching its named seam.
+// NOTSA: the observed draw submit and the source boundary each scenario stops at.
+struct MilesProbeResult {
+    std::string boundary;
+    std::size_t draws = 0, vertices = 0;
+};
+// NOTSA: observe the real private Miles callback reaching its named seam. The
+// fade scenario sets the task timer bit so the fade-driven rows 16/17 run with
+// the imported Stand body; the normal scenario runs the idle tails and the fade
+// tail counter.
 struct MilesCallbackProbe {
-    static void run(Session &session, TitleScene &scene) {
+    static MilesProbeResult run(Session &session, TitleScene &scene, bool fade) {
         session.logo_.initialize_heap();
         session.logo_.initialize_tasks();
         auto &scheduler = session.logo_.task_scheduler();
@@ -32,27 +40,30 @@ struct MilesCallbackProbe {
         player_initialization::establish_zeroed_motion(scheduler, task);
         // The source selection preview schedules Miles as player slot 1.
         player_initialization::bind_primary_view(task).player_index = 1;
+        if (fade)
+            player_initialization::bind_task_timer_high(task) |= 0x0400;
+        const auto count = [&scene]() {
+            std::pair<std::size_t, std::size_t> totals{0, 0};
+            for (const auto &command : scene.display_.output().frame().commands)
+                if (const auto *draw = std::get_if<graphics::Draw>(&command)) {
+                    ++totals.first;
+                    totals.second += draw->vertices.size();
+                }
+            return totals;
+        };
+        const auto before = count();
         std::string boundary;
         try {
             task->exec(scheduler, task);
         } catch (const flow::UnrecoveredGameFlowCall &error) {
             boundary = error.what();
         }
-        if (boundary.empty())
-            throw std::runtime_error("Miles exec completed without the expected tail seam");
-        if (boundary != "native_miles_display_tails" && boundary != "native_miles_display_tail")
-            throw std::runtime_error("Miles exec stopped at: " + boundary);
-        std::size_t draws = 0, vertices = 0;
-        for (const auto &command : scene.display_.output().frame().commands) {
-            if (const auto *draw = std::get_if<graphics::Draw>(&command)) {
-                ++draws;
-                vertices += draw->vertices.size();
-            }
-        }
-        if (draws == 0)
-            throw std::runtime_error("Miles display submit queued no draw");
-        std::cout << "Miles display submit: " << draws << " draws, " << vertices
-                  << " vertices, tail seam " << boundary << '\n';
+        const auto after = count();
+        MilesProbeResult result;
+        result.boundary = boundary;
+        result.draws = after.first - before.first;
+        result.vertices = after.second - before.second;
+        return result;
     }
 };
 } // namespace sadx::native
@@ -149,7 +160,20 @@ int main(int argc, char **argv) {
             session.load_miles_assets(native::app::load_miles_actor_assets(directory, pack));
             const native::TitleAssets titles{};
             native::TitleScene scene(session, display, titles);
-            native::MilesCallbackProbe::run(session, scene);
+            const auto normal = native::MilesCallbackProbe::run(session, scene, false);
+            const auto fade = native::MilesCallbackProbe::run(session, scene, true);
+            require(normal.boundary == "native_miles_morph_tail_vertices",
+                    "normal path stops at the 0x45d9d0 morph callee");
+            require(fade.boundary == "native_miles_display_fade",
+                    "fade path stops at the 0x45ac40 fade draw");
+            require(normal.draws == 102 && normal.vertices == 10557,
+                    "idle body plus two tail draws");
+            require(fade.draws == 102 && fade.vertices == 10557,
+                    "fade body plus two fade-driven draws");
+            std::cout << "Miles display (normal): " << normal.draws << " draws, "
+                      << normal.vertices << " vertices, stop " << normal.boundary << '\n';
+            std::cout << "Miles display (fade): " << fade.draws << " draws, " << fade.vertices
+                      << " vertices, stop " << fade.boundary << '\n';
             std::cout << "Miles assets: 114 declarations, 136 recipes, 30 weld rows; "
                          "display submit reached\n";
             return 0;

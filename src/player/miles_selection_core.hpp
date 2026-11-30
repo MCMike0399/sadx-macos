@@ -31,6 +31,8 @@ struct State {
     character_pack::ResourceId object_51_sibling = 0;
     // GLOBAL: SONIC 0x3c49cec MILES_OBJECTS_48_Sibling size=4
     character_pack::ResourceId object_48_sibling = 0;
+    // GLOBAL: SONIC 0x3c49ce4 TailsMorphCounterThing size=4
+    std::int32_t tail_morph_counter = 0;
 };
 
 // NOTSA: per-consumption bindings into existing native owners. Missing native
@@ -44,6 +46,8 @@ std::uint16_t &current_animation(Context &, const Player &);
 // NOTSA: the source playerwk animation mode and current frame.
 std::uint16_t animation_mode(Context &, const Player &);
 float animation_frame(Context &, const Player &);
+// NOTSA: the fade-driven pair advances the animation mode to the generated action.
+void set_animation_mode(Context &, const Player &, std::uint16_t mode);
 std::uint16_t &equipment(Context &, const Player &);
 std::uint16_t &idle_timer(Context &, const Player &);
 bool has_held_task(Context &, const Player &);
@@ -84,8 +88,15 @@ void character_shadow(Context &, Primary, const Player &);
 character_pack::ObjectResource &tail_object(Context &, unsigned table_index);
 character_pack::ResourceId sibling_object(Context &, unsigned table_index);
 character_pack::ResourceId tail_model(Context &, unsigned table_index);
-// NOTSA: the tails interpolation rotates MILES_OBJECTS rows 14/15 in place.
+// NOTSA: the tails interpolation rotates MILES_OBJECTS rows 14/15 and, on the
+// fade-driven branch, rows 16/17.
 character_pack::ObjectResource &interpolation_object(Context &, unsigned table_index);
+// NOTSA: the fade tail rewrites the model word of MILES_OBJECTS rows 12/13.
+character_pack::ObjectResource &fade_object(Context &, unsigned table_index);
+// NOTSA: the fade-driven branch rotates MILES_OBJECTS rows 16/17.
+character_pack::ObjectResource &fade_branch_object(Context &, unsigned table_index);
+// NOTSA: the fade tail morphs imported MILES_MODELS rows 7..13.
+character_pack::ResourceId morph_model(Context &, unsigned table_index);
 // NOTSA: the source sets and clears one constant-attribute bit around the draws.
 std::uint32_t constant_attribute_mask(Context &);
 std::uint32_t constant_attributes(Context &);
@@ -137,12 +148,28 @@ bool has_event_action(Context &, const TaskWorkHandle &);
 [[noreturn]] void draw_generated_action(Context &, const Player &, float frame);
 void draw_action(Context &, const Player &, std::uint16_t animation, float frame);
 // NOTSA: the source tails interpolation over the imported MILES_OBJECTS rows
-// 14/15; the fade-driven rows 16/17 and the fade owner stay named seams.
+// 14/15 and the fade-driven rows 16/17, drawn through the shared two-step loop.
 void display_tails(Context &, const Player &);
-[[noreturn]] void missing_display_tails(Context &);
-// NOTSA: the source fade tail; MILES_MODELS and morph points are not on the
-// supported path.
-[[noreturn]] void missing_display_tail(Context &);
+// NOTSA: the fade-driven draw. The source body is not recovered yet.
+// STUB: SONIC 0x45ac40 FUN_0045ac40
+void display_fade(Context &, const Player &);
+// NOTSA: the fade tail: advance the shape-key counter, morph the two
+// MILES_MODELS side tails, then apply the post-fade object angles.
+void display_tail(Context &, const Player &);
+// The source morph/normal callees are shared engine primitives, not owned here.
+// The fade tail uses the frame morph, meshset refresh and vertex-normal
+// primitives; the post-fade tail uses the shared MorphPoints (also called by
+// Sonic_MorphStretchyFeet).
+// STUB: SONIC 0x45ad40 FUN_0045ad40
+void morph_tail_vertices(Context &, character_pack::ResourceId destination,
+                         character_pack::ResourceId source, std::int32_t frame, float weight);
+// STUB: SONIC 0x4389d0 FUN_004389d0
+void refresh_morphed_model(Context &, character_pack::ResourceId model);
+// STUB: SONIC 0x4390f0 CalculateVertexNormals
+void calculate_vertex_normals(Context &, character_pack::ResourceId model);
+// STUB: SONIC 0x439f20 MorphPoints
+void morph_points(Context &, character_pack::ResourceId first, character_pack::ResourceId second,
+                  character_pack::ResourceId destination, float factor);
 // NOTSA: the timer-driven animation override body is not on the preview path.
 [[noreturn]] void missing_display_timer_animation(Context &, Primary);
 bool paused(Context &);
