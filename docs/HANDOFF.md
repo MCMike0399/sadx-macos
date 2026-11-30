@@ -1631,3 +1631,14 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: check provenance, readability, layers, profile patches and constexpr tables exit 0. The capstone transcript is reference/production-integration-20261110/dossiers/knuckles-child-b.disasm.txt and the overrides rows carry evidence id knuckles-child-b-capstone.
 * Limits: the display phase stops at the pre-existing Gamma arm-matrix seam before the next exec tick, so the shared event-face update is behind it and the ChildTaskA deformation is not reached. No oracle compares the new vertex copy; the point math is native float in source order.
 * Next: the Gamma display arm matrix owner, then the shared event-face update.
+
+### 2026-11-30 — Gamma display borrows the session model matrices (J/S, no gate)
+
+* Outcome: the connected CharacterSelect run now completes Gamma's display phase. The frontier moves from the display stop native_gamma_display_arm_matrix_owner at frame 1332 to the exec stop native_gamma_update_laser_mode at frame 1333, exit 1, semantic state passing. No CharacterSelect frame is presented.
+* The outgoing framebuffer is the title/menu image one frame later, sha256 e1a19967629fc3b437cb4bf491c2f21e16ee125c3a19290f2c158afcf9771d71, reference distance 86.7 > 12, so the drawn goal stays false.
+* Changed: TitleScene::display_selection_gamma now borrows scene.session_.model_matrices_, the same State exec_selection_gamma and the vertex-weld join path use. Both Contexts hold one pointer to the single Session member, so CalcMMMatrix writes and GetMMMatrix reads stay one canonical owner; no new State is created.
+* The admitted native-gamma-display fixture already composes this by using one local matrices State for both its run and display calls; the connected display callback was the only one built without the pointer.
+* Verified: make -j10 build/sadx-native exits 0. native-gamma-display stays 106 draws and 3060 vertices with 1 shadow draw of 6; suppressing the arm submit drops it to 98 draws and restoring brings back 106. native-gamma-binding and native-gamma-effects exit 0.
+* Verified: provenance exits 0 after regenerating the stale symbol database; readability, layers and profile patches exit 0.
+* Not reached: the idle preview leaves gun and laser modes at zero, status bit 1024 clear, animation not 69 and game mode 12, so hover attachment, gun action, laser target, headlight fade and paused shadow stay cold named seams.
+* Not run: full gate. Next: recover native_gamma_update_laser_mode in the Gamma exec, then the next display phase.
