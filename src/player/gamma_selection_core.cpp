@@ -196,8 +196,12 @@ void run(Context &context, const TaskHandle &object) {
         player = initialize(context, object, task, primary_work, motion, local_extra);
     else if (static_cast<Mode>(task.mode) == Mode::Stand)
         ground_mode(context, task, motion, player);
-    else
+    else if (static_cast<Mode>(task.mode) == Mode::Plon) {
+        // The E102 mode table sends PLON straight to the shared tail; the mode has
+        // no own body, so only the common tail below runs.
+    } else {
         unrecovered_mode(context, task.mode);
+    }
     common_tail(context, object, task, motion, player, local_extra);
 }
 } // namespace sadx::gamma_selection

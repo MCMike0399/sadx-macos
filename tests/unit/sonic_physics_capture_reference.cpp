@@ -48,8 +48,8 @@ struct Fixture {
         original->motion.speed.x = 3;
         replacement->motion.speed.x = 103;
         record->parameters->run_speed = 3;
-        world->angle_x_at_1c = 0;
-        world->angle_z_at_24 = 0;
+        world->aim_pitch = 0;
+        world->aim_roll = 0;
     }
 };
 bool ground_same_record(bool clear, bool nested) {

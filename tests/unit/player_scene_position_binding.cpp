@@ -54,7 +54,7 @@ struct Fixture {
         object->primary_state=task;allocation->task=object;allocation->player=std::make_shared<PlayerPhysicsState>();allocation->motion=std::make_shared<PlayerMotionState>();
         task->position=vector(w.data()+2);task->orientation.flags=static_cast<std::uint16_t>(w[8]);for(std::size_t n=0;n<3;++n)std::memcpy(&task->orientation.angles[n],w.data()+9+n,4);
         task->player_index=0;task->character_id=static_cast<std::uint8_t>(w[16]);task->action_at_0=static_cast<std::uint8_t>(w[17]);task->task_id_at_2=2;task->control_timer_at_6=0;
-        auto& world=*allocation->motion;world.motion.speed=vector(w.data()+5);world.friction_scale=1;world.angle_x_at_1c=0;world.angle_z_at_24=0;
+        auto& world=*allocation->motion;world.motion.speed=vector(w.data()+5);world.friction_scale=1;world.aim_pitch=0;world.aim_roll=0;
         auto& p=*allocation->player;p.motion.speed=world.motion.speed;p.dotp=number(w[15]);p.floor_normal=NinjaVector{0,1,0};p.attributes=w[13];p.shadow_attributes_top=w[14];p.flags_at_10=static_cast<std::uint16_t>(w[12]);p.no_control_time_at_a=0;p.moving_task_at_6c=TaskHandle{};p.cached_land_object_at_74=SceneResourceReference{};p.contact_work=zero_contact();
         auto row=decode_player_parameters(a.rows.data()+132*task->character_id,132);require(static_cast<bool>(row),"Live parameter owner");allocation->parameters=*row.parameters;
         players.tasks[0]=object;players.task_work[0]=task;players.player_work[0]=allocation;players.motion_work[0]=allocation->motion;

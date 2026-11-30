@@ -65,8 +65,8 @@ struct Fixture {
         physics.source_vector_at_44 = NinjaVector{0, 0, 0};
         physics.contact_work = contact_work();
         world.motion.speed = NinjaVector{0, -0.1F, 0};
-        world.angle_x_at_1c = 0;
-        world.angle_z_at_24 = 0;
+        world.aim_pitch = 0;
+        world.aim_roll = 0;
         world.friction_scale = 0;
         parameters.height = 10;
         parameters.pos_error = 0;

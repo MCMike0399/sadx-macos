@@ -376,13 +376,13 @@ struct Context {
     NinjaVector &world_speed() { return f.world->motion.speed; }
     std::int32_t &target_yaw() { return f.world->target_yaw; }
     std::int32_t world_angle(unsigned axis, Site site) {
-        auto &value = axis == 0 ? f.world->angle_x_at_1c : f.world->angle_z_at_24;
+        auto &value = axis == 0 ? f.world->aim_pitch : f.world->aim_roll;
         if (!value)
             stop(SonicPlayerFailure::unknown_field, site);
         return *value;
     }
     void world_angle(unsigned axis, std::int32_t value) {
-        (axis == 0 ? f.world->angle_x_at_1c : f.world->angle_z_at_24) = value;
+        (axis == 0 ? f.world->aim_pitch : f.world->aim_roll) = value;
     }
     const NinjaVector &world_gravity(Site site) {
         if (!motion_dependencies()->acceleration_runtime.world_gravity)

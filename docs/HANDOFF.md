@@ -1872,3 +1872,15 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Verified: readability, layers and profile patches rc 0; provenance rc 1 with only the inherited amy-rose inventory gap and guest player_number overlap; constexpr tables rc 1 with the inherited Miles evidence drift.
 * Limits: no gate, push or judge-manifest edit. No oracle: the matrix and geometry binding needs the live scene, so only the pure cores are hand-derived and unit tested.
 * Next: recover Big ChildTaskB's mode-one body, the new frame-1333 stop.
+
+### 2026-11-30 — Gamma next-action sub-mode and PLON dispatch (J/S, no gate)
+
+* Outcome: the private-asset CharacterSelect frontier moves from native_gamma_check_next_action_submode to native_gamma_display_event_animation, still exit 1 at frame 1334 with the crossfade advanced (screenshot c86ac042); no CharacterSelect frame is presented.
+* Mapping: GammaProcessAction 0x480870 reads the task byte +1 as a signed sub-mode, rejects anything outside 1..50, then maps it through the 50-byte table at 0x480b64 into the 14-entry jump table at 0x480b2c. The preview's set_input stores 12, selecting entry 3 at 0x48094a.
+* Changed: the reached entry stores MD_E102_PLON, request zero, copies motionwk2.ang_aim.x and .z into the task pitch and roll, clears both speed owners and masks the status high byte with 0xdb. The other sub-modes keep their no-op result or a named seam.
+* Dispatch: GammaMain 0x483430 sends mode 0x0e straight to the shared tail at 0x48407b, so run() now runs only the common tail for PLON.
+* Rename: the motion aim fields angle_x_at_1c and angle_z_at_24 become aim_pitch and aim_roll, removing four address-shaped identifiers from the binding.
+* Verified: make -j10 build/sadx-native exits 0. native-gamma-binding, native-gamma-effects (private assets), native-gamma-display, gamma-selection-core, gamma-common-tail-binding and player-scene-position-composition units exit 0. oracle-gamma-action-state and oracle-gamma-laser-mode report zero mismatches; oracle-gamma-selection-core stays partial at 498 FP flags and oracle-gamma-effects at 559, both with zero value failures. Readability, layers and profile patches exit 0; provenance reports only the inherited amy-rose inventory gap and the guest 0x3b22dc0/1 overlap.
+* Frontier: build/gamma-next-action-frontier-final/result.json is exit 1, frame 1334, stop native_gamma_display_event_animation and screenshot c86ac042. The harness pins Gamma mode one, which the transition now changes to PLON, so semantic_state_passed is false even though every other semantic field matches.
+* Limits: no full gate, push or judge-manifest edit. The display event-model body, the other jump-table entries and the nonzero event-move callee stay named seams.
+* Next: recover the Gamma display event-animation model so the frame-1334 common tail passes.

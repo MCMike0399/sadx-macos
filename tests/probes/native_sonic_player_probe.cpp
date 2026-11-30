@@ -33,9 +33,9 @@ const std::uint32_t* in,std::uint32_t* out)  {
     task->control_timer_at_6=static_cast<std::uint16_t>(in[5]);
     auto world=std::make_shared<sadx::PlayerMotionState>();
     world->motion.speed={scalar(in[11]),scalar(in[12]),scalar(in[13])};
-    world->angle_x_at_1c=static_cast<std::int32_t>(in[17]);
+    world->aim_pitch=static_cast<std::int32_t>(in[17]);
     world->target_yaw=static_cast<std::int32_t>(in[18]);
-    world->angle_z_at_24=static_cast<std::int32_t>(in[19]);
+    world->aim_roll=static_cast<std::int32_t>(in[19]);
     auto player=std::make_shared<sadx::PlayerStartupPlayer>();
     player->player=std::make_shared<sadx::PlayerPhysicsState>();
     player->player_work=arena->allocate(512).work;
@@ -85,9 +85,9 @@ const std::uint32_t* in,std::uint32_t* out)  {
     out[8]=bits(p.motion.speed.y);
     out[9]=bits(p.motion.speed.z);
     for(std::size_t i=0;i<3;++i)out[10+i]=static_cast<std::uint32_t>(task->orientation.angles[i]);
-    out[13]=static_cast<std::uint32_t>(*world->angle_x_at_1c);
+    out[13]=static_cast<std::uint32_t>(*world->aim_pitch);
     out[14]=static_cast<std::uint32_t>(world->target_yaw);
-    out[15]=static_cast<std::uint32_t>(*world->angle_z_at_24);
+    out[15]=static_cast<std::uint32_t>(*world->aim_roll);
     out[16]=bits(p.dotp);
     out[17]=fp.exception_flags();
     out[18]=fp.control_word();

@@ -17,7 +17,7 @@ struct PlayerMotionState {
     float source_field_34;  // observed float output; semantic SDK name unestablished
     float source_field_38;  // friction spill, distinct from speed.x (+0x04)
     float friction_scale;  // motionwk2 +0x3c
-    std::optional<std::int32_t> angle_x_at_1c = {},angle_z_at_24 = {};
+    std::optional<std::int32_t> aim_pitch = {},aim_roll = {}; // motionwk2.ang_aim.x/.z
 };
 struct PlayerAccelerationRuntime {
     std::optional<NinjaVector> world_gravity;

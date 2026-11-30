@@ -172,10 +172,10 @@ struct NativeDispatcher final : scene::Context {
         return world().motion.speed;
     }
     void world_pitch(std::int32_t value) override {
-        required(world().angle_x_at_1c, "native_position_world_pitch") = value;
+        required(world().aim_pitch, "native_position_world_pitch") = value;
     }
     void world_roll(std::int32_t value) override {
-        required(world().angle_z_at_24, "native_position_world_roll") = value;
+        required(world().aim_roll, "native_position_world_roll") = value;
     }
     NinjaVector &registered_velocity(scene::Access) override {
         seam("native_position_registered_player");

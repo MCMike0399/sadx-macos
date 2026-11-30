@@ -434,8 +434,8 @@ void establish_zeroed_motion(TaskScheduler &scheduler, const TaskHandle &task) {
     motion->source_field_34 = 0;
     motion->source_field_38 = 0;
     motion->friction_scale = 0;
-    motion->angle_x_at_1c = 0;
-    motion->angle_z_at_24 = 0;
+    motion->aim_pitch = 0;
+    motion->aim_roll = 0;
     task->motion_state = std::move(motion);
 }
 std::shared_ptr<PlayerMotionState> bind_existing_motion(const TaskHandle &task) {

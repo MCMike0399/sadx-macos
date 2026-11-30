@@ -17,6 +17,7 @@
 #include "player/player_vertex_weld.hpp"
 #include "player/gamma_input_buffer.hpp"
 #include "player/gamma_laser_mode.hpp"
+#include "player/gamma_selection_modes.hpp"
 #include "player/gamma_action_state.hpp"
 #include "player/gamma_fan.hpp"
 #include "player/gamma_target_effects.hpp"
@@ -679,10 +680,11 @@ void scatter_rings(Context &, std::uint8_t) { missing("native_gamma_scatter_ring
 // guards on the idle move mode, an active path link and the kNextAction flag.
 // The preview has an idle event work, so its first reached branch returns zero.
 bool check_next_action(Context &context, Primary task, const TaskWorkHandle &,
-                       const Player &) {
+                       const Player &player) {
     constexpr std::uint16_t kNextAction = 0x1000;
     constexpr std::uint16_t kEventRetainedFlags = 0xdbff; // byte taskwk+5 & 0xdb
     constexpr std::uint8_t kEventMode = 0x3b;             // MD_E102_EVENT
+    constexpr std::int8_t kFirstSubmode = 1, kLastSubmode = 50;
     auto &memory = arena(context);
     const auto primary_work = context.task->primary_work;
     std::uint8_t move = 0;
@@ -706,7 +708,72 @@ bool check_next_action(Context &context, Primary task, const TaskWorkHandle &,
     }
     if ((task.status & kNextAction) == 0)
         return false;
-    missing("native_gamma_check_next_action_submode");
+    if (!context.task || !context.task->primary_state)
+        missing("native_gamma_check_next_action_submode_state");
+    const auto stored = player_initialization::secondary_mode(*context.task->primary_state);
+    if (!stored)
+        missing("native_gamma_check_next_action_submode_state");
+    const auto submode = static_cast<std::int8_t>(*stored);
+    // The source subtracts one and rejects anything outside the 50-entry table.
+    if (submode < kFirstSubmode || submode > kLastSubmode)
+        return false;
+    // The source's sub-mode byte table maps each 1..50 value to one of fourteen
+    // jump entries. Only the shared PLON entry and the no-op entry are recovered.
+    switch (submode) {
+    case 9:
+    case 10:
+    case 12:
+    case 13: {
+        // Source PLON entry: store MD_E102_PLON, request zero, carry the motion
+        // aim angles into the task pitch/roll, clear both speed owners and drop
+        // the next-action status bits. The selection preview injects sub-mode 12.
+        if (!player || !player->motion)
+            missing("native_gamma_check_next_action_motion");
+        auto &motion = *player->motion;
+        if (!motion.aim_pitch || !motion.aim_roll)
+            missing("native_gamma_check_next_action_motion_angles");
+        task.mode = static_cast<std::uint8_t>(Mode::Plon);
+        requested_animation(context, player) = 0;
+        task.rotation[0] = *motion.aim_pitch;
+        task.rotation[2] = *motion.aim_roll;
+        clear_speed(&motion.motion, &physics(player).motion);
+        task.status = static_cast<std::uint16_t>(task.status & kEventRetainedFlags);
+        return true;
+    }
+    // The sub-modes in the source's no-op entry return zero without a store.
+    case 5:
+    case 14:
+    case 16:
+    case 17:
+    case 20:
+    case 21:
+    case 22:
+    case 23:
+    case 27:
+    case 28:
+    case 29:
+    case 30:
+    case 32:
+    case 33:
+    case 34:
+    case 35:
+    case 36:
+    case 38:
+    case 39:
+    case 40:
+    case 41:
+    case 42:
+    case 43:
+    case 44:
+    case 45:
+    case 46:
+    case 47:
+    case 48:
+    case 49:
+        return false;
+    default:
+        missing("native_gamma_check_next_action_submode");
+    }
 }
 // NOTSA: GammaCheckFall. The first guard returns zero when either low
 // status bit is set; the preview leaves the grounded bit set.

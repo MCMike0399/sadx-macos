@@ -952,8 +952,8 @@ struct ReferenceDispatcher final : scene::Context {
         require_world(calculation);
         return world->motion.speed;
     }
-    void world_pitch(std::int32_t value) override { world->angle_x_at_1c = value; }
-    void world_roll(std::int32_t value) override { world->angle_z_at_24 = value; }
+    void world_pitch(std::int32_t value) override { world->aim_pitch = value; }
+    void world_roll(std::int32_t value) override { world->aim_roll = value; }
     PlayerMotionState &registered_world(scene::Access calculation) {
         if (!runtime.platform.players ||
             actor.player_index >= runtime.platform.players->motion_work.size())

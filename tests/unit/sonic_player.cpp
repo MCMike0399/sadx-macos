@@ -33,8 +33,8 @@ namespace   {
         task->action_at_0=0;
         task->task_id_at_2=2;
         task->control_timer_at_6=0;
-        world->angle_x_at_1c=0x12345678;
-        world->angle_z_at_24=0xabcdef12;
+        world->aim_pitch=0x12345678;
+        world->aim_roll=0xabcdef12;
         world->target_yaw=0xabcd8765;
         scene.task_collision=sadx::PositionResourceRef{};
         globals.forced_at_3b29d0c=0;
@@ -168,14 +168,14 @@ int main(int argc,char** argv)  {
         assert(local&&f.player->player->motion.speed.y==7&&f.player->player->dotp==1);
         // air suffix does not read parameters/priorattrs/gravity
         f.task->orientation.angles={static_cast<std::int32_t>(0xffff0123),0x76543210,0x1111abcd};
-        f.world->angle_x_at_1c.reset();
+        f.world->aim_pitch.reset();
         v={4,5,6};
         auto partial=sonic_finalize_local_speed(frame,v,*k,{},fp);
         stopped(partial,SonicPlayerFailure::unknown_field,0x43efc0);
         assert(f.player->player->motion.speed.x==4&&f.task->orientation.angles[0]==0x123&&f.task->orientation.angles[2]==0xabcd);
         assert(f.world->target_yaw==0x8765);
-        f.world->angle_x_at_1c=0xdeadbeef;
-        f.world->angle_z_at_24=0xcafebabe;
+        f.world->aim_pitch=0xdeadbeef;
+        f.world->aim_roll=0xcafebabe;
         f.task->orientation.flags=1;
         f.player->player->prior_attributes=4;
         f.player->player->attributes=0;
