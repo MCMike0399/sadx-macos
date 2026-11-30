@@ -6,6 +6,7 @@
 #include "runtime/native_display.hpp"
 #include "runtime/native_session.hpp"
 #include "runtime/native_title_scene.hpp"
+#include "player/knuckles_selection_core.hpp"
 #include <iostream>
 #include <set>
 #include <vector>
@@ -54,6 +55,56 @@ struct KnucklesCallbackProbe {
             result.display_stop = error.what();
         }
         result.display_commands = display.output().frame().commands.size();
+        return result;
+    }
+    struct ChildBResult {
+        bool found = false, destructor_installed = false, models_deformed = false,
+             points_changed = false, models_restored = false;
+        std::int32_t rotation = 0;
+    };
+    // NOTSA: drive the real child past its first tick so the inline vertex copy
+    // and the source model swap are observed, then destroy it to restore.
+    static ChildBResult run_child_b(TitleScene &scene) {
+        auto &scheduler = scene.session_.logo_.task_scheduler();
+        auto &assets = *scene.session_.players_.knuckles_assets;
+        auto &scene_state = scene.session_.character_scene_;
+        if (!scheduler.run_index(3))
+            throw std::runtime_error("child-b list dispatch failed");
+        TaskHandle child;
+        for (auto task = scheduler.list_head(3); task; task = scheduler.next_task(task))
+            if (task->exec == knuckles_selection::child_b_task) {
+                child = task;
+                break;
+            }
+        ChildBResult result;
+        result.found = static_cast<bool>(child);
+        if (!child)
+            return result;
+        result.destructor_installed = child->destructor == knuckles_selection::child_b_destruct;
+        result.models_deformed =
+            scene_state.objects.object(assets.child_b_objects[0]).model ==
+                assets.child_b_models[2] &&
+            scene_state.objects.object(assets.child_b_objects[1]).model ==
+                assets.child_b_models[2];
+        const auto destination = scene_state.geometry.model(assets.child_b_models[2]);
+        const auto before = scene_state.geometry.vector_words(destination.points);
+        auto &motion = scene.session_.players_.registry.motion[0];
+        if (!motion)
+            throw std::runtime_error("child-b player motion missing");
+        motion->motion.speed.x = 0.0f;
+        motion->motion.speed.y = 1.0f;
+        motion->motion.speed.z = 0.0f;
+        child->exec(scheduler, child);
+        const auto &after = scene_state.geometry.vector_words(destination.points);
+        result.points_changed = after != before;
+        result.rotation = player_initialization::bind_primary_view(child).rotation[2];
+        if (!scheduler.destroy_task(child))
+            throw std::runtime_error("child-b destruction failed");
+        result.models_restored =
+            scene_state.objects.object(assets.child_b_objects[0]).model ==
+                assets.child_b_models[0] &&
+            scene_state.objects.object(assets.child_b_objects[1]).model ==
+                assets.child_b_models[1];
         return result;
     }
 };
@@ -107,6 +158,25 @@ int main(int argc, char **argv) {
             const auto effect_motion = pack.motion(assets.effect_motion);
             require(effect_motion.part_count == 2, "effect motion carries two shape parts");
             require(assets.collision_info.size() == 5, "five collision records");
+            require(assets.child_b_source_objects[0] != 0 && assets.child_b_source_objects[1] != 0,
+                    "child-b source object rows bind");
+            require(assets.child_b_objects[0] != 0 && assets.child_b_objects[1] != 0,
+                    "child-b swapped object rows bind");
+            require(assets.child_b_models[0] != 0 && assets.child_b_models[1] != 0 &&
+                        assets.child_b_models[2] != 0,
+                    "child-b model rows bind");
+            const auto child_b_destination = pack.model(assets.child_b_models[2]);
+            require(child_b_destination.points != 0 && child_b_destination.vertex_count > 0,
+                    "child-b destination model carries vertices");
+            for (const auto model : {assets.child_b_models[0], assets.child_b_models[1]}) {
+                const auto source = pack.model(model);
+                require(source.points != 0 && source.vertex_count > 0,
+                        "child-b source model carries vertices");
+                require(source.vertex_count <= child_b_destination.vertex_count,
+                        "child-b destination can hold every source vertex");
+            }
+            require(pack.resolve(assets.stand).object == assets.child_b_source_objects[0],
+                    "the Stand action root is the first child-b source row");
             // The upgrade tail swaps KNUCKLES_OBJECTS rows 58..73 before the
             // display submit; prove those rows are part of the drawn action tree.
             character_pack::SceneState knuckles_scene(pack);
@@ -165,11 +235,18 @@ int main(int argc, char **argv) {
                     "the common-tail KnucklesDisplay submits body draw commands");
             require(result.display_commands > result.exec_commands,
                     "the task display callback submits another body frame");
+            const auto child_b = native::KnucklesCallbackProbe::run_child_b(scene);
+            require(child_b.found, "child-b task was scheduled");
+            require(child_b.destructor_installed, "child-b installed its destructor");
+            require(child_b.models_deformed, "child-b swapped object rows onto the copy");
+            require(child_b.points_changed, "child-b copied changed source vertices");
+            require(child_b.rotation != 0, "child-b stored a nonzero source angle");
+            require(child_b.models_restored, "child-b destructor restored the original models");
             std::cout << "Knuckles assets: 90 declarations, 115 recipes, 30 weld rows, "
                          "16 equipment objects, 23 equipment models; KnucklesDisplay submits "
                       << result.exec_commands << " + "
                       << (result.display_commands - result.exec_commands)
-                      << " body commands\n";
+                      << " body commands; child-b model swap and vertex copy pass\n";
             return 0;
         } catch (const std::exception &error) {
             std::cerr << "native Knuckles assets: " << error.what() << '\n';

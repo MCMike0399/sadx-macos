@@ -160,6 +160,19 @@ def append_knuckles(dll, exe, importer, actions):
     effect_motion_address = dll.unpack('<I', motion_table)[0]
     effect_motion = importer.shape_motion(
         effect_motion_address, importer.object_vertex_counts(object_declarations[56]))
+    # Knuckles_ChildTaskB 0x473ce0 compares the current action's root object with
+    # KNUCKLES_OBJECTS rows 0 and 1, deforms KNUCKLES_MODELS[4] or [5] into the
+    # shared copy KNUCKLES_MODELS[6], and swaps KNUCKLES_OBJECTS rows 49 and 50
+    # onto that copy. The 0x7c94b0 initializer stores the three model pointers;
+    # its operands prove the model mapping rather than any assumed table order.
+    child_b_init = bytes.fromhex('a118cfa7038b4818890d9032c5038b501089159432c503'
+                                 '8b4014a39832c503c3')
+    if exe.read(0x7c94b0, len(child_b_init)) != child_b_init:
+        raise ValueError('Knuckles child-task model initializer bytes changed')
+    child_b_source_objects = [importer.object(object_declarations[index]) for index in (0, 1)]
+    child_b_objects = [importer.object(object_declarations[index]) for index in (49, 50)]
+    child_b_models = [importer.model(dll.unpack('<I', models_table + 4 * index)[0])
+                      for index in (4, 5, 6)]
     collision = exe.read(COLLISION_ADDRESS, COLLISION_BYTES)
     importer.verify_round_trip()
     if importer.records[:len(old_records)] != old_records or actions != old_bindings:
@@ -175,6 +188,8 @@ def append_knuckles(dll, exe, importer, actions):
         'equipment_objects': equipment_objects, 'equipment_models': equipment_models,
         'direct_ahead_objects': direct_ahead,
         'effect_objects': effect_objects, 'effect_motion': effect_motion,
+        'child_b_source_objects': child_b_source_objects, 'child_b_objects': child_b_objects,
+        'child_b_models': child_b_models,
         'collision_words': list(struct.unpack('<%dI' % (COLLISION_BYTES // 4), collision)),
         'texture_character': 3}
     proof = {'version': 1, 'source_dll_sha256': dll.sha256, 'source_game_sha256': exe.sha256,
@@ -198,7 +213,15 @@ def append_knuckles(dll, exe, importer, actions):
              'bytes': dll.read(object_table + 4 * 54, 4 * 3).hex()},
             {'name': 'KnucklesInitializationEffectMotion', 'source_table': hex(motion_table),
              'source_address': hex(effect_motion_address), 'motion': effect_motion,
-             'bytes': dll.read(effect_motion_address, 12).hex()}],
+             'bytes': dll.read(effect_motion_address, 12).hex()},
+            {'name': 'KnucklesChildTaskBModelInitializer', 'source_address': '0x7c94b0',
+             'models': child_b_models, 'model_rows': [6, 4, 5],
+             'source_objects': child_b_source_objects, 'source_object_rows': [0, 1],
+             'objects': child_b_objects, 'object_rows': [49, 50],
+             'bytes': child_b_init.hex(),
+             'object_bytes': dll.read(object_table + 4 * 0, 4 * 2).hex(),
+             'object_rows_49_50_bytes': dll.read(object_table + 4 * 49, 4 * 2).hex(),
+             'model_bytes': dll.read(models_table + 4 * 4, 4 * 3).hex()}],
         'limits': ['Only reached request0 action payload is appended; complete115 recipes retain explicit unavailable boundaries.',
                    'Recipe36 constructor is statically proved; its payload is not claimed loaded.',
                    'Tail, display and destructor remain native lower dependencies.',

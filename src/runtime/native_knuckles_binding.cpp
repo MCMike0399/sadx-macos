@@ -1,5 +1,6 @@
 #include "engine/animated_model.hpp"
 #include "engine/collision_component.hpp"
+#include "engine/ninja_matrix.hpp"
 #include "engine/render_state_snapshot.hpp"
 #include "engine/view_check.hpp"
 #include "game/game_mode.hpp"
@@ -203,8 +204,6 @@ fidelity::ExactFloat wrapped_offset_distance(Context &context, Primary view,
     return fidelity::ExactFloat(arithmetic, squared).square_root();
 }
 
-// STUB: SONIC 0x473ce0 Knuckles_ChildTaskB
-void unrecovered_child_b(TaskScheduler &, const TaskHandle &) { missing("native_knuckles_child_b"); }
 // The seam declaration in the Knuckles core owns this source entry.
 void unrecovered_radar(TaskScheduler &, const TaskHandle &) { missing("native_knuckles_radar"); }
 // NOTSA: store the source player-index byte into a created child's primary.
@@ -783,6 +782,164 @@ struct KnucklesEffectCalls final : character_initialization_effect::Calls {
   private:
     static constexpr std::uint32_t kEventFaceOffset = 0x5c;
 };
+// NOTSA: Knuckles_ChildTaskB borrows the session scene, the player owner and
+// the renderer's matrix/trig owners. KNUCKLES_MODELS 4 and 5 are the two
+// original hand models and KNUCKLES_MODELS 6 the shared deformed copy; the
+// source picks 4 or 5 from KNUCKLES_OBJECTS rows 0 and 1, as Tails_Jiggle_Main
+// does, and the exec swaps object rows 49 and 50 onto the copy.
+struct KnucklesChildBCalls final : ChildBCalls {
+    native::PlayerSystem &players;
+    character_pack::SceneState *scene;
+    native::Display &rendering;
+    struct Trig final : ChildBTrig {
+        native::Display &rendering;
+        explicit Trig(native::Display &rendering) : rendering(rendering) {}
+        float cosine(std::int32_t angle) override {
+            return NinjaMath(ninja_sine_table(), rendering.arithmetic()).cos(angle);
+        }
+    };
+    Trig cosine_owner;
+    explicit KnucklesChildBCalls(Context &context)
+        : players(context.players), scene(&context.scene), rendering(context.rendering),
+          cosine_owner(context.rendering) {}
+    ChildBPlayer player(std::uint8_t index) override {
+        auto &registry = players.registry;
+        if (index >= registry.primary.size())
+            missing("native_knuckles_child_b_player_index");
+        if (!registry.primary[index])
+            return {};
+        if (!registry.motion[index])
+            missing("native_knuckles_child_b_player_motion");
+        const auto &speed = registry.motion[index]->motion.speed;
+        return {true, {speed.x, speed.y, speed.z}, child_b_source(index)};
+    }
+    void deform(ChildBSource source, std::int32_t angle) override {
+        auto &model = knuckles_assets();
+        if (!scene)
+            missing("native_knuckles_child_b_scene");
+        const auto source_model = source == ChildBSource::first ? model.child_b_models[0]
+                               : source == ChildBSource::second ? model.child_b_models[1]
+                               : 0;
+        if (!source_model)
+            missing("native_knuckles_child_b_source_model");
+        auto &geometry = scene->geometry;
+        const auto descriptor = geometry.model(source_model);
+        const auto destination = geometry.model(model.child_b_models[2]);
+        if (!descriptor.points || !destination.points)
+            missing("native_knuckles_child_b_model_points");
+        auto &source_words = geometry.vector_words(descriptor.points);
+        auto &destination_words = geometry.vector_words(destination.points);
+        const auto count = descriptor.vertex_count;
+        if (static_cast<std::size_t>(count) * 3 > source_words.size() ||
+            static_cast<std::size_t>(count) * 3 > destination_words.size())
+            missing("native_knuckles_child_b_point_extent");
+        auto &primitives = rendering.matrix_primitives();
+        auto &fp = rendering.arithmetic();
+        NinjaMatrix full = primitives.unit_matrix();
+        if (angle != 0)
+            primitives.rotate_z(full, angle, fp);
+        // The source shifts the stored signed angle for the two lower regions.
+        const auto half_angle = angle >> 1;
+        NinjaMatrix half = primitives.unit_matrix();
+        if (half_angle != 0)
+            primitives.rotate_z(half, half_angle, fp);
+        const auto quarter_angle = angle >> 2;
+        NinjaMatrix quarter = primitives.unit_matrix();
+        if (quarter_angle != 0)
+            primitives.rotate_z(quarter, quarter_angle, fp);
+        for (std::uint32_t vertex = 0; vertex < count; ++vertex) {
+            const auto x = point_word(source_words, vertex, 0);
+            const auto y = point_word(source_words, vertex, 1);
+            const auto z = point_word(source_words, vertex, 2);
+            const auto region = child_b_region(x, y, z, fp);
+            if (region == ChildBRegion::none)
+                continue;
+            const NinjaMatrix &matrix = region == ChildBRegion::full_angle ? full
+                                     : region == ChildBRegion::half_angle ? half
+                                                                          : quarter;
+            // The source rotates about the (1, 3, 0) pivot because the matrix
+            // has no translation column.
+            const NinjaVector input{
+                (fidelity::ExactFloat(fp, x) + 1.0f).rounded(),
+                (fidelity::ExactFloat(fp, y) + 3.0f).rounded(), z};
+            NinjaVector output{};
+            const auto transform = primitives.calculate_vector(matrix, input, output, fp);
+            if (!transform)
+                missing("native_knuckles_child_b_transform");
+            output.x = (fidelity::ExactFloat(fp, output.x) - 1.0f).rounded();
+            output.y = (fidelity::ExactFloat(fp, output.y) - 3.0f).rounded();
+            write_point(destination_words, vertex, output);
+        }
+    }
+    void set_models_deformed() override {
+        auto &model = knuckles_assets();
+        if (!scene)
+            missing("native_knuckles_child_b_scene");
+        for (auto object : model.child_b_objects)
+            scene->objects.object(object).model = model.child_b_models[2];
+    }
+    void set_models_original() override {
+        auto &model = knuckles_assets();
+        if (!scene)
+            missing("native_knuckles_child_b_scene");
+        scene->objects.object(model.child_b_objects[0]).model = model.child_b_models[0];
+        scene->objects.object(model.child_b_objects[1]).model = model.child_b_models[1];
+    }
+    ChildBTrig &trig() override { return cosine_owner; }
+    fidelity::Context &arithmetic() override { return rendering.arithmetic(); }
+
+  private:
+    native::KnucklesActorAssets &knuckles_assets() {
+        if (!players.knuckles_assets)
+            missing("native_knuckles_child_b_actor_assets");
+        return *players.knuckles_assets;
+    }
+    // The source indexes knuckles_action[playerwk+0x124].actptr->object and
+    // compares it with KNUCKLES_OBJECTS rows 0 and 1. The imported declarations,
+    // animation table and actions give the same object identity.
+    ChildBSource child_b_source(std::uint8_t index) {
+        auto &registry = players.registry;
+        if (index >= registry.players.size() || !registry.players[index])
+            missing("native_knuckles_child_b_player_allocation");
+        const auto &player = registry.players[index];
+        if (!player->physics)
+            missing("native_knuckles_child_b_player_physics");
+        const auto &initialized = player_initialization::bind_initialized_player(player);
+        auto &assets = knuckles_assets();
+        if (!assets.animation_table || !players.knuckles_motion_assets)
+            missing("native_knuckles_child_b_animation_assets");
+        const auto &table = *assets.animation_table;
+        const auto animation = initialized.requested_animation;
+        const auto row = table.records.find(animation);
+        if (row == table.records.end())
+            missing("native_knuckles_child_b_animation_row");
+        if (row->second.action.status != animation::ResourceStatus::Loaded)
+            missing("native_knuckles_child_b_animation_action");
+        const auto &resources = players.knuckles_motion_assets->resources();
+        const auto action = resources.actions.find(row->second.action.identity);
+        if (action == resources.actions.end() || !action->second.object.id)
+            missing("native_knuckles_child_b_action_object");
+        const auto object = static_cast<character_pack::ResourceId>(*action->second.object.id);
+        if (object == assets.child_b_source_objects[0])
+            return ChildBSource::first;
+        if (object == assets.child_b_source_objects[1])
+            return ChildBSource::second;
+        return ChildBSource::none;
+    }
+    static float point_word(const std::vector<std::uint32_t> &words, std::uint32_t vertex,
+                            unsigned component) {
+        float value = 0;
+        std::memcpy(&value, words.data() + static_cast<std::size_t>(vertex) * 3 + component,
+                    sizeof(value));
+        return value;
+    }
+    static void write_point(std::vector<std::uint32_t> &words, std::uint32_t vertex,
+                            const NinjaVector &point) {
+        const std::array<float, 3> components{point.x, point.y, point.z};
+        std::memcpy(words.data() + static_cast<std::size_t>(vertex) * 3, components.data(),
+                    sizeof(components));
+    }
+};
 void initialize_auxiliary(Context &context, std::uint8_t index) {
     const auto created = context.scheduler.create_element(2, 2, collision_task);
     if (!created || !created.task)
@@ -1185,7 +1342,7 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
         break;
     case 1:
         flags = 3;
-        callback = unrecovered_child_b;
+        callback = child_b_task;
         break;
     case 2:
         flags = 2;
@@ -1204,6 +1361,10 @@ TaskHandle create_child_task(Context &context, unsigned kind, std::int32_t level
     if (kind == 0) {
         auto work = std::make_shared<character_initialization_effect::TaskWork>();
         work->calls = std::make_shared<KnucklesEffectCalls>(context);
+        created.task->auxiliary_native_work = work;
+    } else if (kind == 1) {
+        auto work = std::make_shared<ChildBTaskWork>();
+        work->calls = std::make_shared<KnucklesChildBCalls>(context);
         created.task->auxiliary_native_work = work;
     } else if (kind == 2) {
         auto work = std::make_shared<HeatAttackTaskWork>();

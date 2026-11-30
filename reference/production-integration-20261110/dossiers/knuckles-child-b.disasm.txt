@@ -1,0 +1,295 @@
+=== Knuckles_ChildTaskB 0x473ce0 and KnucklesChildTaskBDestruct 0x473cb0 ===
+Source sha256 6b0937caa0151287c182fcd8cd02b89ea464bd33a13a081c1220fa791f24cd74; recovered 2026-11-29 from the pinned PE.
+The symbol database names 0x473ce0 but Ghidra has no procedure body, so the
+extent is the next symbol boundary KnucklesMaximumHeatAttack_Main 0x473fe0
+and the create site in KnucklesTheEchidna mode 0:
+  0x47a8d7 push 0x473ce0; push 3 (level 3); push 3 (flags 3); call 0x40b860 CreateElementalTask
+  then stores the parent player index byte at child twp+8.
+
+0x473cb0 KnucklesChildTaskBDestruct (0x473cb0..0x473ce0, 48 bytes)
+0x473ce0 Knuckles_ChildTaskB (0x473ce0..0x473fe0, 768 bytes)
+
+Constants (binary32 unless noted):
+  0x007dd58c: cdcc4c3e = 0.20000000298023224
+  0x007dcb6c: 000000c0 = -2.0
+  0x007dcb94: 00000040 = 2.0
+  0x007dcb2c: 00000000 = 0.0
+  0x007e0840: 48e17a3f = 0.9800000190734863
+  0x007e0818: 00000044 = 512.0
+  0x007e0170: 00008045 = 4096.0
+  0x007dcb10: 0000803f = 1.0
+  0x007dccd8: 00004040 = 3.0
+  0x007dd570: cdcc4cbe = -0.20000000298023224
+
+0x7c94b0 initializer (bytes a118cfa7038b4818890d9032c5038b5010891594):
+  eax = KNUCKLES_MODELS (0x3a7cf18); [0x3c53290] = models[6];
+  [0x3c53294] = models[4]; [0x3c53298] = models[5].
+  So the swap writes KNUCKLES_MODELS[6] onto KNUCKLES_OBJECTS rows 49
+  and 50 and the destructor restores models[4] and models[5].
+
+Source literals: 0.2 (0x7dd58c) is both the y cutoff and the spring dead
+zone; -2.0 (0x7dcb6c) is the x cutoff; 2.0 (0x7dcb94) is the |z| cutoff;
+0.98 (0x7e0840) damps; 512 (0x7e0818) scales the phase; 4096 (0x7e0170)
+scales the angle; 1.0 (0x7dcb10) and 3.0 (0x7dccd8) are the rotation pivot.
+The clamp cap is 5.0 (0x7dccfc) and the phase limit is 0x1400.
+
+--- KnucklesChildTaskBDestruct 0x00473cb0 ---
+0x00473cb0: mov     eax, dword ptr [0x3a7cf1c]
+0x00473cb5: mov     ecx, dword ptr [eax + 0xc4]
+0x00473cbb: mov     edx, dword ptr [0x3c53294]
+0x00473cc1: mov     dword ptr [ecx + 4], edx
+0x00473cc4: mov     eax, dword ptr [0x3a7cf1c]
+0x00473cc9: mov     ecx, dword ptr [eax + 0xc8]
+0x00473ccf: mov     edx, dword ptr [0x3c53298]
+0x00473cd5: mov     dword ptr [ecx + 4], edx
+0x00473cd8: ret     
+0x00473cd9: nop     
+0x00473cda: nop     
+0x00473cdb: nop     
+0x00473cdc: nop     
+0x00473cdd: nop     
+0x00473cde: nop     
+0x00473cdf: nop     
+
+--- Knuckles_ChildTaskB 0x00473ce0 ---
+0x00473ce0: mov     edx, dword ptr [esp + 4]
+0x00473ce4: sub     esp, 0x14
+0x00473ce7: push    ebx
+0x00473ce8: mov     ebx, dword ptr [edx + 0x24]
+0x00473ceb: push    ebp
+0x00473cec: mov     ebp, dword ptr [edx + 0x20]
+0x00473cef: mov     cl, byte ptr [ebp + 8]
+0x00473cf2: movzx   eax, cl
+0x00473cf5: shl     eax, 2
+0x00473cf8: push    esi
+0x00473cf9: mov     esi, dword ptr [eax + 0x3b42e10]
+0x00473cff: test    esi, esi
+0x00473d01: jne     0x473d13
+0x00473d03: push    edx
+0x00473d04: call    0x40b570
+0x00473d09: add     esp, 4
+0x00473d0c: pop     esi
+0x00473d0d: pop     ebp
+0x00473d0e: pop     ebx
+0x00473d0f: add     esp, 0x14
+0x00473d12: ret     
+0x00473d13: mov     eax, dword ptr [eax + 0x3b36dd0]
+0x00473d19: push    edi
+0x00473d1a: push    ecx
+0x00473d1b: mov     dword ptr [esp + 0x18], eax
+0x00473d1f: call    0x441b00
+0x00473d24: movzx   edx, word ptr [eax + 0x124]
+0x00473d2b: mov     ecx, dword ptr [0x3c53290]
+0x00473d31: mov     esi, dword ptr [ecx]
+0x00473d33: mov     ecx, dword ptr [0x3a7cf1c]
+0x00473d39: shl     edx, 4
+0x00473d3c: mov     eax, dword ptr [edx + 0x3c532a0]
+0x00473d42: mov     eax, dword ptr [eax]
+0x00473d44: mov     edx, dword ptr [ecx]
+0x00473d46: add     esp, 4
+0x00473d49: cmp     eax, edx
+0x00473d4b: jne     0x473d5b
+0x00473d4d: mov     eax, dword ptr [0x3c53294]
+0x00473d52: mov     ecx, dword ptr [eax + 8]
+0x00473d55: mov     dword ptr [esp + 0x10], ecx
+0x00473d59: jmp     0x473d70
+0x00473d5b: cmp     eax, dword ptr [ecx + 4]
+0x00473d5e: jne     0x473fca
+0x00473d64: mov     eax, dword ptr [0x3c53298]
+0x00473d69: mov     edx, dword ptr [eax + 8]
+0x00473d6c: mov     dword ptr [esp + 0x10], edx
+0x00473d70: mov     edi, dword ptr [eax]
+0x00473d72: movsx   eax, byte ptr [ebp]
+0x00473d76: sub     eax, 0
+0x00473d79: je      0x473f91
+0x00473d7f: dec     eax
+0x00473d80: je      0x473d94
+0x00473d82: mov     eax, dword ptr [esp + 0x28]
+0x00473d86: push    eax
+0x00473d87: call    0x40b570
+0x00473d8c: add     esp, 4
+0x00473d8f: jmp     0x473fa0
+0x00473d94: mov     eax, dword ptr [esp + 0x14]
+0x00473d98: fld     dword ptr [eax + 0xc]
+0x00473d9b: push    ecx
+0x00473d9c: fld     dword ptr [eax + 8]
+0x00473d9f: fld     dword ptr [eax + 4]
+0x00473da2: fld     st(0)
+0x00473da4: fmul    st(1)
+0x00473da6: fld     st(2)
+0x00473da8: fmul    st(3)
+0x00473daa: faddp   st(1)
+0x00473dac: fld     st(3)
+0x00473dae: fmul    st(4)
+0x00473db0: faddp   st(1)
+0x00473db2: fstp    dword ptr [esp]
+0x00473db5: fstp    st(0)
+0x00473db7: fstp    st(0)
+0x00473db9: fstp    st(0)
+0x00473dbb: call    0x7871f0
+0x00473dc0: fadd    st(0), st(0)
+0x00473dc2: fld     dword ptr [ebx + 8]
+0x00473dc5: fabs    
+0x00473dc7: fcomp   st(1)
+0x00473dc9: fnstsw  ax
+0x00473dcb: test    ah, 5
+0x00473dce: jp      0x473df9
+0x00473dd0: fcom    dword ptr [0x7dcb2c]
+0x00473dd6: fnstsw  ax
+0x00473dd8: test    ah, 5
+0x00473ddb: jp      0x473ddf
+0x00473ddd: fchs    
+0x00473ddf: fcom    dword ptr [0x7dccfc]
+0x00473de5: fnstsw  ax
+0x00473de7: test    ah, 0x41
+0x00473dea: jne     0x473df4
+0x00473dec: fstp    st(0)
+0x00473dee: fld     dword ptr [0x7dccfc]
+0x00473df4: fstp    dword ptr [ebx + 8]
+0x00473df7: jmp     0x473dfb
+0x00473df9: fstp    st(0)
+0x00473dfb: fld     dword ptr [ebx + 8]
+0x00473dfe: fcomp   dword ptr [0x7dd58c]
+0x00473e04: fnstsw  ax
+0x00473e06: test    ah, 1
+0x00473e09: je      0x473e24
+0x00473e0b: fld     dword ptr [ebx + 8]
+0x00473e0e: fcomp   dword ptr [0x7dd570]
+0x00473e14: fnstsw  ax
+0x00473e16: test    ah, 0x41
+0x00473e19: jnp     0x473e24
+0x00473e1b: mov     dword ptr [ebx + 8], 0
+0x00473e22: jmp     0x473e30
+0x00473e24: fld     dword ptr [ebx + 8]
+0x00473e27: fmul    dword ptr [0x7e0840]
+0x00473e2d: fstp    dword ptr [ebx + 8]
+0x00473e30: fld     dword ptr [ebx + 8]
+0x00473e33: fmul    dword ptr [0x7e0818]
+0x00473e39: fabs    
+0x00473e3b: call    0x644340
+0x00473e40: add     eax, 0x800
+0x00473e45: cmp     eax, 0x1400
+0x00473e4a: jle     0x473e51
+0x00473e4c: mov     eax, 0x1400
+0x00473e51: mov     ecx, dword ptr [ebx + 0x30]
+0x00473e54: add     ecx, eax
+0x00473e56: mov     dword ptr [ebx + 0x30], ecx
+0x00473e59: call    0x7883c0
+0x00473e5e: fld     dword ptr [ebx + 8]
+0x00473e61: fmul    dword ptr [0x7dd58c]
+0x00473e67: fmul    st(1)
+0x00473e69: fmul    dword ptr [0x7e0170]
+0x00473e6f: call    0x644340
+0x00473e74: fstp    st(0)
+0x00473e76: mov     ecx, 0x3c52c08
+0x00473e7b: mov     dword ptr [ebp + 0x1c], eax
+0x00473e7e: call    0x7875f0
+0x00473e83: mov     eax, dword ptr [ebp + 0x1c]
+0x00473e86: test    eax, eax
+0x00473e88: je      0x473e97
+0x00473e8a: movzx   edx, ax
+0x00473e8d: mov     ecx, 0x3c52c08
+0x00473e92: call    0x784fb0
+0x00473e97: mov     ecx, 0x3c52ae0
+0x00473e9c: call    0x7875f0
+0x00473ea1: mov     eax, dword ptr [ebp + 0x1c]
+0x00473ea4: sar     eax, 1
+0x00473ea6: test    eax, eax
+0x00473ea8: je      0x473eb7
+0x00473eaa: movzx   edx, ax
+0x00473ead: mov     ecx, 0x3c52ae0
+0x00473eb2: call    0x784fb0
+0x00473eb7: mov     ecx, 0x3c52b98
+0x00473ebc: call    0x7875f0
+0x00473ec1: mov     ebp, dword ptr [ebp + 0x1c]
+0x00473ec4: sar     ebp, 2
+0x00473ec7: test    ebp, ebp
+0x00473ec9: je      0x473ed8
+0x00473ecb: movzx   edx, bp
+0x00473ece: mov     ecx, 0x3c52b98
+0x00473ed3: call    0x784fb0
+0x00473ed8: mov     eax, dword ptr [esp + 0x10]
+0x00473edc: test    eax, eax
+0x00473ede: jbe     0x473fa0
+0x00473ee4: mov     ebx, eax
+0x00473ee6: jmp     0x473ef0
+0x00473ee8: lea     esp, [esp]
+0x00473eef: nop     
+0x00473ef0: fld     dword ptr [edi + 4]
+0x00473ef3: fcomp   dword ptr [0x7dd58c]
+0x00473ef9: fld     dword ptr [edi]
+0x00473efb: fnstsw  ax
+0x00473efd: test    ah, 1
+0x00473f00: jne     0x473f10
+0x00473f02: mov     ecx, dword ptr [edi + 8]
+0x00473f05: mov     dword ptr [esp + 0x20], ecx
+0x00473f09: mov     ecx, 0x3c52c08
+0x00473f0e: jmp     0x473f4b
+0x00473f10: fcomp   dword ptr [0x7dcb6c]
+0x00473f16: fnstsw  ax
+0x00473f18: test    ah, 5
+0x00473f1b: jp      0x473f2b
+0x00473f1d: mov     edx, dword ptr [edi + 8]
+0x00473f20: mov     dword ptr [esp + 0x20], edx
+0x00473f24: mov     ecx, 0x3c52ae0
+0x00473f29: jmp     0x473f49
+0x00473f2b: fld     dword ptr [edi + 8]
+0x00473f2e: fabs    
+0x00473f30: fcomp   dword ptr [0x7dcb94]
+0x00473f36: fnstsw  ax
+0x00473f38: test    ah, 0x41
+0x00473f3b: jne     0x473f82
+0x00473f3d: mov     eax, dword ptr [edi + 8]
+0x00473f40: mov     dword ptr [esp + 0x20], eax
+0x00473f44: mov     ecx, 0x3c52b98
+0x00473f49: fld     dword ptr [edi]
+0x00473f4b: fadd    dword ptr [0x7dcb10]
+0x00473f51: lea     edx, [esp + 0x18]
+0x00473f55: push    esi
+0x00473f56: fstp    dword ptr [esp + 0x1c]
+0x00473f5a: fld     dword ptr [edi + 4]
+0x00473f5d: fadd    dword ptr [0x7dccd8]
+0x00473f63: fstp    dword ptr [esp + 0x20]
+0x00473f67: call    0x784d60
+0x00473f6c: fld     dword ptr [esi]
+0x00473f6e: fsub    dword ptr [0x7dcb10]
+0x00473f74: fstp    dword ptr [esi]
+0x00473f76: fld     dword ptr [esi + 4]
+0x00473f79: fsub    dword ptr [0x7dccd8]
+0x00473f7f: fstp    dword ptr [esi + 4]
+0x00473f82: add     edi, 0xc
+0x00473f85: add     esi, 0xc
+0x00473f88: dec     ebx
+0x00473f89: jne     0x473ef0
+0x00473f8f: jmp     0x473fa0
+0x00473f91: mov     ecx, dword ptr [esp + 0x28]
+0x00473f95: mov     byte ptr [ebp], 1
+0x00473f99: mov     dword ptr [ecx + 0x18], 0x473cb0
+0x00473fa0: mov     edx, dword ptr [0x3a7cf1c]
+0x00473fa6: mov     eax, dword ptr [edx + 0xc4]
+0x00473fac: mov     ecx, dword ptr [0x3c53290]
+0x00473fb2: mov     dword ptr [eax + 4], ecx
+0x00473fb5: mov     edx, dword ptr [0x3a7cf1c]
+0x00473fbb: mov     eax, dword ptr [edx + 0xc8]
+0x00473fc1: mov     ecx, dword ptr [0x3c53290]
+0x00473fc7: mov     dword ptr [eax + 4], ecx
+0x00473fca: pop     edi
+0x00473fcb: pop     esi
+0x00473fcc: pop     ebp
+0x00473fcd: pop     ebx
+0x00473fce: add     esp, 0x14
+0x00473fd1: ret     
+0x00473fd2: nop     
+0x00473fd3: nop     
+0x00473fd4: nop     
+0x00473fd5: nop     
+0x00473fd6: nop     
+0x00473fd7: nop     
+0x00473fd8: nop     
+0x00473fd9: nop     
+0x00473fda: nop     
+0x00473fdb: nop     
+0x00473fdc: nop     
+0x00473fdd: nop     
+0x00473fde: nop     
+0x00473fdf: nop     

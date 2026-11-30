@@ -6,6 +6,7 @@
 #include "player/player_join_vertices.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 
@@ -139,6 +140,72 @@ void heat_attack_initialize(TaskScheduler &, const TaskHandle &);
 void heat_attack_task(TaskScheduler &, const TaskHandle &);
 // FUNCTION: SONIC 0x475660 Knuckles_ChildTaskA
 void initialize_child_a(TaskScheduler &, const TaskHandle &);
+
+// NOTSA: Knuckles_ChildTaskB's zeroed 64-byte task motion work (image 3).
+// Its exec reads and writes only the spring displacement at +0x08 and the
+// phase accumulator at +0x30, the same roles Tails_Jiggle_Main uses.
+struct ChildBWorkState {
+    std::array<std::uint8_t, 8> reserved_00{};  // +0x00..+0x07
+    float vertical_speed = 0;                   // +0x08 motionwk spd.y
+    std::array<std::uint8_t, 36> reserved_0c{}; // +0x0c..+0x2f
+    std::int32_t phase = 0;                     // +0x30 accumulated njCos angle
+    std::array<std::uint8_t, 12> reserved_34{}; // +0x34..+0x3f
+};
+static_assert(sizeof(ChildBWorkState) == 64);
+static_assert(offsetof(ChildBWorkState, vertical_speed) == 8);
+static_assert(offsetof(ChildBWorkState, phase) == 48);
+// NOTSA: playermwp +0x04, the player speed the spring magnitude reads.
+struct ChildBSpeed {
+    float x = 0, y = 0, z = 0;
+};
+// NOTSA: the source njCos callee; the caller records the phase it consumed.
+struct ChildBTrig {
+    virtual ~ChildBTrig() = default;
+    virtual float cosine(std::int32_t angle) = 0;
+};
+struct ChildBResult {
+    std::int32_t angle = 0;
+    float vertical_speed = 0;
+    std::int32_t phase = 0;
+};
+// NOTSA: the source compares the current action's root object with
+// KNUCKLES_OBJECTS rows 0 and 1 to choose the vertex source model; any other
+// object returns before the mode switch and the model swap.
+enum class ChildBSource { none, first, second };
+struct ChildBPlayer {
+    bool present = false;
+    ChildBSpeed speed{};
+    ChildBSource source = ChildBSource::none;
+};
+// NOTSA: the per-point matrix selector. The source tests y against 0.2, then
+// the original x against -2.0, then |z| against 2.0, in that order. A point
+// outside all three ranges keeps its prior destination words.
+enum class ChildBRegion { none, full_angle, half_angle, quarter_angle };
+ChildBRegion child_b_region(float x, float y, float z, fidelity::Context &);
+// NOTSA: Knuckles_ChildTaskB's arithmetic core: vertical-speed clamp, spring
+// dead zone, phase advance and the tail rotation angle.
+ChildBResult advance_child_b(ChildBWorkState &, const ChildBSpeed &, ChildBTrig &,
+                             fidelity::Context &);
+// NOTSA: callees and resource steps of Knuckles_ChildTaskB. The model swap and
+// the inline vertex deformation borrow the live imported scene.
+struct ChildBCalls {
+    virtual ~ChildBCalls() = default;
+    virtual ChildBPlayer player(std::uint8_t index) = 0;
+    // NOTSA: the source's inline tail vertex deformation loop.
+    virtual void deform(ChildBSource source, std::int32_t angle) = 0;
+    virtual void set_models_deformed() = 0;
+    virtual void set_models_original() = 0;
+    virtual ChildBTrig &trig() = 0;
+    virtual fidelity::Context &arithmetic() = 0;
+};
+struct ChildBTaskWork {
+    ChildBWorkState state{};
+    std::shared_ptr<ChildBCalls> calls;
+};
+// FUNCTION: SONIC 0x473ce0 Knuckles_ChildTaskB
+void child_b_task(TaskScheduler &, const TaskHandle &);
+// FUNCTION: SONIC 0x473cb0 KnucklesChildTaskBDestruct
+void child_b_destruct(TaskScheduler &, const TaskHandle &);
 
 // NOTSA: per-consumption bindings into existing native owners. Missing native
 // facts fail here. Captured work handles preserve aliases if callees republish.

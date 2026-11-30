@@ -751,6 +751,141 @@ void heat_attack_initialize(TaskScheduler &, const TaskHandle &task) {
     task->destructor = TaskScheduler::source_no_op;
 }
 
+// Knuckles_ChildTaskB's source literals, in source order. 0.2 serves both the
+// spring dead zone and the upper deformation cutoff; 5.0 caps twice the player
+// speed magnitude, 0.98 damps outside the dead zone, and 0x1400 caps the phase
+// increment. The point cutoffs are the source binary32 constants.
+constexpr float kChildBDeadZone = 0.2f;
+constexpr float kChildBUpperCutoff = 0.2f;
+constexpr float kChildBLeftCutoff = -2.0f;
+constexpr float kChildBDepthCutoff = 2.0f;
+constexpr float kChildBSpeedScale = 512.0f;
+constexpr float kChildBMaxMagnitude = 5.0f;
+constexpr float kChildBDamping = 0.98f;
+constexpr float kChildBAngleScale = 0.2f;
+constexpr float kChildBAngleUnits = 4096.0f;
+constexpr std::int32_t kChildBPhaseBias = 0x800;
+constexpr std::int32_t kChildBPhaseLimit = 0x1400;
+
+ChildBRegion child_b_region(float x, float y, float z, fidelity::Context &arithmetic) {
+    // The source compares y with 0.2 first; unordered takes the lower path.
+    const auto upper = fidelity::ExactFloat(arithmetic, y).compare(kChildBUpperCutoff);
+    if (upper == X87Comparison::greater || upper == X87Comparison::equal)
+        return ChildBRegion::full_angle;
+    const auto left = fidelity::ExactFloat(arithmetic, x).compare(kChildBLeftCutoff);
+    if (left == X87Comparison::less)
+        return ChildBRegion::half_angle;
+    const auto depth = fidelity::ExactFloat(arithmetic, fidelity::absolute_float(z))
+                           .compare(kChildBDepthCutoff);
+    if (depth == X87Comparison::greater)
+        return ChildBRegion::quarter_angle;
+    return ChildBRegion::none;
+}
+
+ChildBResult advance_child_b(ChildBWorkState &state, const ChildBSpeed &speed, ChildBTrig &trig,
+                             fidelity::Context &arithmetic) {
+    // The source loads and squares x, y, z in order, adds the x/y pair then z,
+    // stores the sum to binary32 and takes njSqrt with its sign-preserving
+    // negative branch.
+    const fidelity::ExactFloat x(arithmetic, speed.x);
+    const fidelity::ExactFloat y(arithmetic, speed.y);
+    const fidelity::ExactFloat z(arithmetic, speed.z);
+    const auto squared_xy = x * x + y * y;
+    const auto squared = squared_xy + z * z;
+    const auto magnitude =
+        fidelity::ExactFloat::signed_square_root(arithmetic, squared.rounded());
+    const auto two_magnitude = magnitude + magnitude;
+    // The vertical-speed clamp compares |spd.y| with twice the speed magnitude
+    // and, when below, replaces it with the magnitude capped at 5.
+    const fidelity::ExactFloat absolute_speed(
+        arithmetic, fidelity::absolute_float(state.vertical_speed));
+    if (absolute_speed.compare(two_magnitude) == X87Comparison::less) {
+        state.vertical_speed = two_magnitude.compare(kChildBMaxMagnitude) == X87Comparison::greater
+                                   ? kChildBMaxMagnitude
+                                   : two_magnitude.rounded();
+    }
+    // Dead zone: values at or beyond plus/minus 0.2 decay by 0.98; values inside
+    // snap to zero. The source reloads the stored float for each comparison.
+    const auto upper = fidelity::ExactFloat(arithmetic, state.vertical_speed)
+                           .compare(kChildBDeadZone);
+    bool decay = upper == X87Comparison::greater || upper == X87Comparison::equal;
+    if (!decay) {
+        const auto lower = fidelity::ExactFloat(arithmetic, state.vertical_speed)
+                               .compare(-kChildBDeadZone);
+        decay = lower == X87Comparison::less || lower == X87Comparison::equal;
+        if (!decay)
+            state.vertical_speed = 0.0f;
+    }
+    if (decay)
+        state.vertical_speed =
+            (fidelity::ExactFloat(arithmetic, state.vertical_speed) * kChildBDamping).rounded();
+    // The phase advances by the clamped |spd.y| * 512 plus 0x800 and wraps as a
+    // 32-bit integer add; the source clamps only the upper bound.
+    const auto scaled =
+        fidelity::ExactFloat(arithmetic, state.vertical_speed) * kChildBSpeedScale;
+    const auto magnitude_scaled = scaled.is_negative() ? -scaled : scaled;
+    auto increment = static_cast<std::int32_t>(magnitude_scaled.truncated_integer()) +
+                     kChildBPhaseBias;
+    if (increment > kChildBPhaseLimit)
+        increment = kChildBPhaseLimit;
+    state.phase = static_cast<std::int32_t>(static_cast<std::uint32_t>(state.phase) +
+                                            static_cast<std::uint32_t>(increment));
+    const auto cosine = trig.cosine(state.phase);
+    auto angle = (fidelity::ExactFloat(arithmetic, state.vertical_speed) * kChildBAngleScale) *
+                 fidelity::ExactFloat(arithmetic, cosine);
+    angle = angle * kChildBAngleUnits;
+    ChildBResult result;
+    result.angle =
+        static_cast<std::int32_t>(static_cast<std::uint32_t>(angle.truncated_integer()));
+    result.vertical_speed = state.vertical_speed;
+    result.phase = state.phase;
+    return result;
+}
+
+void child_b_task(TaskScheduler &scheduler, const TaskHandle &task) {
+    auto work = task ? std::static_pointer_cast<ChildBTaskWork>(task->auxiliary_native_work)
+                     : nullptr;
+    if (!work || !work->calls)
+        throw std::runtime_error("knuckles_child_b_work");
+    auto &calls = *work->calls;
+    auto view = player_initialization::bind_primary_view(task);
+    const auto player = calls.player(view.player_index);
+    // A null playertwp destroys the child before the source selection.
+    if (!player.present) {
+        (void)scheduler.destroy_task(task);
+        return;
+    }
+    // An action whose root object is neither row 0 nor row 1 leaves the child,
+    // its models and its mode untouched for this tick.
+    if (player.source == ChildBSource::none)
+        return;
+    if (view.mode == 0) {
+        view.mode = 1;
+        task->destructor = child_b_destruct;
+    } else if (view.mode == 1) {
+        const auto result =
+            advance_child_b(work->state, player.speed, calls.trig(), calls.arithmetic());
+        view.rotation[2] = result.angle;
+        calls.deform(player.source, result.angle);
+    } else {
+        // The source destroys the task and then re-applies the deformed models;
+        // keep the resource service alive across the destruction.
+        const auto services = work->calls;
+        (void)scheduler.destroy_task(task);
+        services->set_models_deformed();
+        return;
+    }
+    calls.set_models_deformed();
+}
+
+void child_b_destruct(TaskScheduler &, const TaskHandle &task) {
+    auto work = task ? std::static_pointer_cast<ChildBTaskWork>(task->auxiliary_native_work)
+                     : nullptr;
+    if (!work || !work->calls)
+        return;
+    work->calls->set_models_original();
+}
+
 void heat_attack_task(TaskScheduler &scheduler, const TaskHandle &task) {
     auto work = task ? std::static_pointer_cast<HeatAttackTaskWork>(task->auxiliary_native_work)
                      : nullptr;

@@ -166,6 +166,32 @@ inline KnucklesActorAssets load_knuckles_actor_assets(const std::filesystem::pat
         integer(metadata[@"effect_motion"], 1, pack.record_count(),
                 "Knuckles initialization-effect motion identity"));
     (void)pack.motion(result.effect_motion);
+    const auto child_b_sources =
+        array(metadata[@"child_b_source_objects"], 2, "Knuckles child-b source objects");
+    for (std::size_t index = 0; index < result.child_b_source_objects.size(); ++index) {
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(child_b_sources[index], 1, pack.record_count(),
+                    "Knuckles child-b source object identity"));
+        (void)pack.object(object);
+        result.child_b_source_objects[index] = object;
+    }
+    const auto child_b_objects =
+        array(metadata[@"child_b_objects"], 2, "Knuckles child-b objects");
+    for (std::size_t index = 0; index < result.child_b_objects.size(); ++index) {
+        const auto object = static_cast<character_pack::ResourceId>(
+            integer(child_b_objects[index], 1, pack.record_count(),
+                    "Knuckles child-b object identity"));
+        (void)pack.object(object);
+        result.child_b_objects[index] = object;
+    }
+    const auto child_b_models = array(metadata[@"child_b_models"], 3, "Knuckles child-b models");
+    for (std::size_t index = 0; index < result.child_b_models.size(); ++index) {
+        const auto model = static_cast<character_pack::ResourceId>(
+            integer(child_b_models[index], 1, pack.record_count(),
+                    "Knuckles child-b model identity"));
+        (void)pack.model(model);
+        result.child_b_models[index] = model;
+    }
     const auto collision = array(metadata[@"collision_words"], 60, "Knuckles collision records");
     std::array<std::uint32_t, 60> collision_words{};
     for (std::size_t index = 0; index < collision_words.size(); ++index)

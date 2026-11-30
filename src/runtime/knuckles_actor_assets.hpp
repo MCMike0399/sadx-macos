@@ -34,6 +34,13 @@ struct KnucklesActorAssets {
     // initialization-effect face work of Knuckles_ChildTaskA.
     std::array<character_pack::ResourceId, 3> effect_objects{};
     character_pack::ResourceId effect_motion = 0;
+    // Knuckles_ChildTaskB: the two action roots it compares against
+    // (KNUCKLES_OBJECTS rows 0 and 1), the two object rows it swaps (rows 49
+    // and 50), and the three models the source model initializer binds
+    // (KNUCKLES_MODELS rows 4, 5 then 6).
+    std::array<character_pack::ResourceId, 2> child_b_source_objects{};
+    std::array<character_pack::ResourceId, 2> child_b_objects{};
+    std::array<character_pack::ResourceId, 3> child_b_models{};
     std::vector<collision_component::Info> collision_info;
 };
 } // namespace sadx::native
