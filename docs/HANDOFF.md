@@ -2002,3 +2002,12 @@ The native frontier remains Question drawing at frame 1382. Integrate in reached
 * Frontier: build/cs-frontier-sonic20-before2/result.json is exit 1, frame 1335, stop sonic_unrecovered_body. build/cs-frontier-sonic20-drawn/result.json is exit 0, frame 1400, no stop, drawn goal and semantic state passing.
 * Limits: no full gate, push or judge-manifest edit. Provenance rc 1 with only the inherited event-model symbol-kind error, the amy-rose inventory gap and the guest 0x3b22dc0/1 overlap. The SuperSonic 0x494cd0 and held-object 0x496880 next-action owners stay named seams. The boundary mode still pins the older title c7d02f64, so only the drawn-goal mode passes the image check.
 * Next: validate the settled CharacterSelect input and cancel path and the outgoing selection transition.
+
+### 2026-12-01 — Drawn CharacterSelect checkpoint (J, full gate)
+
+* The native CharacterSelect image and semantic state passed at frame 1550 with screenshot SHA-256 `add3a05b49b86cd4`. A repeat produced the same image.
+* The draw-suppression fault at frame 1550 preserved the semantic checks and was rejected for a uniformly blank frame.
+* The recorded full gate exited 0 with 371 native program invocations and 659 Python tests. The saved log and all 2,659 file hashes matched before publication.
+* The boundary-mode run still stops at `native_gamma_unrecovered_mode` at frame 1335. A frame 2500 probe passed semantic state and failed the reference content signature check at 12.4 against the limit of 12.
+* Cursor input, cancel and confirmation, a fresh source-only build of this checkpoint, and gameplay remain open.
+* Receipts are `drawn-batch-gate.json`, `drawn-batch-judge-evidence.json`, and `draw-suppression-qualification.json` in `reference/production-integration-20261110/`.

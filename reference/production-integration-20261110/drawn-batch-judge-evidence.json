@@ -1,0 +1,18 @@
+{
+  "purpose": "Register judge inputs for the batch since frame2 gate 33bcc724: Sonic direct-ahead tick-2, effect event-owner fix, Miles jiggle deformation, Amy/Big children trails+chain+HUD guards, Knuckles/Miles/Sonic PLON cases, DrawEventModel wiring, Gamma checker PLON expectation correction.",
+  "base_gate_commit": "33bcc724",
+  "verified_by_orchestrator": {
+    "drawn_goal": "make native-character-select-display passes drawn-goal at frame 1550 (exit 0, semantic_state_passed true, screenshot add3a05b); CharacterSelect presented with Sonic model drawn",
+    "suppression_fault": "tools/testing/character_select_draw_fault.py qualified_image_rejection=true: suppressed build yields full-frame blank rejection while semantic_state_passed stays true (build/cs-draw-fault-qualify/fault-result.json)",
+    "frontier": "frame 1333 sonic_direct_ahead_event_flag -> 1334 native_gamma_unrecovered_mode -> native_amy_unrecovered_mode -> native_miles_unrecovered_mode -> sonic_unrecovered_body -> 1335 native_gamma_unrecovered_mode... final: drawn goal passes frame 1550 exit 0 no stop",
+    "gamma_plon_expectation": "root capstone: GammaCheckNextAction table byte[11]=3 -> jump entry 0x48094a stores mode 0x0e; checker now expects Gamma mode 14 from frame 1334 (fix(testing) commit), mode 1 before"
+  },
+  "judge_input_changes": {
+    "tools/testing/check_native_character_select_display.py": "Gamma mode expectation 1 -> 14 at frames>=1334 with asm citation comment (0x48094a); no tolerance change",
+    "probes": "native_player_scene_position_probe.cpp, native_sonic_player_probe.cpp changed by ground/position packets; sonic_model oracle outcome partial-identical (34 flags) re-verified by root",
+    "new_units": ["amy_child_trails.cpp", "big_child_b_chain.cpp", "big_hud_guards.cpp", "event_model.cpp", "miles_jiggle_deformation.cpp", "sonic_jiggle_branches.cpp", "sonic_frame2_native.mm (changed)"],
+    "asset_tests": "test_gamma_actor_resources.py appended-id shifts from fall/prop imports; native_*_assets/display units gained PLON/event scenarios",
+    "reference/constexpr-table-review.json": "Amy kSubmodeEntry review added; stale whole-file evidence refreshes after verifying table values unchanged"
+  },
+  "no_tolerance_loosened": true
+}
